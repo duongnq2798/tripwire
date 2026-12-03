@@ -1,0 +1,77 @@
+import Link from "next/link";
+import { ATTRIBUTION, ATTRIBUTION_URL, REPO_URL } from "@/lib/site";
+import policy from "../../agent/policy/policy.v1.json";
+
+const SITE = [
+  { href: "/#feed", label: "Removals caught" },
+  { href: "/runs", label: "Runs and heartbeat" },
+  { href: "/check", label: "Check a token" },
+  { href: "/limits", label: "Limits" },
+  { href: "/sources", label: "Where each number comes from" },
+] as const;
+
+const MACHINES = [
+  { href: "/feed.xml", label: "RSS feed", ext: false },
+  { href: "/feed.json", label: "JSON feed", ext: false },
+  { href: "/check#bots-title", label: "Check API and Solana Action", ext: false },
+  { href: `${REPO_URL}/tree/main/mcp#readme`, label: "MCP server for agents", ext: true },
+  { href: `${REPO_URL}/tree/data`, label: "Data branch (every file)", ext: true },
+] as const;
+
+export function SiteFooter() {
+  return (
+    <footer className="mt-auto border-t border-line bg-surface-2">
+      <div className="mx-auto grid max-w-frame gap-8 px-4 py-10 text-small sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="flex flex-col gap-2 sm:col-span-2 lg:col-span-1">
+          <a href={ATTRIBUTION_URL} target="_blank" rel="noopener noreferrer" className="face link w-fit font-semibold">
+            {ATTRIBUTION}
+          </a>
+          <p className="human max-w-measure text-muted">
+            A removal of liquidity is not proof of wrongdoing. Tripwire reports what a transaction did, not why.
+          </p>
+          <p className="face text-caption text-muted">Scheduled every 15 minutes, not real-time. No trackers, no cookies.</p>
+          <p className="face mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <Link href="/policy" className="link">
+              Policy <span className="ledger">{policy.version}</span>
+            </Link>
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="link">
+              Source on GitHub
+            </a>
+            <a href={`${REPO_URL}/issues/new?title=${encodeURIComponent("Report a mistake")}`} target="_blank" rel="noopener noreferrer" className="link text-muted">
+              Report a mistake
+            </a>
+          </p>
+        </div>
+        <FooterList title="On this site" items={SITE.map((s) => ({ ...s, ext: false }))} />
+        <FooterList title="For bots and agents" items={[...MACHINES]} />
+      </div>
+    </footer>
+  );
+}
+
+function FooterList({ title, items }: { title: string; items: Array<{ href: string; label: string; ext: boolean }> }) {
+  return (
+    <div>
+      <h2 className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">{title}</h2>
+      <ul className="face mt-2 flex flex-col gap-1.5">
+        {items.map((i) => (
+          <li key={i.href}>
+            {i.ext ? (
+              <a href={i.href} target="_blank" rel="noopener noreferrer" className="link">
+                {i.label}
+              </a>
+            ) : i.href.startsWith("/feed.") ? (
+              <a href={i.href} className="link">
+                {i.label}
+              </a>
+            ) : (
+              <Link href={i.href} className="link">
+                {i.label}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

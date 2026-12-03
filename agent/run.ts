@@ -26,6 +26,7 @@ import { renderAlert } from "./render/templates";
 import { DataStore, hashCanonical, sealAlert, sealRun } from "./act/store";
 import { enqueueAlert, enabledChannels, flushOutbox, makeSenders, type OutboxConfig } from "./act/outbox";
 import { resolveSiteUrl, writeFeeds } from "./act/feeds";
+import { writeIndex } from "./act/index";
 import { anchorStoredRun, nextAnchorPending, type AnchorRpc } from "./act/anchor";
 import { buildUniverse, loadPinned, type PinnedEntry, type UniverseScope } from "./universe";
 import type { CoinGeckoSource, EventScanResult, JsonApiList, TradeAttrs } from "./sources/coingecko";
@@ -1129,6 +1130,10 @@ export async function publish(p: PublishOptions): Promise<PublishResult> {
     log(`anchor ${slot}: ${result.status}${result.sig ? ` ${result.sig}` : ""}`);
   }
   store.writeJson("state/anchor-pending.json", pending);
+  // Listing index for the site (raw.githubusercontent has no directory listing). Last, so it carries the
+  // anchor results above. Rebuilt in full from disk, so a missed publish heals on the next one.
+  const index = writeIndex(store);
+  log(`publish: index ${index.runs} runs, ${index.alerts} alerts`);
   return {
     feedItems: feeds.included.size,
     outbox: { sent: flushed.sent, failed: flushed.failed, retrying: flushed.retrying, skipped: flushed.skipped },

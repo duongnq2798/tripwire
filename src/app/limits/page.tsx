@@ -1,0 +1,218 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { cacheLife } from "next/cache";
+import type { ReactNode } from "react";
+import type { RunFile } from "../../../agent/types";
+import { Address } from "@/components/address";
+import { ArrowRight } from "@/components/icons";
+import { PolicyNum } from "@/components/policy-num";
+import { Num } from "@/components/receipt";
+import { getChainHead, getRun, listRuns, type RunIndexEntry } from "@/lib/data";
+import { buildHeartbeat, quantiles } from "@/lib/heartbeat";
+import { pv } from "@/lib/policy-receipt";
+import { computed, fromRecord, type Receipt } from "@/lib/receipts";
+import { AGENT_WALLET, SCHEDULE_LABEL } from "@/lib/site";
+import { utcDateTime } from "@/lib/time";
+
+export const metadata: Metadata = {
+  title: "Limits",
+  description: "What Tripwire cannot see: two DEXes, the busiest pools only, scheduled every 15 minutes (not real-time), public RPC limits, a call budget. A removal of liquidity is not proof of wrongdoing.",
+};
+
+interface Loaded {
+  nowMs: number;
+  runs: RunIndexEntry[];
+  last: RunIndexEntry | null;
+  lastRun: RunFile | null;
+  anchor: string | null;
+  missed: Receipt | null;
+  expected: Receipt | null;
+}
+
+async function load(): Promise<Loaded | null> {
+  const nowMs = Date.now();
+  try {
+    const [runs, head] = await Promise.all([listRuns(), getChainHead()]);
+    const hb = buildHeartbeat(runs.items, nowMs);
+    const last = hb.lastRun;
+    const lastRun = last ? await getRun(last.slot) : null;
+    const missed = computed({
+      id: "limits-missed",
+      label: "Scheduled slots with no run",
+      value: hb.counts.missed,
+      unit: "count",
+      formula: `scheduled slots since the first run (${hb.firstSlot ?? "n/a"}) with no run file 30 minutes after their time, at ${utcDateTime(nowMs)}`,
+      inputs: [],
+    });
+    const expected = computed({
+      id: "limits-expected",
+      label: "Scheduled slots since the first run",
+      value: hb.expected,
+      unit: "count",
+      formula: `scheduled slots (:07 :22 :37 :52 UTC) from ${hb.firstSlot ?? "n/a"} to ${utcDateTime(nowMs)}, excluding slots still due`,
+      inputs: [],
+    });
+    return { nowMs, runs: runs.items, last, lastRun, anchor: head?.anchorStatus ?? null, missed, expected };
+  } catch {
+    return null;
+  }
+}
+
+export default async function LimitsPage() {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  const d = await load();
+
+  const rec = (pointer: string, label: string, value: number | string | null, unit: "count" | "text") =>
+    d?.last && d.lastRun ? fromRecord({ ref: d.last.ref, pointer, label, value, unit, recordHash: d.lastRun.hash }) : null;
+
+  // Measured latency over every recorded run (same computation as the home page).
+  const samples: number[] = [];
+  const inputs: Receipt[] = [];
+  for (const r of d?.runs ?? []) {
+    r.latencySeconds.forEach((s, i) => {
+      samples.push(s);
+      if (inputs.length < 40) inputs.push(fromRecord({ ref: r.ref, pointer: `/latency/${i}/seconds`, label: `Latency, run ${r.slot}`, value: s, unit: "seconds", recordHash: r.hash }));
+    });
+  }
+  const q = quantiles(samples);
+  const median = q ? computed({ id: "latency-median", label: "Median detection latency (block time to alert commit)", value: q.median, unit: "seconds", formula: "median of run.latency[].seconds over every recorded run", inputs }) : null;
+  const p90 = q ? computed({ id: "latency-p90", label: "90th percentile detection latency", value: q.p90, unit: "seconds", formula: "nearest-rank 90th percentile of run.latency[].seconds over every recorded run", inputs }) : null;
+  const n = q ? computed({ id: "latency-n", label: "Latency samples (alerts not backfilled)", value: q.n, unit: "count", formula: "count of run.latency[] entries over every recorded run", inputs }) : null;
+
+  const cgUsed = d?.lastRun ? rec("/calls/coingecko/total", "CoinGecko calls in the last run", d.lastRun.calls.coingecko.total, "count") : null;
+  const rpcUsed = d?.lastRun ? rec("/calls/rpc/total", "Solana RPC calls in the last run", d.lastRun.calls.rpc.total, "count") : null;
+  const universe = d?.lastRun ? rec("/pools/universeSize", "Pools watched in the last run", d.lastRun.pools.universeSize, "count") : null;
+  const pendingNow = d?.lastRun ? rec("/pending", "Entries in the last run's pending list (waiting for the Solana RPC)", d.lastRun.pending.length, "count") : null;
+
+  return (
+    <main className="mx-auto w-full max-w-frame px-4 pb-16 sm:px-6">
+      <section aria-labelledby="limits-title" className="pt-8 pb-10 sm:pt-12 lg:pt-14">
+        <p className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">Limits</p>
+        <h1 id="limits-title" className="face mt-3 max-w-[20ch] text-h1 font-bold">
+          What Tripwire cannot see
+        </h1>
+        <p className="mt-4 max-w-measure text-lead">
+          Every instrument has a range. This is where Tripwire&rsquo;s stops, in plain words, with the measured numbers where there are any. If something here is wrong, the footer has a link to say so.
+        </p>
+        <p className="human mt-4 max-w-measure text-lead italic">A removal of liquidity is not proof of wrongdoing. Tripwire reports what a transaction did, never why.</p>
+      </section>
+
+      <ol className="flex flex-col border-t border-line">
+        <Limit n="01" title="Two DEXes, two quote tokens">
+          It watches PumpSwap and Meteora DAMM v2 pools paired with SOL or USDC, nothing else. Raydium, Orca, Meteora DLMM, other launchpads and token-to-token pools are not watched.
+        </Limit>
+
+        <Limit n="02" title="Only the busiest pools of those two">
+          The watch list comes from CoinGecko&rsquo;s megafilter: reported reserve at least <PolicyNum v={pv("/scope/universe/reserveUsdMin", "Universe: minimum reported reserve, in USD", "usd")} /> and 24-hour volume at least{" "}
+          <PolicyNum v={pv("/scope/universe/volume24hUsdMin", "Universe: minimum 24-hour volume, in USD", "usd")} />. The last run watched <Num r={universe} /> pools. A token outside that list gets no answer at all, and no answer is not a clean bill.
+        </Limit>
+
+        <Limit n="03" title="Small removals and old history">
+          Removals reported at <PolicyNum v={pv("/scope/minEventVolumeUsd", "Minimum CoinGecko event volume fetched, in USD", "usd")} /> or less are not fetched. CoinGecko&rsquo;s liquidity-events history for these pools starts in mid-2026 (Tripwire&rsquo;s first probe found nothing older than June). On its first scan of a pool Tripwire looks back only{" "}
+          <PolicyNum v={pv("/scope/backfillHours", "Look-back on a pool's first scan", "hours")} />, and labels what it finds there backfilled.
+        </Limit>
+
+        <Limit n="04" title="Scheduled every 15 minutes, not real-time">
+          <span className="block">
+            GitHub Actions starts the agent {SCHEDULE_LABEL}. GitHub may start a run late or skip it, and CoinGecko needs time to index an event. The heartbeat on the home page draws every slot, missed ones included
+            {d?.missed && d.expected ? (
+              <>
+                : so far <Num r={d.missed} /> of <Num r={d.expected} /> scheduled slots were missed
+              </>
+            ) : null}
+            .
+          </span>
+          <span className="mt-3 block">
+            {q ? (
+              <>
+                Measured from the removal&rsquo;s block time to the alert commit: median <Num r={median} />, 90th percentile <Num r={p90} />, over <Num r={n} /> alerts. Backfilled alerts are not counted.
+              </>
+            ) : (
+              <>Measured latency: n/a, not counted yet (no live, non-backfilled alert has been measured).</>
+            )}
+          </span>
+        </Limit>
+
+        <Limit n="05" title="Checked on Solana means one transaction, not a token">
+          &ldquo;Checked on Solana&rdquo; means the removal transaction matches the CoinGecko event: no error, the same signer, the pool program invoked, both vaults moved by the reported amounts. It says nothing about the token&rsquo;s code, holders or future. Severity is a Tripwire computation under the published{" "}
+          <Link href="/policy" className="link">
+            policy
+          </Link>
+          , not a CoinGecko field.
+        </Limit>
+
+        <Limit n="06" title="Sources can disagree">
+          CoinGecko&rsquo;s USD figure for an event can differ from what the chain shows; a pool&rsquo;s reported reserve can lag behind its vaults. When the two differ by more than <PolicyNum v={pv("/rules/D0/ratio", "D0: disagreement ratio, either direction", "ratio")} />, the alert is marked disputed, shows both, and decides on the chain amounts. That is reconciliation, not blame.
+        </Limit>
+
+        <Limit n="07" title="Public RPC limits">
+          The agent reads transactions from the public Solana RPC, paced under <PolicyNum v={pv("/budget/rpcPerSecond", "Solana RPC pacing", "per-second")} />. When the RPC refuses or has not got the transaction yet, the removal waits as pending and is retried for up to{" "}
+          <PolicyNum v={pv("/verification/maxPendingRuns", "Retries before a pending check is left pending", "runs")} />
+          {pendingNow ? (
+            <>
+              {" "}(<Num r={pendingNow} /> waiting after the last run)
+            </>
+          ) : null}
+          . Whether the remover sold afterwards (R4) is often &ldquo;n/a&rdquo;: on busy pools CoinGecko&rsquo;s recent trades cover minutes, and the RPC fallback runs for a few removals per run only.
+        </Limit>
+
+        <Limit n="08" title="A call budget">
+          At most <PolicyNum v={pv("/budget/maxCoinGeckoCallsPerRun", "Maximum CoinGecko calls per run", "count")} /> CoinGecko calls per run
+          {cgUsed ? (
+            <>
+              {" "}(the last run used <Num r={cgUsed} />, plus <Num r={rpcUsed} /> Solana RPC calls)
+            </>
+          ) : null}
+          . Pools not reached roll over to the next run, and the run file says which. Above <PolicyNum v={pv("/budget/circuitBreakerErrorRate", "CoinGecko error share that ends a run as degraded", "fraction-pct")} /> CoinGecko errors the run stops cleanly and is marked degraded.
+        </Limit>
+
+        <Limit n="09" title="Solana anchoring has not started">
+          Every run is hash-chained to the one before. Each run is meant to put its hash on Solana mainnet in a Memo from the agent wallet <Address value={AGENT_WALLET} label="Agent wallet" />.{" "}
+          {d?.anchor === "anchored" ? (
+            <>The last run is anchored; its memo is on the run page.</>
+          ) : (
+            <>That wallet is not funded yet, so no memo has been sent: runs read &ldquo;anchoring not configured&rdquo;, and nothing on this site calls them anchored.</>
+          )}
+        </Limit>
+
+        <Limit n="10" title="This site reads files, not the market">
+          The site never calls CoinGecko or Solana and holds no key. It reads the agent&rsquo;s committed files from GitHub and refreshes them at most once a minute. Some alert texts are phrased by a language model under a number lock: every number in them is filled in by code from an evidence row, and no decision depends on the model.
+        </Limit>
+
+        <Limit n="11" title="Addresses are not people">
+          A remover is a public, pseudonymous address. Tripwire shows it with a link to Solscan and nothing else: no labels, no guesses about who it is or why it withdrew.
+        </Limit>
+      </ol>
+
+      <nav aria-label="Related" className="mt-12 grid gap-3 sm:grid-cols-3">
+        <Card href="/policy" title="The rules" body="Every threshold above, in the published file, with the reason for it." />
+        <Card href="/sources" title="Where each number comes from" body="Every element on the site, traced to a CoinGecko endpoint, an RPC method or a Tripwire computation." />
+        <Card href="/runs" title="Every run" body="Start times, pools scanned, calls used, status and hash, missed slots included." />
+      </nav>
+    </main>
+  );
+}
+
+function Limit({ n, title, children }: { n: string; title: string; children: ReactNode }) {
+  return (
+    <li className="grid gap-2 border-b border-line py-6 sm:grid-cols-[3.5rem_minmax(0,18rem)_minmax(0,1fr)] sm:gap-6 lg:py-7">
+      <span className="ledger text-small text-muted" aria-hidden="true">
+        {n}
+      </span>
+      <h2 className="face text-title font-semibold">{title}</h2>
+      <p className="max-w-measure">{children}</p>
+    </li>
+  );
+}
+
+function Card({ href, title, body }: { href: string; title: string; body: string }) {
+  return (
+    <Link href={href} className="press group rounded-md border border-line-strong bg-surface p-4 hover:border-ink">
+      <span className="face flex items-center justify-between font-semibold">
+        {title} <ArrowRight size={13} className="text-muted group-hover:text-ink" />
+      </span>
+      <span className="mt-1 block text-small text-muted">{body}</span>
+    </Link>
+  );
+}

@@ -1,0 +1,175 @@
+/**
+ * Receipts: every number on the site renders from one of these, so it can show where it came from.
+ *
+ *  - fromEvidence(pack, idOrKey): an alert/aftermath evidence row (observed: CoinGecko or Solana RPC, with
+ *    request, JSON pointer, fetched_at, body sha256, stored body; computed: "Tripwire computation" with its
+ *    formula and resolved input rows).
+ *  - fromRecord(...): a field of Tripwire's own run record (runs/YYYY-MM-DD/HHMM.json), with its JSON pointer and
+ *    the run's hash.
+ *  - computed(...): a site-side computation over other receipts (e.g. median latency), with its formula.
+ *
+ * Pure: safe in server and client components.
+ */
+import type { EvidencePack, EvidenceRow, EvidenceUnit, Iso, RequestDescriptor, Sha256Hex } from "../../agent/types";
+import { formatValue } from "../../agent/render/format";
+
+export type ReceiptOrigin = "coingecko" | "solana-rpc" | "computation" | "record";
+
+export interface Receipt {
+  /** Stable id within the page: "e22", "run:2026-12-03T04:37#/pools/scanned", "calc:latency-median". */
+  id: string;
+  label: string;
+  value: number | string | boolean | null;
+  unit: EvidenceUnit;
+  origin: ReceiptOrigin;
+  request: RequestDescriptor | null;
+  jsonPointer: string | null;
+  fetchedAt: Iso | null;
+  bodySha256: Sha256Hex | null;
+  /** Data-branch path of the stored body (observed) or the record file (record). */
+  bodyRef: string | null;
+  /** Hash of the record file (record origin): the run hash that is hash-chained and anchored. */
+  recordHash: Sha256Hex | null;
+  formula: string | null;
+  /** Resolved inputs of a computation (one level). */
+  inputs: Receipt[];
+  /** Inputs that could not be resolved in this pack (e.g. "{packId}#{rowId}" from an earlier alert). */
+  missingInputs: string[];
+  /** Evidence pack id the row belongs to, when it is an evidence row. */
+  packId: string | null;
+  /** (optional) Which Tripwire record a "record" receipt points into; absent = a run record. */
+  recordKind?: RecordKind;
+}
+
+/** Tripwire's own files a "record" receipt can point into. */
+export type RecordKind = "run" | "alert" | "state" | "aftermath";
+
+export const RECORD_LABEL: Record<RecordKind, { origin: string; hash: string; note: string }> = {
+  run: { origin: "Tripwire run record", hash: "Run hash", note: "From Tripwire's hash-chained run record. " },
+  alert: { origin: "Tripwire alert record", hash: "Alert hash", note: "From Tripwire's alert record, written once; its hash is listed in the hash-chained run record. " },
+  state: { origin: "Tripwire state file", hash: "Hash", note: "From Tripwire's state, rewritten by every run (not hash-chained). " },
+  aftermath: { origin: "Tripwire aftermath record", hash: "Hash", note: "From Tripwire's aftermath record, written once after the alert. " },
+};
+
+function base(partial: Partial<Receipt> & Pick<Receipt, "id" | "label" | "value" | "unit" | "origin">): Receipt {
+  return {
+    request: null,
+    jsonPointer: null,
+    fetchedAt: null,
+    bodySha256: null,
+    bodyRef: null,
+    recordHash: null,
+    formula: null,
+    inputs: [],
+    missingInputs: [],
+    packId: null,
+    ...partial,
+  };
+}
+
+function rowToReceipt(row: EvidenceRow, packId: string, inputs: Receipt[] = [], missing: string[] = []): Receipt {
+  const computed = row.kind === "computed" || row.source === "tripwire";
+  return base({
+    id: row.id,
+    label: row.label,
+    value: row.value,
+    unit: row.unit,
+    origin: computed ? "computation" : row.source === "solana-rpc" ? "solana-rpc" : "coingecko",
+    request: row.request,
+    jsonPointer: row.jsonPointer,
+    fetchedAt: row.fetchedAt,
+    bodySha256: row.bodySha256,
+    bodyRef: row.bodyRef,
+    formula: row.formula ?? null,
+    inputs,
+    missingInputs: missing,
+    packId,
+  });
+}
+
+/** Finds a row by id ("e22") or by key ("sharePct"); null when the pack has no such row. */
+export function findRow(pack: EvidencePack | null | undefined, idOrKey: string | null | undefined): EvidenceRow | null {
+  if (!pack || !idOrKey) return null;
+  return pack.rows.find((r) => r.id === idOrKey) ?? pack.rows.find((r) => r.key === idOrKey) ?? null;
+}
+
+/** The receipt for an evidence row, with its computation inputs resolved one level deep. */
+export function fromEvidence(pack: EvidencePack | null | undefined, idOrKey: string | null | undefined): Receipt | null {
+  const row = findRow(pack, idOrKey);
+  if (!row || !pack) return null;
+  const inputs: Receipt[] = [];
+  const missing: string[] = [];
+  for (const ref of row.derivedFrom ?? []) {
+    const r = ref.includes("#") ? null : pack.rows.find((x) => x.id === ref);
+    if (r) inputs.push(rowToReceipt(r, pack.id));
+    else missing.push(ref);
+  }
+  return rowToReceipt(row, pack.id, inputs, missing);
+}
+
+/** A field of a Tripwire run record. `ref` is the run file path, `pointer` the RFC 6901 pointer inside it. */
+export function fromRecord(args: {
+  ref: string;
+  pointer: string;
+  label: string;
+  value: number | string | boolean | null;
+  unit: EvidenceUnit;
+  recordHash?: Sha256Hex | null;
+  at?: Iso | null;
+  /** Which record `ref` is (default: a run record). */
+  kind?: RecordKind;
+}): Receipt {
+  return base({
+    id: `rec:${args.ref}#${args.pointer}`,
+    label: args.label,
+    value: args.value,
+    unit: args.unit,
+    origin: "record",
+    jsonPointer: args.pointer,
+    bodyRef: args.ref,
+    recordHash: args.recordHash ?? null,
+    fetchedAt: args.at ?? null,
+    ...(args.kind && args.kind !== "run" ? { recordKind: args.kind } : {}),
+  });
+}
+
+/** A computation the site makes over other receipts (labelled "Tripwire computation"). */
+export function computed(args: { id: string; label: string; value: number | string | boolean | null; unit: EvidenceUnit; formula: string; inputs: Receipt[] }): Receipt {
+  return base({ id: `calc:${args.id}`, label: args.label, value: args.value, unit: args.unit, origin: "computation", formula: args.formula, inputs: args.inputs });
+}
+
+/** Display string, identical to the agent's alert text formatting (deterministic, locale-independent). */
+export function display(r: Pick<Receipt, "value" | "unit"> & { jsonPointer?: string | null }): string {
+  // Solana's meta.err is null on success: that null is a value, not missing data, so never show it as "n/a".
+  if (r.value === null && r.jsonPointer?.endsWith("/meta/err")) return "null, no error";
+  if (r.unit === "seconds" && typeof r.value === "number") return formatDuration(r.value);
+  return formatValue({ value: r.value, unit: r.unit });
+}
+
+/** 1656 → "27 min 36 s"; 42 → "42 s"; 7300 → "2 h 1 min". */
+export function formatDuration(sec: number): string {
+  if (!Number.isFinite(sec)) return "n/a";
+  const s = Math.round(sec);
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${h} h${m ? ` ${m} min` : ""}`;
+}
+
+export const ORIGIN_LABEL: Record<ReceiptOrigin, string> = {
+  coingecko: "CoinGecko API",
+  "solana-rpc": "Solana RPC",
+  computation: "Tripwire computation",
+  record: "Tripwire run record",
+};
+
+/** The request as a one-line string without any key (keys are headers and are never stored). */
+export function requestLine(req: RequestDescriptor | null): string | null {
+  if (!req) return null;
+  if (req.source === "coingecko") {
+    const q = req.query && Object.keys(req.query).length ? "?" + new URLSearchParams(req.query).toString() : "";
+    return `${req.method} https://${req.host}/api/v3${req.path ?? ""}${q}`;
+  }
+  return `${req.method}(${JSON.stringify(req.rpcParams ?? [])}) @ ${req.host}`;
+}
