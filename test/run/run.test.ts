@@ -170,4 +170,22 @@ describe("runCycle over the recorded fixtures", () => {
     expect(w.lastSuccessSlot).toBe("2026-12-03T03:37");
     expect(w.lastRunStatus).toBe("FAILED");
   });
+  it("a FAILED run replays with 0 diffs even when decide() closes idle cases and prunes old seen entries (R4)", () => {
+    // SYNTHETIC clock 8 days after the fixtures run: every case is idle > 72h and every seen entry > 168h old.
+    const run = writeFailedRun({
+      store,
+      slot: "2026-12-11T03:52",
+      scheduledAt: "2026-12-11T03:52:00.000Z",
+      startedAt: new Date("2026-12-11T03:53:00Z"),
+      now: "2026-12-11T03:53:00.000Z",
+      trigger: "fixtures",
+      policy,
+      error: new Error("synthetic failure"),
+    });
+    expect(run.status).toBe("FAILED");
+    const res = replaySlot(store, "2026-12-11T03:52");
+    expect(res[res.length - 1]).toMatchObject({ stateNextChecked: true, diffs: [] });
+    expect(verifyChain(TMP).ok).toBe(true);
+  });
 });
+

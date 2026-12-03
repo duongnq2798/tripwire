@@ -11,7 +11,9 @@ import { BUFFET_SIG, syntheticAlert, tempDataDir } from "./helpers";
 
 const SITE = "https://tripwire.example";
 const older = syntheticAlert();
-const newer = syntheticAlert({ id: "4".repeat(87), createdAt: "2026-12-03T00:00:00.000Z", severity: "NOTICE", pool: { ...older.pool, name: `A&B <"x"> \u0001` } });
+/** SYNTHETIC pack with only a pool.name row: the feed title takes the name from the pack, never pool metadata. */
+const nameRowPack = (name: string) => ({ ...older.evidence, rows: [{ id: "e1", key: "pool.name", label: "Pool name (SYNTHETIC)", value: name, unit: "text" as const, kind: "observed" as const, source: "coingecko" as const, request: null, jsonPointer: null, fetchedAt: null, bodySha256: null, bodyRef: null }] });
+const newer = syntheticAlert({ id: "4".repeat(87), createdAt: "2026-12-03T00:00:00.000Z", severity: "NOTICE", evidence: nameRowPack(`A&B <"x"> ${String.fromCharCode(1)}`) });
 
 describe("JSON Feed 1.1", () => {
   it("has the 1.1 shape, newest first, links and attribution on every item", () => {

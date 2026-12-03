@@ -12,7 +12,7 @@
  */
 import { ATTRIBUTION } from "../constants";
 import type { AlertFile, Iso, OutboxChannel, OutboxItem } from "../types";
-import { alertUrl, safeText } from "./feeds";
+import { alertUrl, chatSafe, poolLabel, safeText } from "./feeds";
 
 export interface OutboxConfig {
   discordWebhookUrl: string | null;
@@ -53,8 +53,12 @@ export interface TelegramPayload {
   disable_web_page_preview: boolean;
 }
 
-function escapeDiscordMarkdown(s: string): string {
-  return s.replace(/([\\*_~`|>#])/g, "\\$1");
+/**
+ * Escapes Discord markdown in untrusted text, including masked links ([text](url)), <autolinks> and @
+ * (mentions are also disabled by allowed_mentions). Links are defanged before this (chatSafe / poolLabel).
+ */
+export function escapeDiscordMarkdown(s: string): string {
+  return s.replace(/([\\*_~`|>#[\]()<@])/g, "\\$1");
 }
 
 /** Plain-text lines shared by Discord and Telegram. Numbers appear only via the alert's rendered (slot-filled) text. */
@@ -62,7 +66,7 @@ function messageLines(alert: AlertFile, siteUrl: string | null, poolName: string
   const tags = [alert.backfilled ? "backfilled" : null, alert.disputed ? "disputed" : null].filter(Boolean);
   return [
     `[${alert.severity}] ${poolName}${tags.length ? ` (${tags.join(", ")})` : ""}`,
-    safeText(alert.text.headline.text, 400),
+    chatSafe(alert.text.headline.text, 400),
     `Alert and receipts: ${alertUrl(siteUrl, alert.id)}`,
     COMPUTATION_NOTE,
     ATTRIBUTION,
@@ -74,7 +78,8 @@ export function buildPayload(channel: "discord", alert: AlertFile, siteUrl: stri
 export function buildPayload(channel: "telegram", alert: AlertFile, siteUrl: string | null): TelegramPayload;
 export function buildPayload(channel: OutboxChannel, alert: AlertFile, siteUrl: string | null): FeedPayload | DiscordPayload | TelegramPayload;
 export function buildPayload(channel: OutboxChannel, alert: AlertFile, siteUrl: string | null): FeedPayload | DiscordPayload | TelegramPayload {
-  const name = safeText(alert.pool.name, 60);
+  // The pool label traces to the pack's pool.name row, else it is the truncated address; links are defanged.
+  const name = poolLabel(alert);
   switch (channel) {
     case "feed":
       return { alertId: alert.id, url: alertUrl(siteUrl, alert.id), attribution: ATTRIBUTION };

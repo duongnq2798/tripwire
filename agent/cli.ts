@@ -6,7 +6,7 @@
  *   replay <slot> [--fixtures]                           re-run decide() on stored inputs, diff with logged findings
  *   replay-last [N] [--fixtures]                         replay the last N runs (default 24)
  *   verify-chain [--fixtures]                            check the run hash chain and stored inputs
- *   watchdog                                             is the last successful run older than 45 min?
+ *   watchdog                                             is the last healthy run older than 45 min, or 8 runs DEGRADED?
  *
  * `--fixtures` runs fully offline from test/fixtures with no keys (CoinGecko, DeepSeek, Discord, Telegram and the
  * Memo key are all ignored) and writes to DATA_DIR/fixtures-run (wiped first by `once`).
@@ -111,18 +111,6 @@ async function cmdOnce(flags: Set<string>): Promise<number> {
     for (const r of res.run.statusReasons) log(`  status reason: ${r}`);
     for (const n of res.run.notes ?? []) log(`  note: ${n}`);
     ghOutput({ slot, status: res.run.status, alerts: res.run.alerts.length, hash: res.run.hash });
-
-    if (!flags.has("--no-publish")) {
-      const p = await publish({
-        store,
-        outbox: outboxCfg,
-        siteUrl,
-        agentKeypair: fixtures ? null : cfg.agentKeypair,
-        anchorRpc: !fixtures && cfg.agentKeypair ? new SolanaRpcClient({ url: cfg.solanaRpcUrl }) : null,
-        log,
-      });
-      log(`publish: feed ${p.feedItems}; outbox sent ${p.outbox.sent.length}; anchor ${p.anchor.map((a) => `${a.slot}:${a.status}`).join(", ") || "none"}`);
-    }
   } catch (e) {
     console.error(`run failed: ${(e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/g, "<url>")}`);
     try {
@@ -133,6 +121,25 @@ async function cmdOnce(flags: Set<string>): Promise<number> {
       console.error(`could not write the FAILED run file: ${(e2 as Error).message}`);
     }
     return 1;
+  }
+
+  // Publish has its own failure path: the run file and state are already written (and posts may be sent), so a
+  // publish error must not replace the successful run with a FAILED attempt. It is logged and exits non-zero.
+  if (!flags.has("--no-publish")) {
+    try {
+      const p = await publish({
+        store,
+        outbox: outboxCfg,
+        siteUrl,
+        agentKeypair: fixtures ? null : cfg.agentKeypair,
+        anchorRpc: !fixtures && cfg.agentKeypair ? new SolanaRpcClient({ url: cfg.solanaRpcUrl }) : null,
+        log,
+      });
+      log(`publish: feed ${p.feedItems}; outbox sent ${p.outbox.sent.length}; anchor ${p.anchor.map((a) => `${a.slot}:${a.status}`).join(", ") || "none"}`);
+    } catch (e) {
+      console.error(`publish failed (run ${slot} is kept as written): ${(e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/g, "<url>")}`);
+      return 1;
+    }
   }
   return status === "FAILED" ? 1 : 0;
 }
@@ -197,7 +204,7 @@ function cmdVerifyChain(flags: Set<string>): number {
   const cfg = readConfig(process.env);
   const dir = dataDirFor(cfg, flags.has("--fixtures"));
   const v = verifyChain(dir);
-  log(`verify-chain ${dir}: ${v.ok ? "ok" : "FAILED"}; ${v.runs} runs (${v.firstSlot ?? "-"} → ${v.lastSlot ?? "-"}), head ${v.headHash ? v.headHash.slice(0, 16) + "…" : "-"}`);
+  log(`verify-chain ${dir}: ${v.ok ? "ok" : "FAILED"}; ${v.runs} runs (${v.firstSlot ?? "-"} → ${v.lastSlot ?? "-"}), head ${v.headHash ? v.headHash.slice(0, 16) + "…" : "-"}; evidence receipts re-hashed ${v.bodies.ok}/${v.bodies.checked} (${v.bodies.unverifiable} without raw text)`);
   for (const p of v.problems) log(`  problem ${p.slot ?? "-"} ${p.ref}: ${p.problem}`);
   for (const w of v.warnings) log(`  warning ${w.slot ?? "-"} ${w.ref}: ${w.problem}`);
   return v.ok ? 0 : 1;
@@ -208,7 +215,7 @@ function cmdWatchdog(): number {
   const cfg = readConfig(process.env);
   const w = checkWatchdog(cfg.dataDir);
   log(JSON.stringify(w));
-  ghOutput({ stale: w.stale, missed: w.missedRuns, last_slot: w.lastSuccessSlot ?? "none", age_min: w.ageMin ?? -1 });
+  ghOutput({ stale: w.stale, missed: w.missedRuns, last_slot: w.lastSuccessSlot ?? "none", age_min: w.ageMin ?? -1, reason: w.reason ?? "", degraded_streak: w.degradedStreak });
   return 0;
 }
 

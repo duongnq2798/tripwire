@@ -433,7 +433,11 @@ export function verifyRemoval(event: RemovalEvent, tx: ParsedTransaction | null,
   const bv = baseSide.vault;
   const quoteRemoved = qv ? qv.removed : null;
   const quoteRemovedUsd = quoteRemoved !== null && quotePriceUsd !== null ? quoteRemoved * quotePriceUsd : null;
-  const disputeRatio = cgVolumeUsd !== null && quoteRemovedUsd !== null && quoteRemovedUsd > 0 ? cgVolumeUsd / (2 * quoteRemovedUsd) : null;
+  // The vault delta is matched against the whole group, so CoinGecko's USD side is the group's sum too
+  // (comparing one event's volume with the group's chain amount would falsely mark the event disputed).
+  const groupVolumes = group.map((e) => e.volumeUsd);
+  const cgVolumeTx = group.length > 1 ? (groupVolumes.every((x): x is number => typeof x === "number") ? groupVolumes.reduce((x, y) => x + y, 0) : null) : cgVolumeUsd;
+  const disputeRatio = cgVolumeTx !== null && quoteRemovedUsd !== null && quoteRemovedUsd > 0 ? cgVolumeTx / (2 * quoteRemovedUsd) : null;
   const pointers: TxPointers = {
     slot: ptr("result", "slot"),
     blockTime: ptr("result", "blockTime"),
@@ -459,6 +463,7 @@ export function verifyRemoval(event: RemovalEvent, tx: ParsedTransaction | null,
     sharePct: qv ? sharePctRaw(BigInt(qv.preRaw), BigInt(qv.postRaw)) : null,
     baseSharePct: bv ? sharePctRaw(BigInt(bv.preRaw), BigInt(bv.postRaw)) : null,
     lp: lpContextFromTx(tx, remover, [baseMint, quoteMint], opts.dex),
+    cgVolumeUsd: cgVolumeTx,
     disputeRatio,
     pointers,
   };

@@ -4,8 +4,12 @@
  *
  * Trimming only deletes subtrees or per-row fields, never reorders, so a JSON pointer computed against the
  * full body stays valid for every value that was kept. `bodySha256` is always the hash of the FULL body text
- * as received (it cannot be recomputed from a trimmed body).
+ * as received. It cannot be recomputed from `body` (parsed, possibly trimmed, and re-serialised with sorted
+ * keys on disk), so the raw text is stored too: `bodyText` (untrimmed) or `bodyTextGzipBase64` (trimmed), and
+ * verifyStoredBody re-hashes it.
  */
+import { gunzipSync, gzipSync } from "node:zlib";
+import { sha256Hex } from "../lib/http";
 import type { Fetched, RequestDescriptor, StoredBody } from "../types";
 
 /** Mutates `body` in place; returns a note describing what was removed, or null when nothing was. */
@@ -48,6 +52,13 @@ export function toStoredBody<T>(f: Fetched<T>, ref: string, trim?: Trimmer | nul
   const body = JSON.parse(f.bodyText) as unknown;
   const t = trim === undefined ? trimmerFor(f.provenance.request) : trim;
   const note = t ? t(body) : null;
+  // The exact response text travels with the body so anyone can re-hash it against bodySha256: verbatim when
+  // untrimmed, gzip+base64 of the full original when trimmed. Only when it really hashes to the receipt.
+  const raw = sha256Hex(f.bodyText) === f.provenance.bodySha256
+    ? note === null
+      ? { bodyText: f.bodyText }
+      : { bodyTextGzipBase64: gzipSync(Buffer.from(f.bodyText, "utf8"), { level: 9 }).toString("base64") }
+    : {};
   return {
     schema: "tripwire.body.v1",
     ref,
@@ -58,7 +69,38 @@ export function toStoredBody<T>(f: Fetched<T>, ref: string, trim?: Trimmer | nul
     trimmed: note !== null,
     trimNote: note,
     body,
+    ...raw,
   };
+}
+
+export interface BodyCheck {
+  /** true: the stored raw text hashes to bodySha256; false: it does not; null: no raw text stored (older file or recorded fixture). */
+  ok: boolean | null;
+  reason: string;
+}
+
+/**
+ * Re-hashes a stored body's raw text against its receipt. Also checks that the parsed `body` equals the raw
+ * text (untrimmed bodies), so the values evidence rows were read from are the hashed ones.
+ */
+export function verifyStoredBody(sb: StoredBody): BodyCheck {
+  let text: string | null = null;
+  if (typeof sb.bodyText === "string") text = sb.bodyText;
+  else if (typeof sb.bodyTextGzipBase64 === "string") {
+    try {
+      text = gunzipSync(Buffer.from(sb.bodyTextGzipBase64, "base64")).toString("utf8");
+    } catch {
+      return { ok: false, reason: "bodyTextGzipBase64 does not gunzip" };
+    }
+  }
+  if (text === null) return { ok: null, reason: "no raw response text stored" };
+  if (sha256Hex(text) !== sb.bodySha256) return { ok: false, reason: `raw text hashes to ${sha256Hex(text)}, receipt says ${sb.bodySha256}` };
+  if (!sb.trimmed && canonical(JSON.parse(text)) !== canonical(sb.body)) return { ok: false, reason: "parsed body differs from the raw text" };
+  return { ok: true, reason: "raw text matches bodySha256" };
+}
+
+function canonical(v: unknown): string {
+  return JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]])) : x));
 }
 
 /** Escapes one RFC 6901 reference token. */

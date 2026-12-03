@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import path from "node:path";
 import { sha256Hex } from "../lib/http";
 import { alertHashPreimage, anchorMemo, canonicalJson, runHashPreimage, sortKeysDeep } from "./canonical";
+import { verifyStoredBody } from "../sources/stored";
 import type {
   AftermathFile,
   AlertFile,
@@ -494,6 +495,8 @@ export interface ChainVerification {
   problems: ChainProblem[];
   /** Informational (e.g. decide() inputs not stored, head memo not yet recorded). */
   warnings: ChainProblem[];
+  /** Evidence receipts re-hashed (bodies and case snapshots). */
+  bodies: { checked: number; ok: number; unverifiable: number };
 }
 
 /**
@@ -569,6 +572,19 @@ export function verifyChain(dir: string): ChainVerification {
     warnings.push({ slot: null, ref: "chain/head.json", problem: "no chain head file" });
   }
 
+  // Evidence receipts: every stored body's raw text must hash to its bodySha256; case snapshots to their hash.
+  const bodies = verifyEvidenceBodies(dir);
+  problems.push(...bodies.problems);
+  if (bodies.unverifiable) {
+    warnings.push({ slot: null, ref: "evidence/", problem: `${bodies.unverifiable} stored bodies carry no raw response text (written before it was stored, or recorded fixtures): their bodySha256 cannot be re-hashed` });
+  }
+
+  // Alerts whose slot has no run file (e.g. a job killed between writing the alert and the run file).
+  const runSlots = new Set(slots);
+  for (const a of store.listAlerts()) {
+    if (!runSlots.has(a.slot)) warnings.push({ slot: a.slot, ref: alertRef(a.id), problem: `alert names slot ${a.slot}, which has no run file` });
+  }
+
   return {
     ok: problems.length === 0,
     runs: slots.length,
@@ -577,5 +593,40 @@ export function verifyChain(dir: string): ChainVerification {
     headHash: lastComputed,
     problems,
     warnings,
+    bodies: { checked: bodies.checked, ok: bodies.ok, unverifiable: bodies.unverifiable },
   };
+}
+
+/** Re-hashes every evidence body (tripwire.body.v1) and case snapshot under dir/evidence. */
+export function verifyEvidenceBodies(dir: string): { checked: number; ok: number; unverifiable: number; problems: ChainProblem[] } {
+  const root = path.join(dir, "evidence");
+  const out = { checked: 0, ok: 0, unverifiable: 0, problems: [] as ChainProblem[] };
+  if (!existsSync(root)) return out;
+  for (const packDir of readdirSync(root, { withFileTypes: true })) {
+    if (!packDir.isDirectory()) continue;
+    for (const f of readdirSync(path.join(root, packDir.name))) {
+      if (!f.endsWith(".json") || f === "pack.json") continue;
+      const ref = `evidence/${packDir.name}/${f}`;
+      let v: { schema?: string; case?: unknown; caseSha256?: string };
+      try {
+        v = JSON.parse(readFileSync(path.join(root, packDir.name, f), "utf8"));
+      } catch (e) {
+        out.problems.push({ slot: null, ref, problem: `unreadable: ${(e as Error).message}` });
+        continue;
+      }
+      if (v.schema === "tripwire.case-snapshot.v1") {
+        out.checked++;
+        if (hashCanonical(v.case) === v.caseSha256) out.ok++;
+        else out.problems.push({ slot: null, ref, problem: "case snapshot does not hash to its caseSha256" });
+        continue;
+      }
+      if (v.schema !== "tripwire.body.v1") continue;
+      out.checked++;
+      const c = verifyStoredBody(v as unknown as StoredBody);
+      if (c.ok === true) out.ok++;
+      else if (c.ok === null) out.unverifiable++;
+      else out.problems.push({ slot: null, ref, problem: `receipt check failed: ${c.reason}` });
+    }
+  }
+  return out;
 }

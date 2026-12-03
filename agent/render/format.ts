@@ -12,17 +12,27 @@ function group(intPart: string): string {
   return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-/** Fixed-point with grouping and trailing zeros trimmed (keeps at least `minFrac` decimals). */
-function fixed(n: number, maxFrac: number, minFrac = 0): string {
+/**
+ * Fixed-point with grouping and trailing zeros trimmed (keeps at least `minFrac` decimals). With `truncate`
+ * the value is cut toward zero instead of rounded, so a shown value never crosses a policy threshold the raw
+ * value did not reach (89.96% shows as "89.9%", not "90%"; $4,999.60 as "$4,999", not "$5,000").
+ */
+function fixed(n: number, maxFrac: number, minFrac = 0, truncate = false): string {
   const neg = n < 0;
-  let s = Math.abs(n).toFixed(maxFrac);
+  let s: string;
+  if (truncate) {
+    // Extra digits first (no float multiply), then cut: 0.29 stays 0.29, 89.96 → "89.9".
+    const wide = Math.abs(n).toFixed(Math.min(20, maxFrac + 10));
+    const dot = wide.indexOf(".");
+    s = dot < 0 ? wide : maxFrac > 0 ? wide.slice(0, dot + 1 + maxFrac) : wide.slice(0, dot);
+  } else s = Math.abs(n).toFixed(maxFrac);
   if (s.includes(".")) {
     const [i, frac] = s.split(".");
     let f = frac.replace(/0+$/, "");
     while (f.length < minFrac) f += "0";
     s = f ? `${group(i)}.${f}` : group(i);
   } else s = group(s);
-  return (neg ? "-" : "") + s;
+  return (neg && /[1-9]/.test(s) ? "-" : "") + s;
 }
 
 /** Amounts of tokens (SOL, USDC, base tokens, LP): more decimals for small values. */
@@ -36,24 +46,28 @@ export function formatAmount(n: number): string {
   return fixed(n, digits);
 }
 
+/** USD, truncated toward zero: never rounded up across a policy threshold such as R1's $5,000. */
 export function formatUsd(n: number): string {
   const a = Math.abs(n);
   const sign = n < 0 ? "-" : "";
-  if (a >= 1000) return `${sign}$${fixed(a, 0)}`;
-  if (a >= 1) return `${sign}$${fixed(a, 2, 2)}`;
+  if (a >= 1000) return `${sign}$${fixed(a, 0, 0, true)}`;
+  if (a >= 1) return `${sign}$${fixed(a, 2, 2, true)}`;
   if (a === 0) return "$0";
   const digits = Math.min(14, Math.max(2, Math.ceil(-Math.log10(a)) + 3));
-  return `${sign}$${fixed(a, digits)}`;
+  return `${sign}$${fixed(a, digits, 0, true)}`;
 }
 
-/** Percent on the 0–100 scale. Values just under 100 never round up to "100%". */
+/**
+ * Percent on the 0–100 scale, truncated toward zero to one decimal, so a shown share never reaches a policy
+ * threshold (R1 25%, R2 75% / 90%) that the raw share did not. Values just under 100 never show as "100%".
+ */
 export function formatPct(n: number): string {
   if (n === 100) return "100%";
-  if (n > 99.95 && n < 100) return ">99.9%";
-  if (n < -99.95 && n > -100) return "<-99.9%";
-  if (n > 0 && n < 0.05) return "<0.1%";
-  if (n < 0 && n > -0.05) return ">-0.1%";
-  return `${fixed(n, 1)}%`;
+  if (n > 99.9 && n < 100) return ">99.9%";
+  if (n < -99.9 && n > -100) return "<-99.9%";
+  if (n > 0 && n < 0.1) return "<0.1%";
+  if (n < 0 && n > -0.1) return ">-0.1%";
+  return `${fixed(n, 1, 0, true)}%`;
 }
 
 /** Address / signature: first 4 and last 4 characters. */

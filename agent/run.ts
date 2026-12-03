@@ -127,6 +127,12 @@ export interface RunCycleResult {
  * ==================================================================== */
 
 const HOUR = 3600_000;
+/** A pool whose last complete removal scan is older than this is scanned like a first sight (backfill). */
+export const GAP_MS = 45 * 60_000;
+/** Pages for a pool whose previous scan hit the page limit (or was rolled over). */
+const HELD_MAX_PAGES = 10;
+/** Solana RPC error rate above which the run is DEGRADED. */
+const RPC_ERROR_RATE_DEGRADED = 0.3;
 const noUrl = (s: string) => s.replace(/https?:\/\/\S+/g, "<url>").slice(0, 300);
 const errMsg = (e: unknown) => noUrl(e instanceof Error ? e.message : String(e));
 const isNotRecorded = (reason: string | null | undefined) => !!reason && reason.includes("no recorded fixture");
@@ -156,6 +162,8 @@ interface Group {
   /** All events of this tx in this pool (sameTxEvents); the first is the observation's event. */
   events: RemovalEvent[];
   eventBody: StoredBody;
+  /** Other liquidity_events pages holding events of this tx (rare: a tx straddling a page boundary). */
+  extraEventBodies: StoredBody[];
   backfilled: boolean;
   fromPending: PendingVerification | null;
 }
@@ -253,7 +261,10 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   let removalEventsSeen = 0;
   let alreadyKnown = 0;
   let scanned = 0;
-  const backfillSince = new Date(nowMs - policy.scope.backfillHours * HOUR).toISOString();
+  let incompleteScans = 0;
+  let incompleteAddScans = 0;
+  const prevUniverse = new Set(state.universe ? state.universe.pools.map((p) => p.address) : Object.keys(state.cursors));
+  const backfillSince =new Date(nowMs - policy.scope.backfillHours * HOUR).toISOString();
 
   const breakerTripped = () => {
     const s = cg.stats();
@@ -278,13 +289,15 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     }
     try {
       const cursor = state.cursors[pool.address];
-      const firstSight = !cursor;
+      const plan = removeScanPlan(cursor, { inPrevUniverse: prevUniverse.has(pool.address), rolledOver: rolloverPrev.has(pool.address), nowMs, backfillSince, backfillHours: policy.scope.backfillHours });
+      const firstSight = plan.firstSight;
       const scan: EventScanResult = await cg.scanLiquidityEvents(pool.address, {
         kind: "remove",
         minVolumeUsd: policy.scope.minEventVolumeUsd,
-        stopAtTxSig: cursor?.lastRemoveTxSig ?? null,
-        stopBeforeIso: cursor ? (cursor.lastRemoveAt ?? new Date(Date.parse(cursor.firstScannedAt) - policy.scope.backfillHours * HOUR).toISOString()) : null,
-        backfillSinceIso: firstSight ? backfillSince : null,
+        stopAtTxSig: plan.stopAtTxSig,
+        stopBeforeIso: plan.stopBeforeIso,
+        backfillSinceIso: plan.backfillSinceIso,
+        ...(plan.maxPages ? { maxPages: plan.maxPages } : {}),
       });
       if (scan.status !== "OK") {
         const reason = scan.status === "SKIPPED" ? "budget cap" : (scan.reason ?? "error");
@@ -300,7 +313,11 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       }
       scanned++;
       for (const inv of scan.invalid) errors.push({ stage: "observe", pool: pool.address, message: `unparseable event row: ${inv}` });
-      if (!scan.complete) errors.push({ stage: "observe", pool: pool.address, message: `scan stopped at the page limit (${scan.stopReason}); older events not read` });
+      if (!scan.complete) {
+        errors.push({ stage: "observe", pool: pool.address, message: `scan stopped at the page limit (${scan.stopReason}); older events not read, cursor held` });
+        incompleteScans++;
+        rollover.push(pool.address);
+      }
       removalEventsSeen += scan.events.length;
 
       // Group by tx (one tx can yield several events), keeping the page each came from.
@@ -321,20 +338,27 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
           continue;
         }
         const ref = `evidence/${sig}/events-remove.json`;
-        const events = evs.map((e) => ({ ...e, bodyRef: ref }));
-        groups.push({ pool, events, eventBody: bodyOf(page, ref, null), backfilled: firstSight, fromPending: null });
+        // A tx's events can straddle a page boundary: each other page is stored too, so every event's pointer
+        // resolves in the body its bodyRef names.
+        const extraEventBodies: StoredBody[] = [];
+        const refBySha = new Map<string, string>([[page.provenance.bodySha256, ref]]);
+        for (const e of evs) {
+          const sha = e.provenance.bodySha256;
+          if (refBySha.has(sha)) continue;
+          const other = scan.pages.find((p) => p.provenance.bodySha256 === sha);
+          if (!other) continue;
+          const r = `evidence/${sig}/events-remove-${extraEventBodies.length + 2}.json`;
+          refBySha.set(sha, r);
+          extraEventBodies.push(bodyOf(other, r, null));
+        }
+        const events = evs.map((e) => ({ ...e, bodyRef: refBySha.get(e.provenance.bodySha256) ?? ref }));
+        groups.push({ pool, events, eventBody: bodyOf(page, ref, null), extraEventBodies, backfilled: firstSight, fromPending: null });
       }
 
-      // Cursor: newest event seen (only after a complete OK scan; saved with state at the end of the run).
-      const newest = scan.events[0];
-      cursorsNext[pool.address] = {
-        lastRemoveTxSig: newest?.txSig ?? cursor?.lastRemoveTxSig ?? null,
-        lastRemoveAt: newest?.blockTimestamp ?? cursor?.lastRemoveAt ?? null,
-        lastAddTxSig: cursor?.lastAddTxSig ?? null,
-        lastAddAt: cursor?.lastAddAt ?? null,
-        firstScannedAt: cursor?.firstScannedAt ?? now,
-        ...(cursor?.lastAddCheckedAt ? { lastAddCheckedAt: cursor.lastAddCheckedAt } : {}),
-      };
+      // Cursor: newest event seen, only after a COMPLETE OK scan (saved with state at the end of the run). An
+      // incomplete scan (page limit) holds the old cursor so the unread older events are read next run.
+      const nextCursor = cursorAfterRemoveScan(cursor, scan, now);
+      if (nextCursor) cursorsNext[pool.address] = nextCursor;
 
       poolObs.push({ pool: pool.address, status: "scanned", skipReason: null, removalsSeen: scan.events.length, addsSeen: 0 });
       if (breakerTripped()) breaker = true;
@@ -380,12 +404,19 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
         adds.push({ ...(ev as AddEvent), bodyRef: ref });
         n++;
       }
+      // The add cursor moves only after a complete scan. An incomplete one (page limit) holds it and keeps the
+      // pool first in line next run; adds read now are counted once (decide() dedupes refills by tx).
       const newestAdd = addScan.events[0];
-      cursorsNext[c.pool] = {
-        ...cursorsNext[c.pool],
-        ...(newestAdd ? { lastAddTxSig: newestAdd.txSig, lastAddAt: newestAdd.blockTimestamp } : {}),
-        lastAddCheckedAt: now,
-      };
+      if (addScan.complete) {
+        cursorsNext[c.pool] = {
+          ...cursorsNext[c.pool],
+          ...(newestAdd ? { lastAddTxSig: newestAdd.txSig, lastAddAt: newestAdd.blockTimestamp } : {}),
+          lastAddCheckedAt: now,
+        };
+      } else {
+        incompleteAddScans++;
+        errors.push({ stage: "observe-adds", pool: c.pool, message: `add scan stopped at the page limit (${addScan.stopReason}); add cursor held` });
+      }
       const po = poolObs.find((p) => p.pool === c.pool);
       if (po) po.addsSeen = n;
       if (breakerTripped()) breaker = true;
@@ -401,6 +432,8 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     for (const s of realSkips) byReason.set(s.reason, (byReason.get(s.reason) ?? 0) + 1);
     statusReasons.push(`${realSkips.length} pools skipped: ${[...byReason].map(([r, n]) => `${n} ${r}`).join(", ")}`);
   }
+  if (incompleteScans) statusReasons.push(`${incompleteScans} pools scanned incompletely (page limit): cursor held, older removals read next run`);
+  if (incompleteAddScans) statusReasons.push(`${incompleteAddScans} add scans incomplete (page limit): add cursor held`);
   const notRecordedPools = skipped.length - realSkips.length;
   if (notRecordedPools) notes.push(`${notRecordedPools} pools have no recorded events (fixtures mode)`);
   log(`observe: ${scanned}/${universe.pools.length} pools scanned, ${removalEventsSeen} removal events, ${groups.length} new removal txs, ${alreadyKnown} already known, ${adds.length} adds`);
@@ -418,7 +451,12 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       continue;
     }
     pendingRetried++;
-    groups.push({ pool, events: [{ ...p.event, bodyRef: ref }], eventBody, backfilled: p.backfilled ?? false, fromPending: p });
+    // Multi-event txs keep their whole group (and the other pages' bodies) across retries.
+    const evs = p.sameTxEvents && p.sameTxEvents.length > 1 ? p.sameTxEvents : [{ ...p.event, bodyRef: ref }];
+    const extraEventBodies = [...new Set(evs.map((e) => e.bodyRef).filter((r): r is string => !!r && r !== ref))]
+      .map((r) => store.readJson<StoredBody>(r))
+      .filter((b): b is StoredBody => !!b);
+    groups.push({ pool, events: evs, eventBody, extraEventBodies, backfilled: p.backfilled ?? false, fromPending: p });
   }
 
   /* ---------------- 3. VERIFY ---------------- */
@@ -427,6 +465,20 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   const pendingObs: RemovalObservation[] = [];
   const runPending: RunFile["pending"] = [];
   const runUnverified: RunFile["unverified"] = [];
+  let pendingRpcErrors = 0;
+  let droppedPending = 0;
+  const pendingItem = (g: Group, event: RemovalEvent, attempts: number, lastError: string): PendingVerification => ({
+    txSig: event.txSig,
+    pool: g.pool.address,
+    eventId: event.id,
+    firstSeenAt: g.fromPending?.firstSeenAt ?? now,
+    attempts,
+    lastError,
+    event,
+    backfilled: g.backfilled,
+    poolMeta: { address: g.pool.address, dex: g.pool.dex, name: g.pool.name, baseMint: g.pool.baseMint, quoteMint: g.pool.quoteMint, quoteSymbol: g.pool.quoteSymbol, poolCreatedAt: g.pool.poolCreatedAt },
+    ...(g.events.length > 1 ? { sameTxEvents: g.events } : {}),
+  });
 
   for (const g of groups) {
     const event = g.events[0];
@@ -447,6 +499,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       const frozen = store.hasAlert(sig);
       if (!frozen) {
         store.writeJson(g.eventBody.ref, g.eventBody);
+        for (const b of g.extraEventBodies) store.writeJson(b.ref, b);
         if (txBody) store.writeJson(txRef, txBody);
       }
       const context = contextFor(g.pool, event);
@@ -455,19 +508,15 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
         const reason = verification.rpcError ?? verification.reasons.join("; ") ?? "pending";
         runPending.push({ txSig: sig, pool: g.pool.address, reason: noUrl(reason) });
         pendingObs.push({ event, verification, removerActivity: null, backfilled: g.backfilled, evidence: null, context });
+        if (verification.rpcError && !(o.fixtures && isNotRecorded(verification.rpcError))) pendingRpcErrors++;
         if (attempts < policy.verification.maxPendingRuns) {
           pendingNext.push({
-            txSig: sig,
-            pool: g.pool.address,
-            eventId: event.id,
-            firstSeenAt: g.fromPending?.firstSeenAt ?? now,
-            attempts,
-            lastError: noUrl(reason),
-            event,
-            backfilled: g.backfilled,
-            poolMeta: { address: g.pool.address, dex: g.pool.dex, name: g.pool.name, baseMint: g.pool.baseMint, quoteMint: g.pool.quoteMint, quoteSymbol: g.pool.quoteSymbol, poolCreatedAt: g.pool.poolCreatedAt },
+            ...pendingItem(g, event, attempts, noUrl(reason)),
           });
-        } else errors.push({ stage: "verify", pool: g.pool.address, message: `${sig.slice(0, 8)} still PENDING after ${attempts} runs; no longer retried` });
+        } else {
+          droppedPending++;
+          errors.push({ stage: "verify", pool: g.pool.address, message: `${sig.slice(0, 8)} still PENDING after ${attempts} runs; no longer retried` });
+        }
         continue;
       }
       if (verification.status === "UNVERIFIED") {
@@ -475,7 +524,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
         unverifiedObs.push({ event, verification, removerActivity: null, backfilled: g.backfilled, evidence: null, context });
         continue;
       }
-      verified.push({ group: g, event, verification, txBody, bodies: txBody ? [g.eventBody, txBody] : [g.eventBody], pack: null, removerActivity: null, context });
+      verified.push({ group: g, event, verification, txBody, bodies: txBody ? [g.eventBody, ...g.extraEventBodies, txBody] : [g.eventBody, ...g.extraEventBodies], pack: null, removerActivity: null, context });
     } catch (e) {
       errors.push({ stage: "verify", pool: g.pool.address, message: `${sig.slice(0, 8)}: ${errMsg(e)}` });
     }
@@ -574,6 +623,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
         eventBody: group.eventBody,
         verification,
         txBody: x.txBody!,
+        sameTxEvents: group.events.length > 1 ? group.events.map((e) => ({ event: e, body: [group.eventBody, ...group.extraEventBodies].find((b) => b.ref === e.bodyRef) ?? null })) : undefined,
         pool: { address: pool.address, name: pool.name, dex: pool.dex, origin: pool.origin ?? null },
         poolNow: poolNow ? { body: poolNow, attrsPointer: "/data/attributes" } : null,
         quoteVaultNow,
@@ -584,7 +634,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       });
       x.verification = verification;
       x.pack = pack;
-      x.bodies = [group.eventBody, x.txBody!, poolNow, quoteVaultNow, baseVaultNow, lpSupplyNow, ohlcv].filter((b): b is StoredBody => !!b);
+      x.bodies = [group.eventBody, ...group.extraEventBodies, x.txBody!, poolNow, quoteVaultNow, baseVaultNow, lpSupplyNow, ohlcv].filter((b): b is StoredBody => !!b);
     } catch (e) {
       errors.push({ stage: "evidence", pool: pool.address, message: `${sig.slice(0, 8)}: ${errMsg(e)}` });
     }
@@ -628,23 +678,22 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     return { ...na(`trades: ${fromTrades.reason}; rpc: ${fromRpc.reason}`), provenance: [...fromTrades.provenance, ...fromRpc.provenance] };
   }
 
-  // A VERIFIED removal whose evidence pass crashed is not decided on partial data: it is retried next run.
+  // A VERIFIED removal whose evidence pass crashed is not decided on partial data: it is retried next run, up
+  // to policy.verification.maxPendingRuns runs like any PENDING item, then dropped with an error.
+  let droppedEvidence = 0;
   for (const x of verified) {
     if (x.pack) continue;
     const g = x.group;
+    const attempts = (g.fromPending?.attempts ?? 0) + 1;
     runPending.push({ txSig: x.event.txSig, pool: g.pool.address, reason: "evidence pass failed" });
-    pendingNext.push({
-      txSig: x.event.txSig,
-      pool: g.pool.address,
-      eventId: x.event.id,
-      firstSeenAt: g.fromPending?.firstSeenAt ?? now,
-      attempts: (g.fromPending?.attempts ?? 0) + 1,
-      lastError: "evidence pass failed",
-      event: x.event,
-      backfilled: g.backfilled,
-      poolMeta: { address: g.pool.address, dex: g.pool.dex, name: g.pool.name, baseMint: g.pool.baseMint, quoteMint: g.pool.quoteMint, quoteSymbol: g.pool.quoteSymbol, poolCreatedAt: g.pool.poolCreatedAt },
-    });
+    if (attempts < policy.verification.maxPendingRuns) pendingNext.push(pendingItem(g, x.event, attempts, "evidence pass failed"));
+    else {
+      droppedEvidence++;
+      errors.push({ stage: "evidence", pool: g.pool.address, message: `${x.event.txSig.slice(0, 8)}: evidence pass failed in ${attempts} runs; no longer retried` });
+    }
   }
+  if (droppedEvidence) statusReasons.push(`${droppedEvidence} verified removals dropped after ${policy.verification.maxPendingRuns} failed evidence passes`);
+  if (droppedPending) statusReasons.push(`${droppedPending} removals dropped still PENDING after ${policy.verification.maxPendingRuns} runs (Solana RPC)`);
 
   if (evidenceBudgetSkips) notes.push(`evidence: ${evidenceBudgetSkips} CoinGecko context calls not made (per-run budget); those rows are absent, the decision inputs are chain values`);
 
@@ -701,8 +750,20 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       const c = result.stateNext.cases[f.caseId];
       let pack: EvidencePack = { ...x.pack, rows: [...x.pack.rows, ...(f.computedEvidence ?? [])] };
       pack = withFindingRows(pack, f);
-      if (c) pack = withCaseRows(pack, c, { now, windowHours: policy.rules.R3.windowHours });
       const frozen = store.hasAlert(f.txSig);
+      if (c) {
+        // The case as it stands after this run, frozen beside the pack: the case rows' receipt (state/cases.json
+        // keeps changing, this file does not once the alert exists).
+        const caseRef = `evidence/${f.txSig}/case.json`;
+        const caseSha = hashCanonical(c);
+        if (!frozen) store.writeJson(caseRef, { schema: "tripwire.case-snapshot.v1", caseId: c.id, slot: o.slot, takenAt: now, caseSha256: caseSha, case: c });
+        pack = withCaseRows(pack, c, {
+          now,
+          windowHours: policy.rules.R3.windowHours,
+          snapshot: { ref: caseRef, sha256: caseSha, pointerBase: "/case" },
+          quoteUnit: x.group.pool.quoteSymbol === "USDC" ? "USDC" : "SOL",
+        });
+      }
       if (!frozen) store.writeEvidence(pack, x.bodies);
 
       if (!f.alert) continue;
@@ -719,7 +780,9 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       let bodyTemplate: RenderedText | undefined;
       if (o.narrator.apiKey && narrated < o.narrator.maxAlertsPerRun) {
         narrated++;
-        const n = await narrate(pack, texts.body, { apiKey: o.narrator.apiKey, baseUrl: o.narrator.baseUrl, model: o.narrator.model, purpose: "alert" });
+        // The model rewrites only the narratable lines; labels, R4 n/a, backfill, disputed and the disclaimer are
+        // appended verbatim by code (render/templates.ts `kept`).
+        const n = await narrate(pack, texts.body, { apiKey: o.narrator.apiKey, baseUrl: o.narrator.baseUrl, model: o.narrator.model, purpose: "alert", parts: texts.bodyParts });
         if (n.narrator === "deepseek") {
           body = n;
           bodyTemplate = texts.body;
@@ -772,6 +835,19 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   }
   log(`act: ${alertIds.length} alerts (${alertsWritten.length} new), ${outboxEnqueued} outbox items enqueued, ${narrated} narrated`);
 
+  /* ---------------- Run status (final: nothing after this point calls CoinGecko or Solana) ---------------- */
+  const cgStats = cg.stats();
+  const rpcStats = rpc.stats();
+  if (cgStats.capped) statusReasons.push(`CoinGecko call cap of ${cgStats.maxCalls} reached (${cgStats.skippedByCap} calls skipped)`);
+  const realErrRate = cgStats.total - notRecorded > 0 ? (cgStats.errors - notRecorded) / (cgStats.total - notRecorded) : 0;
+  if (!breaker && realErrRate > policy.budget.circuitBreakerErrorRate) statusReasons.push(`CoinGecko error rate ${(realErrRate * 100).toFixed(0)}%`);
+  // Solana RPC health: a dead RPC turns every removal PENDING; that must show in the status, not only in notes.
+  const rpcErrRate = rpcStats.total > 0 ? rpcStats.errors / rpcStats.total : 0;
+  if (!o.fixtures && rpcStats.total >= 5 && rpcErrRate > RPC_ERROR_RATE_DEGRADED) statusReasons.push(`Solana RPC error rate ${(rpcErrRate * 100).toFixed(0)}% (${rpcStats.errors} of ${rpcStats.total} calls)`);
+  if (pendingRpcErrors) statusReasons.push(`${pendingRpcErrors} verifications PENDING on a Solana RPC error`);
+  if (universe.pools.length > 0 && scanned === 0) statusReasons.push("no pool was scanned");
+  const status: RunFile["status"] = statusReasons.length ? "DEGRADED" : "OK";
+
   /* ---------------- 8. Daily digest (once per UTC day) ---------------- */
   let digestRef: string | null = null;
   try {
@@ -780,6 +856,8 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       now,
       slot: o.slot,
       narrator: o.narrator.apiKey ? { apiKey: o.narrator.apiKey, baseUrl: o.narrator.baseUrl, model: o.narrator.digestModel ?? o.narrator.model } : null,
+      // This run's file is written after the digest: count it from here.
+      currentRun: { slot: o.slot, status, startedAt: o.startedAt.toISOString() },
     });
     digestRef = d?.ref ?? null;
     if (d) log(`digest: ${d.ref} (${d.file.text.narrator})`);
@@ -798,11 +876,6 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     notes.push(`re-run of slot ${o.slot} (attempt ${attempt}); earlier attempt archived at ${ref}`);
   }
   const inputs = store.writeRunInputs(o.slot, observations, prevDecide, attempt);
-  const cgStats = cg.stats();
-  const rpcStats = rpc.stats();
-  if (cgStats.capped) statusReasons.push(`CoinGecko call cap of ${cgStats.maxCalls} reached (${cgStats.skippedByCap} calls skipped)`);
-  const realErrRate = cgStats.total - notRecorded > 0 ? (cgStats.errors - notRecorded) / (cgStats.total - notRecorded) : 0;
-  if (!breaker && realErrRate > policy.budget.circuitBreakerErrorRate) statusReasons.push(`CoinGecko error rate ${(realErrRate * 100).toFixed(0)}%`);
   if (runPending.length) notes.push(`${runPending.length} verifications PENDING (retried next run)`);
   if (o.fixtures && notRecorded) notes.push(`${notRecorded} requests had no recorded fixture (not counted as errors)`);
 
@@ -825,7 +898,6 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     outboxEnqueued,
   };
   const finishedAt = new Date();
-  const status: RunFile["status"] = statusReasons.length ? "DEGRADED" : "OK";
   const runBody = {
     schema: "tripwire.run.v1" as const,
     slot: o.slot,
@@ -880,6 +952,60 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   return { run, runRef, alertsWritten, sampleAlert };
 }
 
+export interface RemoveScanPlan {
+  /** No cursor, or a gap (see below): backfill window applies, findings are labelled "backfilled". */
+  firstSight: boolean;
+  /** The pool has a cursor but was not watched since: out of the previous universe, or not scanned for GAP_MS. */
+  gap: boolean;
+  stopAtTxSig: Base58 | null;
+  stopBeforeIso: Iso | null;
+  backfillSinceIso: Iso | null;
+  /** More pages for a pool whose previous scan was incomplete or rolled over; undefined = scanner default. */
+  maxPages?: number;
+}
+
+/**
+ * How to scan a pool's removals. A pool seen before but not watched since (it left the universe, or its last
+ * complete scan is older than GAP_MS) is scanned like a first sight: bounded to the backfill window and its
+ * findings labelled "backfilled", so gap events are never posted as live alerts.
+ */
+export function removeScanPlan(
+  cursor: PoolCursor | undefined,
+  o: { inPrevUniverse: boolean; rolledOver: boolean; nowMs: number; backfillSince: Iso; backfillHours: number },
+): RemoveScanPlan {
+  const gap = !!cursor && (!o.inPrevUniverse || (!!cursor.lastScannedAt && o.nowMs - Date.parse(cursor.lastScannedAt) > GAP_MS));
+  const firstSight = !cursor || gap;
+  const held = !!cursor?.incompleteSince || o.rolledOver;
+  return {
+    firstSight,
+    gap,
+    stopAtTxSig: cursor?.lastRemoveTxSig ?? null,
+    stopBeforeIso: cursor ? (cursor.lastRemoveAt ?? new Date(Date.parse(cursor.firstScannedAt) - o.backfillHours * HOUR).toISOString()) : null,
+    backfillSinceIso: firstSight ? o.backfillSince : null,
+    ...(held ? { maxPages: HELD_MAX_PAGES } : {}),
+  };
+}
+
+/**
+ * The pool cursor after an OK removal scan. It advances to the newest event only when the scan was complete;
+ * an incomplete scan (page limit) holds the old cursor (marked `incompleteSince`) so the unread older events
+ * are read next run (the events read now are then skipped as already known). A first sight whose scan was
+ * incomplete gets no cursor, so it stays a first sight. Returns undefined when there is nothing to store.
+ */
+export function cursorAfterRemoveScan(cursor: PoolCursor | undefined, scan: Pick<EventScanResult, "complete" | "events">, now: Iso): PoolCursor | undefined {
+  if (!scan.complete) return cursor ? { ...cursor, incompleteSince: cursor.incompleteSince ?? now } : undefined;
+  const newest = scan.events[0];
+  return {
+    lastRemoveTxSig: newest?.txSig ?? cursor?.lastRemoveTxSig ?? null,
+    lastRemoveAt: newest?.blockTimestamp ?? cursor?.lastRemoveAt ?? null,
+    lastAddTxSig: cursor?.lastAddTxSig ?? null,
+    lastAddAt: cursor?.lastAddAt ?? null,
+    firstScannedAt: cursor?.firstScannedAt ?? now,
+    ...(cursor?.lastAddCheckedAt ? { lastAddCheckedAt: cursor.lastAddCheckedAt } : {}),
+    lastScannedAt: now,
+  };
+}
+
 function contextFor(pool: Pool, event: LiquidityEvent): RemovalContext {
   const o = pool.origin;
   if (!o) return { poolOrigin: "unknown", poolCreator: null, removerIsPoolCreator: null };
@@ -932,7 +1058,9 @@ export function writeFailedRun(o: { store: DataStore; slot: SlotId; scheduledAt:
       attribution: ATTRIBUTION_TEXT,
       attempt,
       ...(rerunOf.length ? { rerunOf } : {}),
-      decideStateNextSha256: hashCanonical(prev),
+      // What replay computes: decide() on the empty observations still closes idle cases and prunes old seen
+      // entries, so the logged hash is of its stateNext, not of prev.
+      decideStateNextSha256: hashCanonical(decide(prev, observations, o.policy).stateNext),
       aftermath: [],
       digestRef: null,
       notes: [],

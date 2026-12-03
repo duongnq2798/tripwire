@@ -340,7 +340,11 @@ export const decide: DecideFn = (prev: DecideState, obs: Observations, policy: P
 
     // D0 DISPUTED (flag; decisions stay on chain values).
     let disputed = false;
-    const cgUsd = v.cgVolumeUsd ?? ev.volumeUsd;
+    // v.cgVolumeUsd is summed over the tx's events when it has several (same group as the vault delta); it
+    // equals ev.volumeUsd for a single event. No fallback to one event's volume for a group.
+    const cgUsd = v.cgVolumeUsd;
+    const idCgUsd = d.id("event.volumeUsdTx") ?? d.id("event.volumeUsd");
+    const cgUsdKey = d.id("event.volumeUsdTx") ? "event.volumeUsdTx" : "event.volumeUsd";
     if (cgUsd == null || qUsd == null || qUsd <= 0) {
       d.na("D0", cgUsd == null ? "CoinGecko volume_in_usd missing" : "chain quote-side USD unknown or zero");
     } else {
@@ -348,7 +352,7 @@ export const decide: DecideFn = (prev: DecideState, obs: Observations, policy: P
       const R = policy.rules.D0.ratio;
       if (ratio > R || ratio < 1 / R) {
         disputed = true;
-        const idRatio = d.ensure("disputeRatio", "CoinGecko volume_in_usd ÷ (2 × chain quote-side USD)", ratio, "ratio", [d.id("event.volumeUsd"), idQUsd], "event.volumeUsd / (2 * quoteRemovedUsd)");
+        const idRatio = d.ensure("disputeRatio", "CoinGecko volume_in_usd ÷ (2 × chain quote-side USD)", ratio, "ratio", [idCgUsd, idQUsd], `${cgUsdKey} / (2 * quoteRemovedUsd)`);
         d.hit("D0", "flag", {
           cgVolumeUsd: cgUsd,
           chainQuoteRemoved: quoteRemoved,

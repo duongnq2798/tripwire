@@ -35,6 +35,12 @@ export interface Segment<C> {
   /** Alternatives: the first whose keys are all present (non-null) and whose `when` holds is used. */
   alts: Sentence[];
   when?: (ctx: C) => boolean;
+  /**
+   * Kept verbatim when the text is narrated: the model never sees or rewrites this line; code appends it after
+   * the narration (labels, n/a statements, the disputed comparison, the disclaimer). So a narrated text always
+   * carries the facts the spec requires, whatever the model wrote.
+   */
+  keep?: boolean;
 }
 
 export interface TemplateDef<C> {
@@ -45,6 +51,8 @@ export interface TemplateDef<C> {
 }
 
 const seg = <C>(when: ((ctx: C) => boolean) | undefined, ...alts: Sentence[]): Segment<C> => ({ alts, when });
+/** A segment kept verbatim (appended by code) when the text is narrated. */
+const kept = <C>(when: ((ctx: C) => boolean) | undefined, ...alts: Sentence[]): Segment<C> => ({ alts, when, keep: true });
 
 /* ======================================================================
  * Rendering
@@ -76,10 +84,10 @@ export function withAttribution(source: string, layout: "inline" | "paragraph"):
   return source + (layout === "inline" ? " · " : "\n\n") + ATTRIBUTION_TEXT;
 }
 
-/** Renders a template over a pack. Throws NumberLockError if the result fails the number lock. */
-export function render<C>(def: TemplateDef<C>, pack: EvidencePack, ctx: C): RenderedText {
+/** The template's lines in order (slot source, no attribution), each flagged when kept verbatim on narration. */
+export function compileLines<C>(def: TemplateDef<C>, pack: EvidencePack, ctx: C): Array<{ source: string; keep: boolean }> {
   const ids = keyToId(pack);
-  const lines: string[] = [];
+  const lines: Array<{ source: string; keep: boolean }> = [];
   for (const item of def.segments) {
     const segs = typeof item === "function" ? item(pack, ctx) : [item];
     for (const sg of segs) {
@@ -87,12 +95,30 @@ export function render<C>(def: TemplateDef<C>, pack: EvidencePack, ctx: C): Rend
       for (const alt of sg.alts) {
         const c = compile(alt, ids);
         if (c !== null) {
-          lines.push(c);
+          lines.push({ source: c, keep: !!sg.keep });
           break;
         }
       }
     }
   }
+  return lines;
+}
+
+/**
+ * What a narrator may rewrite (`draft`) and what code appends verbatim after the narration (`kept`), both as
+ * slot source without the attribution.
+ */
+export function narrationParts<C>(def: TemplateDef<C>, pack: EvidencePack, ctx: C): { draft: string; kept: string[] } {
+  const lines = compileLines(def, pack, ctx);
+  return {
+    draft: lines.filter((l) => !l.keep).map((l) => l.source).join("\n"),
+    kept: lines.filter((l) => l.keep).map((l) => l.source),
+  };
+}
+
+/** Renders a template over a pack. Throws NumberLockError if the result fails the number lock. */
+export function render<C>(def: TemplateDef<C>, pack: EvidencePack, ctx: C): RenderedText {
+  const lines = compileLines(def, pack, ctx).map((l) => l.source);
   const source = withAttribution(lines.join(def.layout === "inline" ? " " : "\n"), def.layout);
   const values = slotValues(pack);
   const text = fillSlots(source, values);
@@ -153,8 +179,9 @@ export const alertLong: TemplateDef<AlertCtx> = {
     ),
     seg(undefined, s`At the event's quote price that is ${k("quoteRemovedUsd")} (Tripwire computation).`),
     seg(undefined, s`Checked against the Solana transaction at slot ${k("tx.slot")}: signer, pool program ${k("tx.program")} and vault changes match the CoinGecko event.`),
-    seg(
+    kept(
       (c) => c.disputed,
+      s`CoinGecko lists ${k("event.volumeUsdTx")} for the events of this transaction, against ${k("quoteRemovedUsd")} on the quote side by the chain amounts (ratio ${k("disputeRatio")}). The event is marked disputed and Tripwire decides on the chain amounts.`,
       s`CoinGecko lists ${k("event.volumeUsd")} for this event, against ${k("quoteRemovedUsd")} on the quote side by the chain amounts (ratio ${k("disputeRatio")}). The event is marked disputed and Tripwire decides on the chain amounts.`,
     ),
     seg(
@@ -163,12 +190,12 @@ export const alertLong: TemplateDef<AlertCtx> = {
       s`Now the quote vault holds ${k("quoteVault.now")} onchain.`,
     ),
     seg(undefined, s`Base token price went from ${k("price.before")} before the removal to ${k("price.after")} after it (${k("price.changePct")}).`),
-    seg((c) => c.removerStatus === "sold", s`The remover later sold ${k("remover.soldBaseAmount")} of the base token within ${k("remover.windowMin")} minutes.`),
-    seg((c) => c.removerStatus === "not_sold", s`No sale of the base token by the remover was found within ${k("remover.windowMin")} minutes.`),
-    seg((c) => c.removerStatus === "n/a", s`Whether the remover later sold: n/a, not counted (${k("remover.reason")}).`, s`Whether the remover later sold: n/a, not counted.`),
-    seg(undefined, s`Rules fired: ${k("finding.rules")}. Severity ${k("finding.severity")} (Tripwire computation, not a CoinGecko field).`),
-    seg((c) => c.backfilled, s`Found by the backfill on the pool's initial scan.`),
-    seg(undefined, s`A removal of liquidity is not proof of wrongdoing.`),
+    kept((c) => c.removerStatus === "sold", s`The remover later sold ${k("remover.soldBaseAmount")} of the base token within ${k("remover.windowMin")} minutes.`),
+    kept((c) => c.removerStatus === "not_sold", s`No sale of the base token by the remover was found within ${k("remover.windowMin")} minutes.`),
+    kept((c) => c.removerStatus === "n/a", s`Whether the remover later sold: n/a, not counted (${k("remover.reason")}).`, s`Whether the remover later sold: n/a, not counted.`),
+    kept(undefined, s`Rules fired: ${k("finding.rules")}. Severity ${k("finding.severity")} (Tripwire computation, not a CoinGecko field).`),
+    kept((c) => c.backfilled, s`Found by the backfill on the pool's initial scan.`),
+    kept(undefined, s`A removal of liquidity is not proof of wrongdoing.`),
   ],
 };
 
@@ -192,8 +219,8 @@ export const caseUpdate: TemplateDef<CaseCtx> = {
     ),
     seg((c) => c.to !== "refilled", s`Latest: ${k("quoteRemoved")} removed in transaction ${k("event.txSig")}, ${k("sharePct")} of the vault at the time.`),
     seg((c) => c.to === "refilled", s`Liquidity added back: ${k("refill.quoteAdded")}, ${k("refill.sharePct")} of the quote side removed in this case.`),
-    seg(undefined, s`Rules: ${k("finding.rules")} (Tripwire computation).`),
-    seg(undefined, s`A removal of liquidity is not proof of wrongdoing.`),
+    kept(undefined, s`Rules: ${k("finding.rules")} (Tripwire computation).`),
+    kept(undefined, s`A removal of liquidity is not proof of wrongdoing.`),
   ],
 };
 
@@ -226,7 +253,7 @@ export const dailyDigest: TemplateDef<DigestCtx> = {
       }
       return out;
     },
-    seg(undefined, s`Severity and shares are Tripwire computations, decided on chain amounts. A removal of liquidity is not proof of wrongdoing.`),
+    kept(undefined, s`Severity and shares are Tripwire computations, decided on chain amounts. A removal of liquidity is not proof of wrongdoing.`),
   ],
 };
 
@@ -253,7 +280,7 @@ export const TEMPLATES = { alertShort, alertLong, caseUpdate, dailyDigest, runSu
  * Convenience
  * ==================================================================== */
 
-/** Headline + body for an alert file. */
-export function renderAlert(pack: EvidencePack, ctx: AlertCtx): { headline: RenderedText; body: RenderedText } {
-  return { headline: render(alertShort, pack, ctx), body: render(alertLong, pack, ctx) };
+/** Headline + body for an alert file, plus the body's narration split (what a narrator may rewrite). */
+export function renderAlert(pack: EvidencePack, ctx: AlertCtx): { headline: RenderedText; body: RenderedText; bodyParts: { draft: string; kept: string[] } } {
+  return { headline: render(alertShort, pack, ctx), body: render(alertLong, pack, ctx), bodyParts: narrationParts(alertLong, pack, ctx) };
 }

@@ -74,7 +74,7 @@ describe("templates pass the number lock on every fixture pack", () => {
     expect(body.text).toContain("withdrew 1,304.46 SOL");
     expect(body.text).toContain("(<-99.9%)");
     expect(body.text).toContain("0.000000006 SOL");
-    expect(body.text).toContain("$88,109");
+    expect(body.text).toContain("$88,108");
     expect(body.text).toContain("2mny…dJDE");
     expect(body.text).toContain("n/a, not counted");
     // every slot id used refers to a row whose value is shown exactly as formatted

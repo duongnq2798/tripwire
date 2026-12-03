@@ -110,6 +110,8 @@ export interface ComputeSpec {
   bodyRef?: string | null;
   jsonPointer?: string | null;
   fetchedAt?: Iso | null;
+  /** Hash of the receipt file's content when it is a frozen Tripwire snapshot (e.g. the case at alert time). */
+  bodySha256?: string | null;
 }
 
 const NUMERIC_UNITS = new Set<EvidenceUnit>(["SOL", "USDC", "token", "lp-token", "USD", "pct", "ratio", "count", "slot", "unix-s", "seconds"]);
@@ -226,7 +228,7 @@ export class PackBuilder {
       request: null,
       jsonPointer: spec.jsonPointer ?? null,
       fetchedAt: spec.fetchedAt ?? null,
-      bodySha256: null,
+      bodySha256: spec.bodySha256 ?? null,
       bodyRef: spec.bodyRef ?? null,
       derivedFrom,
       formula: spec.formula,
@@ -284,6 +286,11 @@ export interface RemovalEvidenceInput {
   verification: VerifiedRemoval;
   /** The getTransaction body (verification.txBodyRef). */
   txBody: StoredBody;
+  /**
+   * Every event of this tx in this pool (first = `event`), each with the body it was read from, when the tx has
+   * several (the vault delta is compared with their sum). Adds per-event rows and the summed `*Tx` rows.
+   */
+  sameTxEvents?: Array<{ event: RemovalEvent; body: StoredBody | null }>;
   pool?: Pick<Pool, "address" | "name" | "dex" | "origin"> | null;
   /** pools/{pool} (attrsPointer "/data/attributes") or pools/multi (attrsPointer "/data/{i}/attributes"). */
   poolNow?: { body: StoredBody; attrsPointer?: string } | null;
@@ -441,6 +448,28 @@ export function buildRemovalPack(input: RemovalEvidenceInput): EvidencePack {
   const qPrice = b.observe(eventBody, ev("quote_token_price_in_usd"), { key: "event.quotePriceUsd", label: `${qLabel} price at the event (CoinGecko)`, unit: "USD" });
   b.observe(eventBody, ev("base_token_price_in_usd"), { key: "event.basePriceUsd", label: "Base token price at the event (CoinGecko)", unit: "USD" });
   const vol = b.observe(eventBody, ev("volume_in_usd"), { key: "event.volumeUsd", label: "Event volume_in_usd (CoinGecko)", unit: "USD" });
+
+  /* ---- several events in this tx: per-event rows and their sums (what the vault delta is compared with) ---- */
+  const group = (input.sameTxEvents ?? []).filter((g) => g.event.txSig === event.txSig && g.event.pool === event.pool);
+  if (group.length > 1) {
+    const sums: Array<[string, string, string, EvidenceUnit]> = [
+      ["volume_in_usd", "event.volumeUsdTx", "volume_in_usd summed over this tx's events (CoinGecko)", "USD"],
+      ["quote_token_amount", "event.quoteAmountTx", `Quote amount removed, summed over this tx's events (CoinGecko, ${qLabel})`, qUnit],
+      ["base_token_amount", "event.baseAmountTx", "Base amount removed, summed over this tx's events (CoinGecko)", "token"],
+    ];
+    for (const [field, key, label, unit] of sums) {
+      const rows: EvidenceRow[] = [];
+      group.forEach((g, n) => {
+        const body = g.event.id === event.id ? eventBody : g.body;
+        const r = body ? b.observe(body, joinPointer(g.event.jsonPointer, field), { key: `${key}.${n}`, label: `${label}: event ${n + 1} of ${group.length}`, unit }) : null;
+        if (r) rows.push(r);
+      });
+      // A sum only when every event's value was read from a stored body.
+      if (rows.length === group.length && rows.every((r) => typeof r.value === "number")) {
+        b.computed({ key, label, unit, value: rows.reduce((s, r) => s + (r.value as number), 0), derivedFrom: rows, formula: rows.map((r) => r.id).join(" + ") });
+      }
+    }
+  }
 
   /* ---- Solana transaction ---- */
   const sp = v.signer ? signerPointer(txBody, v.signer) : null;
@@ -656,25 +685,36 @@ export function withFindingRows(pack: EvidencePack, finding: Finding): EvidenceP
 
 /**
  * Adds case aggregates over the window ending at `now`: removal count, total quote USD, cumulative share
- * (sum of removed / first pre-event vault in the window) and refill share. Receipt: the case in state/cases.json.
+ * (sum of removed / first pre-event vault in the window) and refill share over the case's current episode
+ * (the same window decide()'s R5 uses).
+ *
+ * Receipt: pass `snapshot` (the case frozen at this time, e.g. evidence/{sig}/case.json holding `{ case }`, and
+ * its hash) so the rows keep reproducing after state/cases.json moves on. Without it the rows point into the
+ * mutable state/cases.json (bodySha256 null).
  */
 export function withCaseRows(
   pack: EvidencePack,
   c: Case,
-  opts: { now: Iso; windowHours: number; casesRef?: string },
+  opts: {
+    now: Iso;
+    windowHours: number;
+    snapshot?: { ref: string; sha256: string; pointerBase: string } | null;
+    /** Unit of the pool's quote side (refill amounts). Default SOL. */
+    quoteUnit?: "SOL" | "USDC";
+  },
 ): EvidencePack {
   const b = new PackBuilder(pack.id, pack.createdAt, pack);
-  const ref = opts.casesRef ?? "state/cases.json";
+  const ref = opts.snapshot?.ref ?? "state/cases.json";
   const nowMs = Date.parse(opts.now);
   const from = nowMs - opts.windowHours * 3600_000;
   const inWin = c.removals.filter((r) => {
     const t = Date.parse(r.at);
     return t >= from && t <= nowMs;
   });
-  const ptr = pointer(c.id);
+  const ptr = opts.snapshot ? opts.snapshot.pointerBase : pointer(c.id);
   // Rows decide() already put in the pack (same keys) win: they are the decision inputs.
   const add = (spec: Omit<ComputeSpec, "bodyRef" | "fetchedAt">) =>
-    b.get(spec.key) ?? b.computed({ ...spec, bodyRef: ref, fetchedAt: opts.now });
+    b.get(spec.key) ?? b.computed({ ...spec, bodyRef: ref, fetchedAt: opts.now, bodySha256: opts.snapshot?.sha256 ?? null });
   add({ key: "case.id", label: "Case id", unit: "text", value: c.id, derivedFrom: [], formula: "sha256(pool:remover), first 16 hex", jsonPointer: joinPointer(ptr, "id") });
   add({ key: "case.remover", label: "Remover", unit: "address", value: c.remover, derivedFrom: [], formula: "case remover", jsonPointer: joinPointer(ptr, "remover") });
   add({ key: "case.state", label: "Case state", unit: "text", value: c.state, derivedFrom: [], formula: "case lifecycle", jsonPointer: joinPointer(ptr, "state") });
@@ -692,11 +732,29 @@ export function withCaseRows(
     formula: "100 * (1 - product(1 - removals[].sharePct / 100)) over the window",
     jsonPointer: joinPointer(ptr, "removals"),
   });
-  if (c.refills.length) {
-    const added = c.refills.reduce((s, r) => s + r.quoteAdded, 0);
-    const addedRow = add({ key: "refill.quoteAdded", label: "Quote side added back since the removal", unit: "SOL", value: added, derivedFrom: [], formula: "sum of case.refills[].quoteAdded", jsonPointer: joinPointer(ptr, "refills") });
-    const totalRemoved = c.removals.reduce((s, r) => s + r.quoteRemoved, 0);
-    add({ key: "refill.sharePct", label: "Share of the removed quote side added back", unit: "pct", value: totalRemoved > 0 ? (100 * added) / totalRemoved : null, derivedFrom: [addedRow], formula: `100 * ${addedRow.id} / sum(case.removals[].quoteRemoved)` });
+  // Refills over the case's current episode, as decide()'s R5: removals at/after episodeStartAt, adds after it.
+  const start = c.episodeStartAt ? Date.parse(c.episodeStartAt) : -Infinity;
+  const epRefills = c.refills.filter((r) => Date.parse(r.at) > start);
+  if (epRefills.length) {
+    const added = epRefills.reduce((s, r) => s + r.quoteAdded, 0);
+    const addedRow = add({
+      key: "refill.quoteAdded",
+      label: "Quote side added to the pool (by any address) since the case episode began (CoinGecko add events)",
+      unit: opts.quoteUnit ?? "SOL",
+      value: added,
+      derivedFrom: [],
+      formula: "sum of case.refills[].quoteAdded after case.episodeStartAt",
+      jsonPointer: joinPointer(ptr, "refills"),
+    });
+    const totalRemoved = c.removals.filter((r) => Date.parse(r.at) >= start).reduce((s, r) => s + r.quoteRemoved, 0);
+    add({
+      key: "refill.sharePct",
+      label: "Share of the episode's removed quote side added back",
+      unit: "pct",
+      value: totalRemoved > 0 ? (100 * added) / totalRemoved : null,
+      derivedFrom: [addedRow],
+      formula: `100 * ${addedRow.id} / sum(case.removals[].quoteRemoved at or after case.episodeStartAt)`,
+    });
   }
   return b.build();
 }

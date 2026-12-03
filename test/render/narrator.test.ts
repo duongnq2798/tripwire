@@ -116,3 +116,39 @@ describe("narrator", () => {
     expect(user).toContain(`{{${id("sharePct")}}}`);
   });
 });
+
+describe("narrator wording gates and kept lines (F1, F2)", () => {
+  // SYNTHETIC context: R4 n/a and backfilled, so the template has lines the model could drop.
+  const ctx = { disputed: false, backfilled: true, removerStatus: "n/a" as const };
+  const texts = renderAlert(pack, ctx);
+
+  it.each([
+    ["a quantifier word", `All of {{${id("quoteRemoved")}}} left the pool {{${id("pool.name")}}}.`, /quantifier word "All"/],
+    ["a unit repeated after a slot", `The remover withdrew {{${id("quoteRemoved")}}} SOL from {{${id("pool.name")}}}.`, /unit "SOL" repeated/],
+    ["a number slot used twice", `The remover withdrew {{${id("quoteRemoved")}}} from {{${id("pool.name")}}}. That is {{${id("quoteRemoved")}}} in total.`, /used 2 times/],
+  ])("rejects %s", async (_, content, why) => {
+    const out = await narrate(pack, texts.body, { apiKey: FAKE_KEY, fetchImpl: mockFetch(content) as unknown as typeof fetch, parts: texts.bodyParts });
+    expect(out.narrator).toBe("template");
+    expect(out.narratorRejected).toMatch(why);
+  });
+
+  it("appends the kept lines (rules, R4 n/a, backfill, disclaimer) verbatim, whatever the model wrote", async () => {
+    const answer = `Liquidity was removed from {{${id("pool.name")}}}: the remover withdrew {{${id("quoteRemoved")}}}, {{${id("sharePct")}}} of the quote vault.`;
+    const out = await narrate(pack, texts.body, { apiKey: FAKE_KEY, fetchImpl: mockFetch(answer) as unknown as typeof fetch, parts: texts.bodyParts });
+    expect(out.narrator).toBe("deepseek");
+    expect(out.text).toContain("n/a, not counted");
+    expect(out.text).toContain("Rules fired: R2 DRAIN. Severity CRITICAL (Tripwire computation, not a CoinGecko field).");
+    expect(out.text).toContain("Found by the backfill on the pool's initial scan.");
+    expect(out.text.match(/not proof of wrongdoing/g)).toHaveLength(1);
+    expect(out.text.endsWith(ATTRIBUTION_TEXT)).toBe(true);
+    expect(checkFilled(out.source, out.text, slotValues(pack)).ok).toBe(true);
+    for (const line of texts.bodyParts.kept) expect(out.source).toContain(line);
+  });
+
+  it("the model may not use a slot that only a kept line uses", async () => {
+    const answer = `Liquidity was removed from {{${id("pool.name")}}} with rules {{${id("finding.rules")}}}.`;
+    const out = await narrate(pack, texts.body, { apiKey: FAKE_KEY, fetchImpl: mockFetch(answer) as unknown as typeof fetch, parts: texts.bodyParts });
+    expect(out.narrator).toBe("template");
+    expect(out.narratorRejected).toMatch(/unknown-slot/);
+  });
+});

@@ -57,18 +57,29 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
         run: pnpm agent:once --no-publish
 
+      # Only when the cycle finished (OK/DEGRADED, or FAILED with its FAILED run file written). A cancelled or
+      # timed-out job may have written alerts without the run file and state that reference them: not committed.
       - name: Commit run files to data
-        if: always()
+        id: commit_run
+        if: ${{ !cancelled() && (steps.once.outcome == 'success' || steps.once.outcome == 'failure') }}
         working-directory: ${{ env.DATA_DIR }}
         run: |
           git add -A
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
           git commit -q -m "run ${{ steps.once.outputs.slot || 'unknown' }} (${{ steps.once.outputs.status || 'no status' }})"
-          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then git pull --rebase -q origin data; fi
-          git push -q origin HEAD:data
+          for i in 1 2 3 4 5; do
+            if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+              git pull --rebase -q origin data || { git rebase --abort || true; echo "pull --rebase failed (attempt $i)"; }
+            fi
+            if git push -q origin HEAD:data; then exit 0; fi
+            echo "push failed (attempt $i); retrying"
+            sleep $((i * 5))
+          done
+          echo "could not push to data after 5 attempts"
+          exit 1
 
       - name: Publish (phase 2) - feeds, outbox, Memo anchor
-        if: steps.once.outcome == 'success'
+        if: steps.once.outcome == 'success' && steps.commit_run.outcome == 'success'
         id: publish
         env:
           AGENT_KEYPAIR: ${{ secrets.AGENT_KEYPAIR }}
@@ -80,11 +91,20 @@ jobs:
         run: pnpm agent:publish
 
       - name: Commit anchor and outbox to data
-        if: always() && steps.once.outcome == 'success'
+        if: always() && steps.once.outcome == 'success' && steps.commit_run.outcome == 'success'
         working-directory: ${{ env.DATA_DIR }}
         run: |
           git add -A
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
           git commit -q -m "publish ${{ steps.once.outputs.slot }} (anchor ${{ steps.publish.outputs.anchor || 'n/a' }})"
-          git pull --rebase -q origin data
-          git push -q origin HEAD:data
+          # The outbox now says "sent": if this push were lost, the next run would post the same alerts again.
+          for i in 1 2 3 4 5; do
+            if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+              git pull --rebase -q origin data || { git rebase --abort || true; echo "pull --rebase failed (attempt $i)"; }
+            fi
+            if git push -q origin HEAD:data; then exit 0; fi
+            echo "push failed (attempt $i); retrying"
+            sleep $((i * 5))
+          done
+          echo "could not push to data after 5 attempts"
+          exit 1

@@ -85,7 +85,15 @@ export interface StoredBody {
   trimmed: boolean;
   /** What was removed, e.g. "meta.logMessages dropped". Null when not trimmed. */
   trimNote: string | null;
+  /**
+   * The parsed body (trimmed when `trimmed`). Re-serialised with sorted keys on disk, so it does NOT hash to
+   * `bodySha256`; the receipt is checked against `bodyText` / `bodyTextGzipBase64` (see verifyStoredBody).
+   */
   body: unknown;
+  /** Untrimmed bodies: the exact response text; sha256(UTF-8 bodyText) === bodySha256. */
+  bodyText?: string;
+  /** Trimmed bodies: the full original response text, gzip + base64; sha256 of the gunzipped text === bodySha256. */
+  bodyTextGzipBase64?: string;
 }
 
 export type EvidenceUnit =
@@ -377,7 +385,7 @@ export interface VerifiedRemoval {
   /** Same for the base vault. */
   baseSharePct: number | null;
   lp: LpContext | null;
-  /** CoinGecko volume_in_usd for the event. */
+  /** CoinGecko volume_in_usd for the event; summed over all events of the tx in this pool when there are several. */
   cgVolumeUsd: number | null;
   /** cgVolumeUsd / (2 * quoteRemovedUsd). D0 fires when > ratio or < 1/ratio. */
   disputeRatio: number | null;
@@ -806,6 +814,14 @@ export interface PoolCursor {
   firstScannedAt: Iso;
   /** (added by the runner) Last run that read this pool's add events (R5); least recent is read first. */
   lastAddCheckedAt?: Iso;
+  /**
+   * (added by the runner) Last run whose removal scan of this pool was complete. A pool coming back after a
+   * gap (out of the universe, or not scanned for a while) is scanned like a first sight: bounded to the
+   * backfill window and its findings labelled "backfilled".
+   */
+  lastScannedAt?: Iso;
+  /** (added by the runner) Set when the last removal scan hit the page limit; the cursor was held, not advanced. */
+  incompleteSince?: Iso;
 }
 
 export interface PendingVerification {
@@ -821,6 +837,8 @@ export interface PendingVerification {
   backfilled?: boolean;
   /** (added by the runner) Pool metadata, so the retry works after the pool leaves the universe. */
   poolMeta?: Pick<Pool, "address" | "dex" | "name" | "baseMint" | "quoteMint" | "quoteSymbol" | "poolCreatedAt">;
+  /** (added by the runner) Every event of this tx in this pool (first = `event`) when there are several. */
+  sameTxEvents?: RemovalEvent[];
 }
 
 export interface ChainHead {
@@ -950,9 +968,18 @@ export interface DigestFile {
   windowStart: Iso;
   windowEnd: Iso;
   evidence: EvidencePack;
-  /** The published text (narrated when the narrator passed the number lock, else the template). */
+  /**
+   * The published text: always the template (counts and summaries are stated by code, never by a model).
+   * Files written before 3 Dec fixes may hold a narrated text here.
+   */
   text: RenderedText;
-  /** The template text (always present). */
+  /** The template text (always present; equal to `text`). */
   template: RenderedText;
+  /**
+   * Optional secondary narration (DeepSeek, number-locked and wording-gated), never shown in place of `text`.
+   * Null when no narrator is configured or the narration was rejected (`narrationRejected` says why).
+   */
+  narration?: RenderedText | null;
+  narrationRejected?: string | null;
   attribution: typeof ATTRIBUTION_TEXT;
 }

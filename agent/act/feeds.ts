@@ -8,6 +8,7 @@
 import { ATTRIBUTION, ATTRIBUTION_URL } from "../constants";
 import type { AlertFile } from "../types";
 import { DataStore } from "./store";
+import { truncateAddress } from "../render/format";
 
 export interface FeedOptions {
   /** Public site base URL (SITE_URL), no trailing slash. Null → relative links. */
@@ -43,21 +44,49 @@ export function alertUrl(siteUrl: string | null, sig: string): string {
   return `${siteUrl ?? ""}/alert/${sig}`;
 }
 
-/** Untrusted display text (pool names come from CoinGecko): one line, no control chars, bounded length. */
+/** Bidi overrides/isolates, zero-width and other invisible format characters (can reverse or hide text). */
+const INVISIBLE_RE = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/g;
+
+/**
+ * Untrusted display text (pool names come from CoinGecko token symbols): one line, no control chars, no
+ * bidi / zero-width characters, bounded length.
+ */
 export function safeText(s: string | null | undefined, max = 80): string {
-  const t = (s ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
+  const t = (s ?? "").replace(INVISIBLE_RE, "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
   return t.length > max ? t.slice(0, max - 1) + "…" : t;
+}
+
+/**
+ * Breaks anything a chat client or feed reader could turn into a link ("https://x" → "https[:]//x",
+ * "evil.example" → "evil[.]example"). Numbers are untouched ("757.5 SOL": a digit follows the dot).
+ */
+export function defangLinks(s: string): string {
+  return s.replace(/:\/\//g, "[:]//").replace(/([\p{L}\p{N}_-])\.(?=\p{L}{2,})/gu, "$1[.]");
+}
+
+/** Untrusted text for a post or feed title: safeText + defangLinks. */
+export function chatSafe(s: string | null | undefined, max = 80): string {
+  return defangLinks(safeText(s, max));
+}
+
+/**
+ * The pool's display label: the alert pack's `pool.name` evidence row when it has one (so the name traces to a
+ * receipt), else the truncated pool address, as the headline template does. Never the universe metadata name.
+ */
+export function poolLabel(a: Pick<AlertFile, "evidence" | "pool">, max = 60): string {
+  const row = a.evidence?.rows?.find((r) => r.key === "pool.name" && typeof r.value === "string" && r.value.trim() !== "");
+  return row ? chatSafe(String(row.value), max) : truncateAddress(a.pool.address);
 }
 
 export function alertTitle(a: AlertFile): string {
   const tags = [a.backfilled ? "backfilled" : null, a.disputed ? "disputed" : null].filter(Boolean);
-  return `[${a.severity}] ${safeText(a.pool.name, 60)}: ${safeText(a.text.headline.text, 200)}${tags.length ? ` (${tags.join(", ")})` : ""}`;
+  return `[${a.severity}] ${poolLabel(a)}: ${chatSafe(a.text.headline.text, 200)}${tags.length ? ` (${tags.join(", ")})` : ""}`;
 }
 
 export function alertSummary(a: AlertFile): string {
   return [
-    safeText(a.text.headline.text, 300),
-    a.text.body.text,
+    chatSafe(a.text.headline.text, 300),
+    defangLinks(a.text.body.text.replace(INVISIBLE_RE, "")),
     `Rules fired (Tripwire computation, not a CoinGecko field): ${a.rulesFired.join(", ") || "none"}.`,
     `Removal tx: https://solscan.io/tx/${a.id}`,
     ATTRIBUTION,
@@ -118,7 +147,7 @@ export function buildJsonFeed(alerts: AlertFile[], opts: FeedOptions): JsonFeed 
       external_url: `https://solscan.io/tx/${a.id}`,
       title: alertTitle(a),
       content_text: alertSummary(a),
-      summary: safeText(a.text.headline.text, 300),
+      summary: chatSafe(a.text.headline.text, 300),
       date_published: new Date(a.createdAt).toISOString(),
       tags: [a.severity, ...a.rulesFired, a.pool.dex],
       _tripwire: {

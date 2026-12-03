@@ -1,4 +1,4 @@
-# Dead-man watchdog: if the last successful run is more than 45 minutes old, open "Tripwire missed N runs";
+# Dead-man watchdog: if the last healthy run is more than 45 minutes old (or the last 8 runs were DEGRADED), open "Tripwire missed N runs";
 # close it when runs resume.
 name: watchdog
 
@@ -51,10 +51,11 @@ jobs:
           MISSED: ${{ steps.wd.outputs.missed }}
           LAST_SLOT: ${{ steps.wd.outputs.last_slot }}
           AGE_MIN: ${{ steps.wd.outputs.age_min }}
+          REASON: ${{ steps.wd.outputs.reason }}
         run: |
           existing=$(gh issue list --state open --search "Tripwire missed in:title" --json number --jq '.[0].number // empty')
           if [ "$STALE" = "true" ]; then
-            body="The last successful run was slot ${LAST_SLOT} (${AGE_MIN} min ago). Scheduled slots missed since: ${MISSED}. Opened automatically by watchdog.yml."
+            body="Reason: ${REASON}. The last healthy run (scanned pools, no circuit breaker) was slot ${LAST_SLOT} (${AGE_MIN} min ago). Scheduled slots missed since: ${MISSED}. Opened automatically by watchdog.yml."
             if [ -z "$existing" ]; then
               gh issue create --title "Tripwire missed ${MISSED} runs" --body "$body"
             else
