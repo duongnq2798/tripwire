@@ -1,0 +1,226 @@
+{
+  "schema": "tripwire.fixtures.v1",
+  "recordedWith": "scripts/record-fixtures.ts",
+  "fixtures": [
+    {
+      "file": "zoth-add-tx.json",
+      "group": "add",
+      "what": "getTransaction of the ZOTH add (2026-12-02T16:53:56Z): vault balances increase.",
+      "request": "getTransaction(\"21iPikzZJ9Rh9CjUqn1NaBQSU2tTk2GfYGGyyunmPgg3RVKUhPo3jzXukhjm7iEnYZHKh4WjysqTxUNsXzSaw4Ub\")",
+      "fetchedAt": "2026-12-03T03:29:19.541Z",
+      "bodySha256": "e1abf8820255b1e22b60ef0fd9dd424810559f37e75ed8c2acbf116522967ecc",
+      "bodyBytes": 13508,
+      "trimmed": true
+    },
+    {
+      "file": "zoth-events-add.json",
+      "group": "add",
+      "what": "ZOTH/SOL add events (no volume filter): includes the ~$1.45 add one second after the first removal.",
+      "request": "GET /onchain/networks/solana/pools/4aTpQ9jmsMSD26gaenDTy43F4CDZVJExEHi9bAWgyfjV/liquidity_events?kind=add",
+      "fetchedAt": "2026-12-03T03:29:19.074Z",
+      "bodySha256": "26086dff2d37c21ca662d96252455bebf02503f78b550b56208fcc139fb5ceaf",
+      "bodyBytes": 929,
+      "trimmed": false
+    },
+    {
+      "file": "buffet-events-remove.json",
+      "group": "buffet",
+      "what": "BUFFET/SOL removals > $2k: the single ~100% drain event (2 Dec 06:12 UTC).",
+      "request": "GET /onchain/networks/solana/pools/7ubHeKYycMAPennvz9HQwjrNxzcQr8Khz3SxHdih5G1X/liquidity_events?kind=remove&volume_in_usd_greater_than=2000",
+      "fetchedAt": "2026-12-03T03:29:14.921Z",
+      "bodySha256": "927597455d66220629e346868606d72fb173211efaffce3ff38e70a5427f667c",
+      "bodyBytes": 939,
+      "trimmed": false
+    },
+    {
+      "file": "buffet-ohlcv-minute5.json",
+      "group": "buffet",
+      "what": "Pool OHLCV minute aggregate=5 (price before/after the drain; empty intervals are omitted).",
+      "request": "GET /onchain/networks/solana/pools/7ubHeKYycMAPennvz9HQwjrNxzcQr8Khz3SxHdih5G1X/ohlcv/minute?aggregate=5&limit=100&currency=usd",
+      "fetchedAt": "2026-12-03T03:29:16.819Z",
+      "bodySha256": "0d5d3edc3639c1a8a1ec804b72ca40ff51877ff3561b86791117210ce05f7d79",
+      "bodyBytes": 3864,
+      "trimmed": false
+    },
+    {
+      "file": "buffet-pool.json",
+      "group": "buffet",
+      "what": "Pool endpoint after the drain: reported reserve_in_usd still non-trivial (stale vs vault balances).",
+      "request": "GET /onchain/networks/solana/pools/7ubHeKYycMAPennvz9HQwjrNxzcQr8Khz3SxHdih5G1X",
+      "fetchedAt": "2026-12-03T03:29:15.863Z",
+      "bodySha256": "1275ec17ad12fbc1c8c6750fddafb9f123505864318842cb3b7e494f03ebe975",
+      "bodyBytes": 1633,
+      "trimmed": false
+    },
+    {
+      "file": "buffet-remover-signatures.json",
+      "group": "buffet",
+      "what": "getSignaturesForAddress(remover, limit 20): RPC fallback source for R4 (did the remover sell).",
+      "request": "getSignaturesForAddress(\"28o6bRSrhTeXz1oHBw1bUfgm4YC1tukmxv6PYmYsu5tR\")",
+      "fetchedAt": "2026-12-03T03:29:17.297Z",
+      "bodySha256": "4f46d405b55fd029665aa8e87522d538ba5ddcc2d15e2a496fac45f1c2a79c13",
+      "bodyBytes": 4509,
+      "trimmed": false
+    },
+    {
+      "file": "buffet-tx.json",
+      "group": "buffet",
+      "what": "getTransaction of the BUFFET drain: quote vault 1,304.458 SOL → ~0, signer = tx_from_address, PumpSwap program.",
+      "request": "getTransaction(\"2mnybb1Miv2593UJK8RJuAPFJhLpijfiUkxFxCnaCfpQCcvApokuNP2pTrT1A73Ni4jNk7zQBqJKzaJ7wM8XdJDE\")",
+      "fetchedAt": "2026-12-03T03:29:15.540Z",
+      "bodySha256": "ae7189efd649aca49a35cf9d8759089e228698317013004bc958229c886ea789",
+      "bodyBytes": 13179,
+      "trimmed": true
+    },
+    {
+      "file": "buffet-vault-base-now.json",
+      "group": "buffet",
+      "what": "getTokenAccountBalance of the BUFFET base vault now (onchain reserve now).",
+      "request": "getTokenAccountBalance(\"Nnxr3neh2EpoqtU7RJzZUzTyCBJE6JGeNBkDX6gNmDH\")",
+      "fetchedAt": "2026-12-03T03:29:16.444Z",
+      "bodySha256": "d2fc46104bf13bce72966354d3bf22189585a35253e705a55d148c1aa8d6ac84",
+      "bodyBytes": 179,
+      "trimmed": false
+    },
+    {
+      "file": "buffet-vault-quote-now.json",
+      "group": "buffet",
+      "what": "getTokenAccountBalance of the BUFFET quote vault now (onchain reserve now).",
+      "request": "getTokenAccountBalance(\"4exdTaPza3EqRQCpckDLyT1HXGWoVSe3MUiRgUEtkEKb\")",
+      "fetchedAt": "2026-12-03T03:29:15.943Z",
+      "bodySha256": "4927c961aeed1847baa0da99094df1c06dff337264ae061f7cc3257f9b7926fc",
+      "bodyBytes": 180,
+      "trimmed": false
+    },
+    {
+      "file": "canonical-events-remove.json",
+      "group": "canonical",
+      "what": "ANSEM/SOL canonical pump.fun-migrated PumpSwap pool (creator is a PDA): third-party LP exits of 0.1–11% — must not trigger R1/R2.",
+      "request": "GET /onchain/networks/solana/pools/FnzKY6x7entQ1eR3D225dQyT7ybfka4PskBMQhb8L3CC/liquidity_events?kind=remove&volume_in_usd_greater_than=2000",
+      "fetchedAt": "2026-12-03T03:29:22.867Z",
+      "bodySha256": "f84534e53c800aa5a31050b2159fd46c21135ca72f34776ef73b40247c8a856e",
+      "bodyBytes": 17746,
+      "trimmed": false
+    },
+    {
+      "file": "canonical-tx.json",
+      "group": "canonical",
+      "what": "getTransaction of the newest ANSEM removal (small share of the quote vault).",
+      "request": "getTransaction(\"2QozZKTjnrC57oGBHFa5bem7X18BDZN6DtuC1P1mw8ftjwBzMm1yamqUQEDjuxc7ekQ14S9Bkv7p9hHfzfKJLhr6\")",
+      "fetchedAt": "2026-12-03T03:29:23.379Z",
+      "bodySha256": "7e00a35b5b4ae7b3abb7f80dbe8733be0296066154053e8159eb162f989a6a11",
+      "bodyBytes": 13903,
+      "trimmed": true
+    },
+    {
+      "file": "dammv2-events-remove.json",
+      "group": "dammv2",
+      "what": "GROKLET/SOL (Meteora DAMM v2) removals: 100% removal by the pool creator.",
+      "request": "GET /onchain/networks/solana/pools/5xN6mym4FMskUc9direQwiUjf5jULWxbHtRwwDq83evU/liquidity_events?kind=remove&volume_in_usd_greater_than=2000",
+      "fetchedAt": "2026-12-03T03:29:22.346Z",
+      "bodySha256": "c1d6e341227ddccf18139ab0858f7f84db383d178e2ed956dab412358cc4f7a2",
+      "bodyBytes": 938,
+      "trimmed": false
+    },
+    {
+      "file": "dammv2-tx.json",
+      "group": "dammv2",
+      "what": "getTransaction of the DAMM v2 removal: program cpamdpZC…, vaults owned by the DAMM v2 pool authority, position NFT burned.",
+      "request": "getTransaction(\"2D5ddaVe3j8Ro85K567td2vKqe7824ZKCjKTXmNvRdTpANooEnQGDfoe4UEksyY7JGK24mRcB4fVTCbz7rE7XeiY\")",
+      "fetchedAt": "2026-12-03T03:29:22.433Z",
+      "bodySha256": "208cff7aec358a703ba93502e9efe453099571665a89ae21fb1dcbb5c4d8cafb",
+      "bodyBytes": 16348,
+      "trimmed": true
+    },
+    {
+      "file": "pools-multi.json",
+      "group": "endpoints",
+      "what": "pools/multi for the five fixture pools (batched reported reserve recheck).",
+      "request": "GET /onchain/networks/solana/pools/multi/7ubHeKYycMAPennvz9HQwjrNxzcQr8Khz3SxHdih5G1X,4aTpQ9jmsMSD26gaenDTy43F4CDZVJExEHi9bAWgyfjV,FHP4A65TT2yWPAYgbAyYEtaew1GSrDGKtrSNTqxH1U1Y,5xN6mym4FMskUc9direQwiUjf5jULWxbHtRwwDq83evU,FnzKY6x7entQ1eR3D225dQyT7ybfka4PskBMQhb8L3CC",
+      "fetchedAt": "2026-12-03T03:29:23.717Z",
+      "bodySha256": "2854575caa8edc97be03c62c38ad5bb000bb439f901fceee7b56d782742ea8f8",
+      "bodyBytes": 8369,
+      "trimmed": false
+    },
+    {
+      "file": "tit-events-remove.json",
+      "group": "tit",
+      "what": "TIT/SOL removals: the 18:34:43 event has volume_in_usd ≈ $53.76M against ~186.89 SOL on chain — D0 DISPUTED.",
+      "request": "GET /onchain/networks/solana/pools/FHP4A65TT2yWPAYgbAyYEtaew1GSrDGKtrSNTqxH1U1Y/liquidity_events?kind=remove&volume_in_usd_greater_than=2000",
+      "fetchedAt": "2026-12-03T03:29:21.075Z",
+      "bodySha256": "136b1ec90e2e01a47aba25249c81cd610dc1a027550021fad117b51b4d78e8dc",
+      "bodyBytes": 1827,
+      "trimmed": false
+    },
+    {
+      "file": "tit-tx-1.json",
+      "group": "tit",
+      "what": "getTransaction of TIT removal 1 (2026-12-02T18:06:36Z).",
+      "request": "getTransaction(\"UhK5ATUMkCmBz7AQiKCeNumffz54hMqBLduESCvpy8YrT1QSGvdL7fYiX3LTxA1AZ2mzdFoN53Xvu7KSyWfKV6m\")",
+      "fetchedAt": "2026-12-03T03:29:21.556Z",
+      "bodySha256": "009c9cfd3c4378034885812a46609a3e656972881cdd16df622e0a270ff716f0",
+      "bodyBytes": 13105,
+      "trimmed": true
+    },
+    {
+      "file": "tit-tx-2.json",
+      "group": "tit",
+      "what": "getTransaction of TIT removal 2 (2026-12-02T18:34:43Z).",
+      "request": "getTransaction(\"4NM4QXgRZ9w3n2t4KPnSRgiT6pVxRA8e2FqmKrYg73j6vPxdTBcccRPysyFVZdKtW7eEyZF8z4vMawvFD5Bs5pia\")",
+      "fetchedAt": "2026-12-03T03:29:22.032Z",
+      "bodySha256": "f934d8414168c6a25175793f70d15ad9ce287510df96221c434376de47024a5e",
+      "bodyBytes": 13040,
+      "trimmed": true
+    },
+    {
+      "file": "universe-megafilter-p1.json",
+      "group": "universe",
+      "what": "Megafilter page 1 with the spec's exact params (20 pools, both DEX ids, includes a non-SOL/USDC quote pool to exercise the scope filter).",
+      "request": "GET /onchain/pools/megafilter?networks=solana&dexes=pumpswap%2Cmeteora-damm-v2&reserve_in_usd_min=25000&h24_volume_usd_min=50000&sort=h24_volume_usd_desc&page=1",
+      "fetchedAt": "2026-12-03T03:29:14.594Z",
+      "bodySha256": "03da7e63d457fe239f1a6ba9ec3f21552f355c1a5f2cd166d5047aab0442e390",
+      "bodyBytes": 32396,
+      "trimmed": false
+    },
+    {
+      "file": "zoth-events-remove.json",
+      "group": "zoth",
+      "what": "ZOTH/SOL removals > $2k: same address removes twice (16:53:55 ~23.5%, 19:27:46 ~100%) — R3 REPEAT REMOVER.",
+      "request": "GET /onchain/networks/solana/pools/4aTpQ9jmsMSD26gaenDTy43F4CDZVJExEHi9bAWgyfjV/liquidity_events?kind=remove&volume_in_usd_greater_than=2000",
+      "fetchedAt": "2026-12-03T03:29:17.668Z",
+      "bodySha256": "2c482eadfe9caa05eeb92ce65dd521af761937d8ab99d50c0fef25f3dc11810f",
+      "bodyBytes": 1845,
+      "trimmed": false
+    },
+    {
+      "file": "zoth-trades.json",
+      "group": "zoth",
+      "what": "Pool trades (last 300 / 24h) for ZOTH: newest trade is 1 s before the 19:27:46 drain and none after it; the 300 rows span only ~3 minutes (R4 window logic).",
+      "request": "GET /onchain/networks/solana/pools/4aTpQ9jmsMSD26gaenDTy43F4CDZVJExEHi9bAWgyfjV/trades",
+      "fetchedAt": "2026-12-03T03:29:20.737Z",
+      "bodySha256": "43463169943a2a05cb7ac73638bcd7982368710e434195343fe0bbaf3b8c0ce4",
+      "bodyBytes": 291116,
+      "trimmed": true
+    },
+    {
+      "file": "zoth-tx-1.json",
+      "group": "zoth",
+      "what": "getTransaction of ZOTH removal 1 (2026-12-02T16:53:55Z).",
+      "request": "getTransaction(\"3tFSu3WVFwVGBZpbXSP4aMaszdaZNUY3Gr59inSbZyD2Au28UKFfvZLdR2c9Eg2AZSNHEW9ggMUsY5rcbDsnHaHs\")",
+      "fetchedAt": "2026-12-03T03:29:18.139Z",
+      "bodySha256": "c055bcd0eda25a8f1835b8c8a40056a190f75c9b2aaeacce755a12f995a1c383",
+      "bodyBytes": 14012,
+      "trimmed": true
+    },
+    {
+      "file": "zoth-tx-2.json",
+      "group": "zoth",
+      "what": "getTransaction of ZOTH removal 2 (2026-12-02T19:27:46Z).",
+      "request": "getTransaction(\"gXZD1Rqjpi2BE6NphgPYjMnyvLJBjHEyTJfR1NmoYFGJ32Ydi1SEDy3TGhngVL6piw3zWgg4i3zPbk6frUtcmK2\")",
+      "fetchedAt": "2026-12-03T03:29:18.735Z",
+      "bodySha256": "9ec2cc16d5532cefa705b8de394969cbf80ce9eaec2ae5ea90a0872cdf759d66",
+      "bodyBytes": 13248,
+      "trimmed": true
+    }
+  ]
+}
