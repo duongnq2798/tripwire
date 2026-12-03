@@ -8,6 +8,7 @@ import { ArrowRight } from "@/components/icons";
 import { Rc as Num, ReceiptSheet, registerReceipts } from "@/components/alert/rc";
 import { SeverityBadge, SeverityGlyph } from "@/components/severity-badge";
 import { Tripline } from "@/components/tripline";
+import { LineEnd } from "@/components/line-end";
 import { UntrustedText } from "@/components/untrusted-text";
 import { CaseGlyph, CaseView, CASE_WORD, type Packs } from "@/components/alert/case-view";
 import { reportMistakeUrl } from "@/components/alert/report-link";
@@ -37,9 +38,30 @@ export async function generateStaticParams(): Promise<Array<{ address: string }>
   return [{ address: "11111111111111111111111111111111" }];
 }
 
+/**
+ * Whether Tripwire has any record of this address: watched now, scanned before (cursor), or named by an alert, a
+ * case, a decision or a pending check. null when the data cannot be read (the page shows its own error).
+ */
+async function poolKnown(address: string): Promise<boolean | null> {
+  try {
+    const [universe, cursors, index, cases, seen, pending] = await Promise.all([getUniverse(), getCursors(), listAlerts(), getCases(), getSeen(), getPending()]);
+    return (
+      !!universe?.pools.some((p) => p.address === address) ||
+      !!cursors[address] ||
+      index.items.some((a) => a.pool === address) ||
+      Object.values(cases).some((c) => c.pool === address) ||
+      Object.values(seen).some((x) => x.pool === address) ||
+      pending.some((p) => p.pool === address)
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { address } = await params;
   if (!ADDR_RE.test(address)) return { title: "Not a pool address", robots: { index: false } };
+  if ((await poolKnown(address)) === false) return { title: "Never watched by Tripwire", robots: { index: false } };
   const u = await getUniverse().catch(() => null);
   const p = u?.pools.find((x) => x.address === address);
   const name = cleanUntrusted(p?.name, 40);
@@ -87,6 +109,7 @@ type Loaded =
       aftermath: AftermathFile | null;
     }
   | { kind: "invalid"; nowMs: number }
+  | { kind: "unknown"; nowMs: number; address: string }
   | { kind: "error"; nowMs: number; error: string };
 
 async function load(address: string): Promise<Loaded> {
@@ -116,6 +139,13 @@ async function load(address: string): Promise<Loaded> {
     const newest = alerts[alerts.length - 1] ?? null;
     const aftermath = newest ? ((await getAftermath(newest.id, "24h")) ?? (await getAftermath(newest.id, "1h"))) : null;
     const meta: Meta | null = universePool ?? newest?.pool ?? pendingAll.find((p) => p.pool === address)?.poolMeta ?? null;
+    const seen = Object.entries(seenAll).filter(([, s]) => s.pool === address);
+    const pending = pendingAll.filter((p) => p.pool === address);
+    // Never watched: no universe entry, no cursor, no alert, case, decision or pending check. Drawing a taut line
+    // here would claim "watched, nothing happened" for an address Tripwire never looked at.
+    if (!universePool && !cursors[address] && !alerts.length && !cases.length && !seen.length && !pending.length) {
+      return { kind: "unknown", nowMs, address };
+    }
     return {
       kind: "pool",
       nowMs,
@@ -127,8 +157,8 @@ async function load(address: string): Promise<Loaded> {
       alerts,
       cases,
       packs,
-      seen: Object.entries(seenAll).filter(([, s]) => s.pool === address),
-      pending: pendingAll.filter((p) => p.pool === address),
+      seen,
+      pending,
       aftermath,
     };
   } catch (e) {
@@ -141,6 +171,7 @@ async function PoolContent({ address }: { address: string }) {
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
   const d = await load(address);
   if (d.kind === "invalid") return <Invalid />;
+  if (d.kind === "unknown") return <NeverWatched address={d.address} />;
   if (d.kind === "error") return <Unreachable error={d.error} />;
   return <PoolRecord d={d} />;
 }
@@ -637,6 +668,44 @@ function Invalid() {
           </Link>
         </p>
       </div>
+    </section>
+  );
+}
+
+/** A valid address Tripwire has no record of: the line stops here (no taut line, no pool name). */
+function NeverWatched({ address }: { address: string }) {
+  return (
+    <section aria-labelledby="never-title" className="flex max-w-2xl flex-col gap-4 pt-12 sm:pt-16">
+      <LineEnd />
+      <p className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">Never watched</p>
+      <h1 id="never-title" className="face text-h1 font-bold">
+        Tripwire has never watched this address.
+      </h1>
+      <div className="max-w-measure text-lead text-muted">
+        <p>
+          <span className="ledger text-body text-ink [overflow-wrap:anywhere]">{address}</span> is not in the watch list and has no alert, case or check in the record.
+          Tripwire watches about 100 busy PumpSwap and Meteora DAMM v2 pools, picked from CoinGecko each run. No record is not a clean bill: it means
+          this address was not looked at.
+        </p>
+        <p className="mt-3 text-body">If this is a token mint rather than a pool, check the token instead: it lists every watched pool of that mint.</p>
+      </div>
+      <ul className="face mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-5 text-small font-semibold">
+        <li>
+          <Link href={`/check?mint=${encodeURIComponent(address)}`} className="link inline-flex items-center gap-1">
+            Check it as a token <ArrowRight size={12} />
+          </Link>
+        </li>
+        <li>
+          <Link href="/#feed" className="link inline-flex items-center gap-1">
+            Removals caught <ArrowRight size={12} />
+          </Link>
+        </li>
+        <li>
+          <Link href="/limits" className="link inline-flex items-center gap-1">
+            What it cannot see <ArrowRight size={12} />
+          </Link>
+        </li>
+      </ul>
     </section>
   );
 }

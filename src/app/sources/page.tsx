@@ -128,7 +128,7 @@ const RPC: Source[] = [
     key: "sendTransaction",
     name: "getLatestBlockhash, sendTransaction, getSignatureStatuses",
     request: "Memo-program transaction from the agent wallet: “tripwire v1|{slot}|{hash}|alerts:{n}”",
-    shows: ["The run’s Solana anchor (not configured yet: the wallet is not funded)"],
+    shows: ["The run’s Solana anchor"],
     why: "Puts each run’s hash on mainnet. A guard refuses any transaction with a program other than Memo or ComputeBudget.",
     when: "Each run, once funded",
   },
@@ -354,6 +354,7 @@ function SourceBlock({ id, title, lead, sources, d, origin }: { id: string; titl
                     </li>
                   ))}
                 </ul>
+                {s.key === "sendTransaction" ? <p className="mt-1.5 text-caption text-muted">{anchorState(d)}</p> : null}
               </div>
               {/* the wire */}
               <Wire />
@@ -373,6 +374,17 @@ function SourceBlock({ id, title, lead, sources, d, origin }: { id: string; titl
       </ol>
     </section>
   );
+}
+
+/** The last run's anchor state, from its run record (never a fixed claim). */
+function anchorState(d: Loaded | null): string {
+  if (!d?.run || !d.last) return "Anchor state of the last run: could not be read.";
+  const when = `the run of ${utcDateTime(`${d.last.slot}:00Z`)}`;
+  if (d.run.memoSig) return `Anchored: ${when} has its memo on Solana (open the run page to check it).`;
+  const st = d.run.anchor?.status ?? "pending";
+  if (st === "not-configured") return `Not configured yet for ${when}: the agent wallet is not funded, so no memo was sent.`;
+  if (st === "failed") return `The memo for ${when} failed; it is retried on the next run.`;
+  return `The memo for ${when} is pending; it is retried on the next run.`;
 }
 
 /** The connector between an element and its source: a short taut line with a post at each end. */

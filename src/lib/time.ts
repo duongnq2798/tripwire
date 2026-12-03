@@ -38,3 +38,20 @@ export function ago(thenMs: number, nowMs: number): string {
   if (h < 48) return `${h} h ago`;
   return `${Math.round(h / 24)} d ago`;
 }
+
+const ISO_IN_TEXT = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})\b/g;
+
+/** Agent text with ISO timestamps in it ("window still open until 2026-12-03T05:31:09.000Z"), shown as "3 Dec, 05:31 UTC". */
+export function humanizeIsoInText(text: string): string {
+  return text.replace(ISO_IN_TEXT, (m) => utcDateTime(m));
+}
+
+/** The latest ISO timestamp in a text, as epoch ms (null when none). */
+export function lastIsoInText(text: string): number | null {
+  let out: number | null = null;
+  for (const m of text.matchAll(ISO_IN_TEXT)) {
+    const t = Date.parse(m[0]);
+    if (Number.isFinite(t)) out = out === null ? t : Math.max(out, t);
+  }
+  return out;
+}

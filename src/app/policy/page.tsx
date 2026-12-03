@@ -8,6 +8,7 @@ import { PolicyNum } from "@/components/policy-num";
 import { Num } from "@/components/receipt";
 import { SeverityBadge, SeverityGlyph } from "@/components/severity-badge";
 import { listAlerts } from "@/lib/data";
+import { RULE_TITLE } from "@/lib/rules";
 import { policy, POLICY_BLOB_URL, POLICY_HISTORY_URL, POLICY_RAW_URL, POLICY_SHA256, pv } from "@/lib/policy-receipt";
 import { computed, type Receipt } from "@/lib/receipts";
 import { utcDateTime } from "@/lib/time";
@@ -104,7 +105,7 @@ export default async function PolicyPage() {
         </h2>
         <p className="mt-2 max-w-measure text-small text-muted">Four steps, in this order. A removal that fails the gate never reaches the rules.</p>
         <ol className="mt-6 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-          <Step n="1" kind="Gate" ids={["V"]} title="Checked on Solana">
+          <Step n="1" kind="Gate" ids={["V"]} title={RULE_TITLE.V}>
             The CoinGecko event must match the transaction itself.
           </Step>
           <Step n="2" kind="Flag" ids={["D0"]} title="Do the sources agree?">
@@ -143,7 +144,7 @@ export default async function PolicyPage() {
           <p className="text-small text-muted">Tap any threshold for its place in the file.</p>
         </div>
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <Rule id="V" effect="Gate" name="Checked on Solana" fired={counts?.byRule.V}>
+          <Rule id="V" effect="Gate" name={RULE_TITLE.V} fired={counts?.byRule.V}>
             A removal reaches the rules only if its Solana transaction confirms the CoinGecko event: no error; the signer is the event&rsquo;s{" "}
             <code className="ledger text-small">tx_from_address</code>; the pool program is invoked (PumpSwap <Address value={P.verification.programs.pumpswap} label="PumpSwap program" />, Meteora DAMM v2{" "}
             <Address value={P.verification.programs["meteora-damm-v2"]} label="Meteora DAMM v2 program" />
@@ -151,28 +152,28 @@ export default async function PolicyPage() {
             <PolicyNum v={pv("/verification/blockTimeToleranceSec", "Block time tolerance", "seconds")} /> of the event. When the RPC cannot answer, the removal waits (pending) and is retried for up to{" "}
             <PolicyNum v={pv("/verification/maxPendingRuns", "Retries before a pending check is left pending", "runs")} />. A removal that does not match is logged as not confirmed and never alerts.
           </Rule>
-          <Rule id="D0" effect="Flag" name="Two sources disagree" fired={counts?.byRule.D0}>
+          <Rule id="D0" effect="Flag" name={RULE_TITLE.D0} fired={counts?.byRule.D0}>
             Marks the alert <strong className="face">disputed</strong> when CoinGecko&rsquo;s <code className="ledger text-small">volume_in_usd</code> differs from twice the chain&rsquo;s quote-side USD by more than{" "}
             <PolicyNum v={pv("/rules/D0/ratio", "D0: disagreement ratio, either direction", "ratio")} /> in either direction. Both values are shown; every rule decides on the chain values.
           </Rule>
-          <Rule id="R1" effect="Trigger" severity={P.rules.R1.severity as Severity} name="A large share removed" fired={counts?.byRule.R1}>
+          <Rule id="R1" effect="Trigger" severity={P.rules.R1.severity as Severity} name={RULE_TITLE.R1} fired={counts?.byRule.R1}>
             In one transaction, at least <PolicyNum v={pv("/rules/R1/minQuoteUsd", "R1: minimum quote side removed, in USD", "usd")} /> of the pool&rsquo;s SOL or USDC side left (chain amount × the event&rsquo;s own quote price), and that was at least{" "}
             <PolicyNum v={r1Share} /> of what the quote vault held just before.
           </Rule>
-          <Rule id="R2" effect="Trigger" severity={P.rules.R2.severity as Severity} name="Most of the pool withdrawn" fired={counts?.byRule.R2}>
+          <Rule id="R2" effect="Trigger" severity={P.rules.R2.severity as Severity} name={RULE_TITLE.R2} fired={counts?.byRule.R2}>
             One transaction removes at least <PolicyNum v={r2Single} /> of the quote vault, or the same address&rsquo;s removals from the same pool within{" "}
             <PolicyNum v={pv("/rules/R2/windowHours", "R2: window for compounding", "hours")} /> compound to at least <PolicyNum v={r2Cum} />. Compounded share = 100 × (1 − the product of (1 − each share)); it needs two or more removals.
           </Rule>
-          <Rule id="R3" effect="Raise" name="The same address again" fired={counts?.byRule.R3}>
+          <Rule id="R3" effect="Raise" name={RULE_TITLE.R3} fired={counts?.byRule.R3}>
             The same address removes from the same pool at least <PolicyNum v={pv("/rules/R3/minRemovals", "R3: removals by the same address", "count")} /> times within{" "}
             <PolicyNum v={pv("/rules/R3/windowHours", "R3: window", "hours")} />, totalling at least <PolicyNum v={pv("/rules/R3/minTotalQuoteUsd", "R3: minimum total quote side, in USD", "usd")} /> on chain. Raises the severity by{" "}
             <PolicyNum v={pv("/rules/R3/raiseLevels", "R3: severity raise", "levels")} />; it never alerts on its own.
           </Rule>
-          <Rule id="R4" effect="Raise" name="The remover later sold" fired={counts?.byRule.R4}>
+          <Rule id="R4" effect="Raise" name={RULE_TITLE.R4} fired={counts?.byRule.R4}>
             The remover sold the token within <PolicyNum v={pv("/rules/R4/windowMin", "R4: window after the removal", "minutes")} /> after the removal. Raises the severity by{" "}
             <PolicyNum v={pv("/rules/R4/raiseLevels", "R4: severity raise", "levels")} /> when a trigger fired. When no source covers that window the answer is &ldquo;n/a, not counted&rdquo;, never &ldquo;did not sell&rdquo;.
           </Rule>
-          <Rule id="R5" effect="Lower" name="Liquidity came back" fired={counts?.byRule.R5}>
+          <Rule id="R5" effect="Lower" name={RULE_TITLE.R5} fired={counts?.byRule.R5}>
             Adds after the first removal of the case restore at least <PolicyNum v={pv("/rules/R5/refillSharePct", "R5: share of the removed quote side added back", "pct")} /> of the SOL or USDC removed. The case moves to refilled and the severity drops by{" "}
             <PolicyNum v={pv("/rules/R5/lowerLevels", "R5: severity lowered", "levels")} />, never below notice.
           </Rule>

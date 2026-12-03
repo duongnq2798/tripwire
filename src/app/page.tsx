@@ -13,7 +13,7 @@ import { VerifyTripline } from "@/components/verify-tripline";
 import { alertView, DEX_LABEL, type AlertView } from "@/lib/alert-view";
 import { getAlert, getCursors, getRun, getUniverse, listAlerts, listRuns, publicDataBase, type RunIndexEntry } from "@/lib/data";
 import { buildHeartbeat, quantiles, type Heartbeat } from "@/lib/heartbeat";
-import { computed, fromRecord, type Receipt } from "@/lib/receipts";
+import { computed, display, fromRecord, type Receipt } from "@/lib/receipts";
 import { AGENT_WALLET } from "@/lib/site";
 import { utcDateTime, utcTime } from "@/lib/time";
 import { runHref } from "@/lib/run-slot";
@@ -153,7 +153,7 @@ function LatestTrip({ v, nowMs, dataBase }: { v: AlertView | null; nowMs: number
         <SeverityBadge severity={v.alert.severity} />
         <span className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">Newest removal{v.alert.backfilled ? " · backfilled" : ""}</span>
       </div>
-      <h2 id="latest-title" className="mt-4">
+      <h2 id="latest-title" className="mt-4" aria-label={`${v.share ? display(v.share) : "Liquidity"} of the pool's ${quote} withdrawn in one transaction`}>
         <span className="block text-display font-bold leading-none">
           <Num r={v.share} voice="readout" label="Share of the pool's quote side removed" className="decoration-2 underline-offset-[6px]" />
         </span>

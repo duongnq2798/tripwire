@@ -5,6 +5,7 @@ import { Rc as Num } from "./rc";
 import { computed, fromEvidence, fromRecord, requestLine } from "@/lib/receipts";
 import { Eyebrow, Tag } from "./section";
 import { alertRec, ev } from "./records";
+import { humanizeIsoInText, lastIsoInText, utcDateTime } from "@/lib/time";
 
 /**
  * What happened after the removal: did the remover sell (R4), the 1 h and 24 h aftermath records, and the pool's
@@ -23,10 +24,11 @@ function Card({ title, state, children }: { title: string; state: ReactNode; chi
   );
 }
 
-export function RemoverActivity({ a }: { a: AlertFile }) {
+export function RemoverActivity({ a, nowMs }: { a: AlertFile; nowMs: number }) {
   const ra = a.removerActivity;
   const windowR = ev(a, "remover.windowMin") ?? (ra ? alertRec(a, "/removerActivity/windowMin", "R4 window (minutes after the removal)", ra.windowMin, "count") : null);
   const reason = ev(a, "remover.reason") ?? (ra?.reason ? alertRec(a, "/removerActivity/reason", "Why n/a", ra.reason, "text") : null);
+  const reasonEnd = reason && typeof reason.value === "string" ? lastIsoInText(reason.value) : null;
   if (!ra) {
     return (
       <Card title="Did the remover sell?" state={<Tag>n/a, not counted</Tag>}>
@@ -63,9 +65,12 @@ export function RemoverActivity({ a }: { a: AlertFile }) {
         <>
           <p className="face font-semibold">n/a, not counted.</p>
           <p className="text-small">
-            <span className="face block text-caption text-muted">Reason</span>
-            <Num r={reason} />
+            <span className="face block text-caption text-muted">Reason, when the alert was written ({utcDateTime(a.createdAt)})</span>
+            <Num r={reason}>{reason && typeof reason.value === "string" ? humanizeIsoInText(reason.value) : undefined}</Num>
           </p>
+          {reasonEnd !== null && nowMs > reasonEnd ? (
+            <p className="text-small text-muted">That window has since closed ({utcDateTime(reasonEnd)}). The alert is never edited, so its answer stays n/a.</p>
+          ) : null}
           <p className="text-small text-muted">Rule R4 treats this as unknown, never as &ldquo;not sold&rdquo;.</p>
         </>
       )}

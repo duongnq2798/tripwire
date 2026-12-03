@@ -11,7 +11,7 @@ type Val = number | string | boolean | null;
 /** RFC 6901 pointer segment escaping. */
 export const seg = (s: string | number) => String(s).replace(/~/g, "~0").replace(/\//g, "~1");
 
-/** A field of the alert file (written once; its hash is in the run record). */
+/** A field of the alert file (written once; the run record lists the alert by id and repeats its decision). */
 export function alertRec(a: AlertFile, pointer: string, label: string, value: Val, unit: EvidenceUnit): Receipt {
   return fromRecord({ ref: alertRefFor(a.id), pointer, label, value, unit, recordHash: a.hash, kind: "alert" });
 }

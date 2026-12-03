@@ -49,7 +49,7 @@ water, no ice, no nautical chart (those belong to Thin Ice and the Real Depth In
 |---|---|---|
 | Pool watched, nothing removed | straight hairline, `--hair` | "No removals in the window" |
 | Removal, **VERIFIED** by the agent on Solana | the line steps down to the remaining share of the quote vault (`1 − post/pre`), long-dash stroke, ink | "Checked on Solana" + ✓ glyph |
-| Verified **by you** (Verify pressed, every hash matched) | the same path becomes **solid** (wipe left → right) and the end cap becomes a filled dot | "Matches: n bodies, alert hash, run hash" |
+| Verified **by you** (Verify pressed: bodies re-hashed, values re-read, alert matches the run record's decision, memo when anchored) | the same path becomes **solid** (wipe left → right) and the end cap becomes a filled dot | "Matches: n of n stored bodies, m values re-read, k computations, and the decision in the hash-chained run record" |
 | Verify **mismatch** | stays dashed, end cap becomes ×, colour `--fault`; one 240 ms tremble (motion-safe only) | "Does not match: {which check}" |
 | **PENDING** (agent could not read the tx yet) | dotted line, muted ink, no kink drawn | "Waiting for the Solana RPC; retried next run" |
 | **UNVERIFIED** (CoinGecko event and chain disagree) | the line has a gap at the event with a small ×; never kinks; never alerted | "Not confirmed on Solana: not alerted" |

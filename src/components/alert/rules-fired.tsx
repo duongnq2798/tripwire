@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { AlertFile, EvidenceUnit, RuleHit, RuleId } from "../../../agent/types";
-import { RULE_NAME } from "../../../agent/policy/severity";
 import policyV1 from "../../../agent/policy/policy.v1.json";
 import { ArrowRight } from "@/components/icons";
 import { Rc as Num } from "./rc";
 import { findRow, fromEvidence, type Receipt } from "@/lib/receipts";
 import { CheckGlyph } from "./section";
+import { RULE_TITLE, ruleTitleInline } from "@/lib/rules";
 import { alertRec, sameNumber, seg } from "./records";
 
 /**
@@ -14,16 +14,8 @@ import { alertRec, sameNumber, seg } from "./records";
  * record. The comparison marks restate what the agent decided; they are not re-decided here.
  */
 
-/** Rule names in sentence case (agent/policy/severity.ts RULE_NAME is the upper-case source). */
-export const RULE_TITLE: Record<RuleId, string> = {
-  V: "Verified on Solana",
-  D0: "Disputed",
-  R1: "Pull",
-  R2: "Drain",
-  R3: "Repeat remover",
-  R4: "Remove and sell",
-  R5: "Refill",
-};
+/** Re-exported for callers that imported it from here; the names live in src/lib/rules.ts. */
+export { RULE_TITLE };
 
 const EFFECT: Record<RuleHit["effect"], string> = {
   gate: "Gate: must pass before any rule runs",
@@ -113,7 +105,7 @@ function inputReceipt(a: AlertFile, hitIndex: number, hit: RuleHit, name: string
     }
   }
   const unit = typeof v === "boolean" ? "bool" : typeof v === "string" ? (m.unit === "address" ? "address" : "text") : m.unit;
-  return alertRec(a, `/hits/${hitIndex}/inputs/${seg(name)}`, `${RULE_NAME[hit.rule]}: ${m.label}`, v, unit);
+  return alertRec(a, `/hits/${hitIndex}/inputs/${seg(name)}`, `${hit.rule} ${RULE_TITLE[hit.rule]}: ${m.label}`, v, unit);
 }
 
 function passes(op: "≥" | "=" | "outside", v: unknown, t: unknown): boolean | null {
@@ -211,7 +203,7 @@ export function RulesFired({ a }: { a: AlertFile }) {
         {notFired.map((r, i) => (
           <span key={r}>
             {i ? ", " : ""}
-            <span className="ledger">{r}</span> {RULE_TITLE[r].toLowerCase()}
+            <span className="ledger">{r}</span> {ruleTitleInline(r)}
             {r === "R4" && a.removerActivity?.status === "n/a" ? <span> (n/a, not counted)</span> : null}
           </span>
         ))}

@@ -50,8 +50,9 @@ function Pair({
       </span>
       <span className="hidden md:flex md:justify-center">
         {disputed ? (
-          <span className="face text-small font-semibold text-warning" aria-label="disagree">
-            ≠
+          <span className="face text-small font-semibold text-warning">
+            <span aria-hidden="true">≠</span>
+            <span className="sr-only-text">disagree</span>
           </span>
         ) : (
           <CheckGlyph ok={ok} />

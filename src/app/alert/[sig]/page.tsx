@@ -22,10 +22,10 @@ import { Eyebrow, Section, Tag } from "@/components/alert/section";
 import { SlotLine, SlotText } from "@/components/alert/slot-text";
 import { TwoSources } from "@/components/alert/two-sources";
 import { alertView, DEX_LABEL, type AlertView } from "@/lib/alert-view";
-import { getAftermath, getAlert, getCases, getEvidencePack, getPending, getSeen, isSig, listAlerts, publicDataBase } from "@/lib/data";
-import { fromEvidence, fromRecord, type Receipt } from "@/lib/receipts";
+import { getAftermath, getAlert, getCases, getEvidencePack, getPending, getRun, getRunAttempt, getSeen, isSig, listAlerts, publicDataBase } from "@/lib/data";
+import { display, fromEvidence, fromRecord, type Receipt } from "@/lib/receipts";
 import { cleanUntrusted } from "@/lib/text";
-import { utcTime } from "@/lib/time";
+import { utcDateTime, utcTime } from "@/lib/time";
 import { runHref } from "@/lib/run-slot";
 
 type Props = { params: Promise<{ sig: string }> };
@@ -93,6 +93,8 @@ type Loaded =
       alertSeverity: Record<string, AlertFile["severity"]>;
       after1h: AftermathFile | null;
       after24h: AftermathFile | null;
+      /** The anchor state of the run that wrote this alert (null when the run file cannot be read). */
+      anchor: { status: string; memoSig: string | null } | null;
     }
   | { kind: "missing"; nowMs: number; sig: string; valid: boolean; seen: SeenTx | null; pending: PendingVerification | null }
   | { kind: "error"; nowMs: number; error: string };
@@ -106,7 +108,14 @@ async function load(sig: string): Promise<Loaded> {
       const [seen, pending] = await Promise.all([getSeen(), getPending()]);
       return { kind: "missing", nowMs, sig, valid: true, seen: seen[sig] ?? null, pending: pending.find((p) => p.txSig === sig) ?? null };
     }
-    const [cases, index, after1h, after24h] = await Promise.all([getCases(), listAlerts(), getAftermath(sig, "1h"), getAftermath(sig, "24h")]);
+    const [cases, index, after1h, after24h, slotRun] = await Promise.all([getCases(), listAlerts(), getAftermath(sig, "1h"), getAftermath(sig, "24h"), getRun(a.slot).catch(() => null)]);
+    // A re-run archives earlier attempts: the alert may belong to one of them (as the browser Verify resolves it).
+    let run = slotRun;
+    if (run && !run.alerts.includes(a.id)) {
+      const att = (run.rerunOf ?? []).find((x) => x.alerts.includes(a.id));
+      if (att) run = (await getRunAttempt(att.ref).catch(() => null)) ?? run;
+    }
+    const anchor = run ? { status: run.memoSig ? "anchored" : (run.anchor?.status ?? "pending"), memoSig: run.memoSig } : null;
     const kase = cases[a.caseId] ?? null;
     const packIds = new Set<string>();
     for (const r of kase?.removals ?? []) for (const ref of Object.values(r.evidenceRefs ?? {})) packIds.add(ref.split("#")[0]);
@@ -121,7 +130,7 @@ async function load(sig: string): Promise<Loaded> {
     const alertSeverity: Record<string, AlertFile["severity"]> = {};
     for (const it of index.items) if (it.caseId === a.caseId) alertSeverity[it.id] = it.severity;
     alertSeverity[a.id] = a.severity;
-    return { kind: "alert", nowMs, a, v: alertView(a), kase, packs, alertIds: Object.keys(alertSeverity), alertSeverity, after1h, after24h };
+    return { kind: "alert", nowMs, a, v: alertView(a), kase, packs, alertIds: Object.keys(alertSeverity), alertSeverity, after1h, after24h, anchor };
   } catch (e) {
     return { kind: "error", nowMs, error: e instanceof Error ? e.message.replace(/https?:\/\/\S+/g, "<url>") : "unknown error" };
   }
@@ -203,7 +212,7 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
           <p className="text-small text-muted">
             <UntrustedText value={v.poolName} className="text-body text-ink" /> on {DEX_LABEL[a.pool.dex]}
           </p>
-          <h1 id="alert-title" className="flex flex-col gap-2">
+          <h1 id="alert-title" className="flex flex-col gap-2" aria-label={`${v.share ? display(v.share) : "Liquidity"} of the pool's ${q} withdrawn in one transaction`}>
             <span className="text-display font-bold leading-none">
               <Num r={v.share} voice="readout" label="Share of the pool's quote side removed" className="decoration-2 underline-offset-[6px]" />
             </span>
@@ -238,8 +247,8 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
             />
           </div>
           <p className="mt-4 border-t border-line pt-3 text-small text-muted">
-            The dashed line is the agent&rsquo;s record. Verify fetches the alert, its stored response bodies and the run record, hashes them here, and draws the line solid only if
-            every hash matches. Solana anchoring is not checked: it has not started yet.
+            The dashed line is the agent&rsquo;s record. Verify fetches the alert, its stored response bodies and the run record, re-hashes the bodies here, re-reads every value
+            from them, and compares the alert with the decision in the hash-chained run record. The line turns solid only if all of it matches. <AnchorSentence anchor={d.anchor} />
           </p>
         </div>
 
@@ -276,7 +285,7 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
           id="brief"
           index="01"
           title="What happened, in words"
-          lede="The agent writes this from the evidence. Each number is a slot filled from an evidence row, so it opens the same receipt as the tables below."
+          lede={`The agent wrote this from the evidence when the alert was written (${utcDateTime(a.createdAt)}); “now” in it means then. Each number is a slot filled from an evidence row, so it opens the same receipt as the tables below.`}
           aside={
             <span className="ledger">
               narrator: {body.narrator}
@@ -287,9 +296,9 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
             <div className="max-w-measure text-body">
               {narrated && template ? (
-                <BriefToggle narratedLabel="Narrated, DeepSeek" narrated={<SlotText rendered={body} pack={a.evidence} />} template={<SlotText rendered={template} pack={a.evidence} />} />
+                <BriefToggle narratedLabel="Narrated, DeepSeek" narrated={<SlotText rendered={body} pack={a.evidence} writtenAt={a.createdAt} nowMs={nowMs} />} template={<SlotText rendered={template} pack={a.evidence} writtenAt={a.createdAt} nowMs={nowMs} />} />
               ) : (
-                <SlotText rendered={body} pack={a.evidence} />
+                <SlotText rendered={body} pack={a.evidence} writtenAt={a.createdAt} nowMs={nowMs} />
               )}
             </div>
             <aside className="flex flex-col gap-4 text-small">
@@ -336,7 +345,7 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
 
         <Section id="after" index="05" title="After the removal" lede="What the agent looked at afterwards. When it could not look, it says so; it never fills a gap with a guess.">
           <div className="grid gap-4 md:grid-cols-2">
-            <RemoverActivity a={a} />
+            <RemoverActivity a={a} nowMs={nowMs} />
             <PoolAtAlert a={a} />
             <AftermathCard a={a} horizon="1h" file={d.after1h} nowMs={nowMs} />
             <AftermathCard a={a} horizon="24h" file={d.after24h} nowMs={nowMs} />
@@ -441,6 +450,15 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
       <dd className="mt-0.5">{children}</dd>
     </div>
   );
+}
+
+/** What Verify does about Solana, from the anchor state of the alert's run (never a fixed claim). */
+function AnchorSentence({ anchor }: { anchor: Extract<Loaded, { kind: "alert" }>["anchor"] }) {
+  if (!anchor) return <>The run&rsquo;s Solana anchor state could not be read; Verify reports it.</>;
+  if (anchor.memoSig) return <>It also reads the run&rsquo;s memo from Solana and compares it with the run hash.</>;
+  if (anchor.status === "not-configured") return <>The run is not anchored on Solana yet: the agent wallet is not funded, so no memo has been sent. Verify says so.</>;
+  if (anchor.status === "failed") return <>The run&rsquo;s Solana memo failed and is retried on the next run; Verify says so rather than checking it.</>;
+  return <>The run&rsquo;s Solana memo is pending; Verify says so rather than checking it.</>;
 }
 
 /* ======================================================================

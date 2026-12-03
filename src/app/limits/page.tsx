@@ -58,6 +58,14 @@ async function load(): Promise<Loaded | null> {
   }
 }
 
+/** Limit 09's title follows the chain head's anchor state (it must not say "not started" once memos are sent). */
+const ANCHOR_TITLE: Record<string, string> = {
+  anchored: "Solana anchoring covers runs, not readings",
+  pending: "The last Solana anchor is pending",
+  failed: "The last Solana anchor failed",
+  "not-configured": "Solana anchoring has not started",
+};
+
 export default async function LimitsPage() {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
@@ -93,7 +101,7 @@ export default async function LimitsPage() {
           What Tripwire cannot see
         </h1>
         <p className="mt-4 max-w-measure text-lead">
-          Every instrument has a range. This is where Tripwire&rsquo;s stops, in plain words, with the measured numbers where there are any. If something here is wrong, the footer has a link to say so.
+          Every instrument has a range. This is where Tripwire&rsquo;s range stops, in plain words, with the measured numbers where there are any. If something here is wrong, the footer has a link to say so.
         </p>
         <p className="human mt-4 max-w-measure text-lead italic">A removal of liquidity is not proof of wrongdoing. Tripwire reports what a transaction did, never why.</p>
       </section>
@@ -167,10 +175,17 @@ export default async function LimitsPage() {
           . Pools not reached roll over to the next run, and the run file says which. Above <PolicyNum v={pv("/budget/circuitBreakerErrorRate", "CoinGecko error share that ends a run as degraded", "fraction-pct")} /> CoinGecko errors the run stops cleanly and is marked degraded.
         </Limit>
 
-        <Limit n="09" title="Solana anchoring has not started">
+        <Limit n="09" title={ANCHOR_TITLE[d?.anchor ?? ""] ?? "Solana anchoring has not started"}>
           Every run is hash-chained to the one before. Each run is meant to put its hash on Solana mainnet in a Memo from the agent wallet <Address value={AGENT_WALLET} label="Agent wallet" />.{" "}
           {d?.anchor === "anchored" ? (
-            <>The last run is anchored; its memo is on the run page.</>
+            <>
+              The last run is anchored; its memo is on the run page. A memo proves the run hash existed by that block; it says nothing about whether what the run read was right, and an
+              alert is tied to it only through the run record (by id and its decision), not by the alert&rsquo;s own hash.
+            </>
+          ) : d?.anchor === "pending" ? (
+            <>The last run&rsquo;s memo has not landed yet; it is retried on the next run, and nothing on this site calls that run anchored until it does.</>
+          ) : d?.anchor === "failed" ? (
+            <>The last run&rsquo;s memo could not be sent; the run page shows the error, it is retried on the next run, and nothing on this site calls that run anchored.</>
           ) : (
             <>That wallet is not funded yet, so no memo has been sent: runs read &ldquo;anchoring not configured&rdquo;, and nothing on this site calls them anchored.</>
           )}

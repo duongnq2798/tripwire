@@ -29,11 +29,19 @@ export function Sig(props: Props) {
   return <Base58Link {...props} href={solscanTx(props.value)} />;
 }
 
-/** A sha256 (hex): first 12 characters shown, full value in title and label. Not a link. */
+/**
+ * A sha256 (hex): first 12 characters shown, full value in the title. Not a link. Screen readers get the label and
+ * the full value as text (an aria-label on a plain span is not announced).
+ */
 export function Hash({ value, label = "sha256", className = "" }: { value: string; label?: string; className?: string }) {
   return (
-    <span className={`ledger whitespace-nowrap ${className}`} title={value} aria-label={`${label}: ${value}`}>
-      {value.slice(0, 12)}…
+    <span className={`ledger whitespace-nowrap ${className}`} translate="no">
+      <span className="sr-only-text">
+        {label}: {value}
+      </span>
+      <span aria-hidden="true" title={value}>
+        {value.slice(0, 12)}…
+      </span>
     </span>
   );
 }

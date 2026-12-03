@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Martian_Mono, Source_Serif_4 } from "next/font/google";
+import { ReceiptFocusGuard } from "@/components/receipt-focus";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
@@ -13,7 +14,17 @@ import "./globals.css";
  */
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"], display: "swap" });
 const sourceSerif = Source_Serif_4({ variable: "--font-source-serif", subsets: ["latin"], style: ["normal", "italic"], display: "optional" });
-const martian = Martian_Mono({ variable: "--font-martian", subsets: ["latin"], axes: ["wdth"], display: "optional" });
+// The mono's fallback is a real monospace (not the metric-adjusted Arial next/font generates): when the optional
+// face is not used (a cold visit, or a page such as the global 404 that gets no font preload), the ledger and every
+// value still read as mono.
+const martian = Martian_Mono({
+  variable: "--font-martian",
+  subsets: ["latin"],
+  axes: ["wdth"],
+  display: "optional",
+  adjustFontFallback: false,
+  fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", "Courier New", "monospace"],
+});
 
 /** Absolute base for OG images and canonical links: SITE_URL, then Vercel's production URL, then localhost. */
 function siteBase(): URL {
@@ -56,6 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </div>
         <SiteFooter />
+        <ReceiptFocusGuard />
       </body>
     </html>
   );

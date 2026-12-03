@@ -1,10 +1,12 @@
 /**
  * /feed.xml: the agent's RSS 2.0 feed (feed.xml on the data branch), served as application/rss+xml.
  * Site-relative <link> values (written when the agent runs without SITE_URL) are made absolute, and a self link
- * is added when missing. Nothing else is changed. Data by CoinGecko API.
+ * is added when missing. Items published by the same run are ordered by event time, newest removal first.
+ * Nothing else is changed. Data by CoinGecko API.
  */
 import { originOf } from "@/lib/actions";
 import { readLiveText } from "@/lib/data";
+import { eventRank, reorderRssItems } from "@/lib/feed-order";
 import { ATTRIBUTION } from "@/lib/site";
 
 const HEADERS = {
@@ -25,7 +27,8 @@ export async function GET(req: Request) {
   }
   if (text === null) return new Response("No feed yet\n", { status: 404, headers: { ...HEADERS, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=60" } });
 
-  let xml = text.replace(/<link>\/([^<]*)<\/link>/g, (_m, rest: string) => `<link>${xmlAttr(origin)}/${rest}</link>`);
+  let xml = reorderRssItems(text, await eventRank());
+  xml = xml.replace(/<link>\/([^<]*)<\/link>/g, (_m, rest: string) => `<link>${xmlAttr(origin)}/${rest}</link>`);
   if (!xml.includes('rel="self"')) {
     xml = xml.replace(/<channel>\n?/, (m) => `${m}<atom:link href="${xmlAttr(origin)}/feed.xml" rel="self" type="application/rss+xml"/>\n`);
   }

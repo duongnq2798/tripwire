@@ -1,9 +1,10 @@
 import type { EvidencePack, EvidenceRow } from "../../../agent/types";
 import { Rc as Num } from "./rc";
 import { UntrustedText } from "@/components/untrusted-text";
-import { fromEvidence } from "@/lib/receipts";
+import { fromEvidence, rowLabel } from "@/lib/receipts";
 import { publicDataUrl } from "@/lib/data";
 import { Eyebrow } from "./section";
+import { ruleListText } from "@/lib/rules";
 
 /**
  * Every row of an evidence pack, grouped by where it came from. Each value opens its receipt. Stored bodies are
@@ -26,6 +27,8 @@ function Value({ pack, row }: { pack: EvidencePack; row: EvidenceRow }) {
   }
   // A null transaction error is the success value, not missing data: never show it as "n/a".
   if (row.key === "tx.err" && row.value === null) return <Num r={r}>null, no error</Num>;
+  // Rule lists in the site's rule names; the receipt shows the stored text.
+  if (row.key === "finding.rules" && typeof row.value === "string") return <Num r={r}>{ruleListText(row.value)}</Num>;
   return <Num r={r} />;
 }
 
@@ -63,7 +66,7 @@ export function EvidenceTable({ pack }: { pack: EvidencePack }) {
                 {rows.map((row) => (
                   <tr key={row.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3 border-b border-line py-2.5 md:table-row md:py-0">
                     <td className="ledger align-baseline text-muted md:py-2.5">{row.id}</td>
-                    <td className="align-baseline md:py-2.5 md:pr-4">{row.label}</td>
+                    <td className="align-baseline md:py-2.5 md:pr-4">{rowLabel(row.label)}</td>
                     <td className="col-start-2 min-w-0 align-baseline [overflow-wrap:anywhere] md:py-2.5 md:pr-4">
                       <Value pack={pack} row={row} />
                     </td>

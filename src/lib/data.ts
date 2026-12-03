@@ -99,7 +99,8 @@ export class DataUnreachableError extends Error {
   }
 }
 
-async function fetchText(ref: string): Promise<string | null> {
+/** One read of a data-branch file; exported for tests only (pages go through the cached readers below). */
+export async function fetchText(ref: string, timeoutMs: number = FETCH_TIMEOUT_MS): Promise<string | null> {
   assertRef(ref);
   const src = dataSource();
   if (src.kind === "local") {
@@ -110,16 +111,24 @@ async function fetchText(ref: string): Promise<string | null> {
       throw new DataUnreachableError(ref, (e as Error).message);
     }
   }
-  let res: Response;
+  // A stalled data branch must reach the designed "unreachable" state, not hang the page or the API: the whole
+  // request, body included, is bounded by FETCH_TIMEOUT_MS and a timeout is reported as unreachable.
+  const signal = AbortSignal.timeout(timeoutMs);
   try {
-    res = await fetch(`${src.base}/${ref}`, { headers: { accept: "application/json, text/plain" } });
+    const res = await fetch(`${src.base}/${ref}`, { headers: { accept: "application/json, text/plain" }, signal });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new DataUnreachableError(ref, `HTTP ${res.status}`);
+    return await res.text();
   } catch (e) {
+    if (e instanceof DataUnreachableError) throw e;
+    const name = (e as Error)?.name;
+    if (name === "TimeoutError" || name === "AbortError") throw new DataUnreachableError(ref, `no answer within ${timeoutMs / 1000} s`);
     throw new DataUnreachableError(ref, (e as Error).message);
   }
-  if (res.status === 404) return null;
-  if (!res.ok) throw new DataUnreachableError(ref, `HTTP ${res.status}`);
-  return await res.text();
 }
+
+/** Upper bound for one data-branch read (request and body). */
+export const FETCH_TIMEOUT_MS = 8_000;
 
 /** Raw text of a live file (revalidated every 60 s). */
 export async function readLiveText(ref: string): Promise<string | null> {
@@ -221,6 +230,27 @@ export async function getStoredBody(ref: string): Promise<StoredBody | null> {
   return readImmutableJson<StoredBody>(ref);
 }
 
+/**
+ * Which field of a stored body hashes to its bodySha256: "text" (bodyText), "gzip" (bodyTextGzipBase64, gunzipped)
+ * or "none" (stored before the 3 Dec storage fix without the raw response; the hash cannot be recomputed from the
+ * file). null when the body is missing or unreadable. Cached as a small value so receipts can say it cheaply.
+ */
+export async function storedBodyRawKind(ref: string): Promise<"text" | "gzip" | "none" | null> {
+  "use cache";
+  try {
+    const sb = await getStoredBody(ref);
+    if (!sb) {
+      cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+      return null;
+    }
+    cacheLife("max");
+    return typeof sb.bodyText === "string" ? "text" : typeof sb.bodyTextGzipBase64 === "string" ? "gzip" : "none";
+  } catch {
+    cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+    return null;
+  }
+}
+
 export async function getAftermath(sig: Base58, horizon: "1h" | "24h"): Promise<AftermathFile | null> {
   if (!isSig(sig)) return null;
   return readImmutableJson<AftermathFile>(`aftermath/${sig}-${horizon}.json`);
@@ -286,10 +316,26 @@ async function listRunsWithoutIndex(head: ChainHead | null): Promise<IndexResult
   return { items: run ? [runIndexEntry(run, (run.rerunOf ?? []).map((r) => r.ref))] : [], source: "fallback-head" };
 }
 
-/** Every alert, newest first (createdAt desc, then id). */
+/**
+ * Event time of an index entry (CoinGecko block_timestamp), NaN-safe. The index itself is sorted by createdAt (the
+ * run's write time, identical for every alert of one run), which is not the order in which removals happened.
+ */
+function eventMs(a: AlertIndexEntry): number {
+  const t = Date.parse(a.eventAt);
+  return Number.isFinite(t) ? t : 0;
+}
+
+/** Newest removal first: event time descending, then id ascending (stable across runs). */
+export function byEventDesc(a: AlertIndexEntry, b: AlertIndexEntry): number {
+  const d = eventMs(b) - eventMs(a);
+  if (d !== 0) return d;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Every alert, newest removal first (event time desc, then id). Every "newest" on the site reads this order. */
 export async function listAlerts(): Promise<IndexResult<AlertIndexEntry>> {
   const idx = await readLiveJson<AlertsIndex>("index/alerts.json");
-  if (idx) return { items: idx.alerts, source: "index" };
+  if (idx) return { items: [...idx.alerts].sort(byEventDesc), source: "index" };
   return listAlertsWithoutIndex();
 }
 
@@ -319,7 +365,7 @@ async function listAlertsWithoutIndex(): Promise<IndexResult<AlertIndexEntry>> {
     const a = await getAlert(id);
     if (a) items.push(alertIndexEntry(a));
   }
-  items.sort((a, b) => (a.createdAt === b.createdAt ? (a.id < b.id ? -1 : 1) : a.createdAt < b.createdAt ? 1 : -1));
+  items.sort(byEventDesc);
   return { items, source };
 }
 

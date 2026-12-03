@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { publicDataUrl } from "@/lib/data";
+import { publicDataUrl, storedBodyRawKind } from "@/lib/data";
 import { display, ORIGIN_LABEL, RECORD_LABEL, requestLine, type Receipt } from "@/lib/receipts";
 import { ATTRIBUTION, ATTRIBUTION_URL, githubBlobUrl, solscanAccount, solscanTx } from "@/lib/site";
 import { utcDateTime } from "@/lib/time";
@@ -35,6 +35,25 @@ function InputLine({ r }: { r: Receipt }) {
         ({ORIGIN_LABEL[r.origin]}
         {r.jsonPointer ? <>, <span className="ledger">{r.jsonPointer}</span></> : null})
       </span>
+    </span>
+  );
+}
+
+/**
+ * Under "Body sha256": which field of the stored file that hash is over, so a reader who opens the stored body
+ * knows what to hash. The stored `body` is re-serialised with sorted keys and never hashes to it.
+ */
+async function BodyHashNote({ bodyRef }: { bodyRef: string | null }) {
+  if (!bodyRef?.startsWith("evidence/")) return null;
+  const kind = await storedBodyRawKind(bodyRef).catch(() => null);
+  if (!kind) return null;
+  return (
+    <span className={`${B} face mt-1 text-caption text-muted`}>
+      {kind === "text"
+        ? "The sha256 of the stored file's bodyText field (the exact response). Its body field is re-serialised with sorted keys and does not hash to it."
+        : kind === "gzip"
+          ? "The sha256 of the stored file's bodyTextGzipBase64 field, gunzipped (the full response; body is trimmed and re-serialised)."
+          : "Stored before the 3 Dec storage fix without the raw response: this hash cannot be recomputed from the stored file, whose body field is re-serialised with sorted keys."}
     </span>
   );
 }
@@ -86,7 +105,10 @@ export function ReceiptBody({ r, popoverId }: { r: Receipt; popoverId?: string }
                 "n/a"
               )}
             </Field>
-            <Field name="Body sha256">{r.bodySha256 ?? "n/a"}</Field>
+            <Field name="Body sha256">
+              {r.bodySha256 ?? "n/a"}
+              <BodyHashNote bodyRef={r.bodyRef} />
+            </Field>
           </>
         ) : null}
         {r.origin === "record" ? (

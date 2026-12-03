@@ -12,6 +12,7 @@
  */
 import type { EvidencePack, EvidenceRow, EvidenceUnit, Iso, RequestDescriptor, Sha256Hex } from "../../agent/types";
 import { formatValue } from "../../agent/render/format";
+import { ruleListText } from "./rules";
 
 export type ReceiptOrigin = "coingecko" | "solana-rpc" | "computation" | "record";
 
@@ -39,6 +40,8 @@ export interface Receipt {
   packId: string | null;
   /** (optional) Which Tripwire record a "record" receipt points into; absent = a run record. */
   recordKind?: RecordKind;
+  /** (optional) The evidence key of the row (e.g. "finding.rules"), for display rules that depend on it. */
+  key?: string;
 }
 
 /** Tripwire's own files a "record" receipt can point into. */
@@ -46,7 +49,11 @@ export type RecordKind = "run" | "alert" | "state" | "aftermath";
 
 export const RECORD_LABEL: Record<RecordKind, { origin: string; hash: string; note: string }> = {
   run: { origin: "Tripwire run record", hash: "Run hash", note: "From Tripwire's hash-chained run record. " },
-  alert: { origin: "Tripwire alert record", hash: "Alert hash", note: "From Tripwire's alert record, written once; its hash is listed in the hash-chained run record. " },
+  alert: {
+    origin: "Tripwire alert record",
+    hash: "Alert hash",
+    note: "From Tripwire's alert record, written once. The run record lists this alert by id and repeats its decision (severity, rules, rule inputs); the alert's own hash is not in the run hash. Verify compares the two. ",
+  },
   state: { origin: "Tripwire state file", hash: "Hash", note: "From Tripwire's state, rewritten by every run (not hash-chained). " },
   aftermath: { origin: "Tripwire aftermath record", hash: "Hash", note: "From Tripwire's aftermath record, written once after the alert. " },
 };
@@ -67,11 +74,20 @@ function base(partial: Partial<Receipt> & Pick<Receipt, "id" | "label" | "value"
   };
 }
 
+/**
+ * Row labels as the site shows them. The agent writes the headline share's label with the quote symbol in lower
+ * case ("Share of the pre-event sol vault removed"); everywhere else the symbol is upper case. The stored row is
+ * left as written (it is hashed); only the label shown is normalised.
+ */
+export function rowLabel(label: string): string {
+  return label.replace(/^Share of the pre-event (.+) vault removed$/, (m, sym: string) => (sym === "base token" ? m : `Share of the pre-event ${sym.toUpperCase()} vault removed`));
+}
+
 function rowToReceipt(row: EvidenceRow, packId: string, inputs: Receipt[] = [], missing: string[] = []): Receipt {
   const computed = row.kind === "computed" || row.source === "tripwire";
   return base({
     id: row.id,
-    label: row.label,
+    label: rowLabel(row.label),
     value: row.value,
     unit: row.unit,
     origin: computed ? "computation" : row.source === "solana-rpc" ? "solana-rpc" : "coingecko",
@@ -84,6 +100,7 @@ function rowToReceipt(row: EvidenceRow, packId: string, inputs: Receipt[] = [], 
     inputs,
     missingInputs: missing,
     packId,
+    key: row.key,
   });
 }
 
@@ -139,7 +156,9 @@ export function computed(args: { id: string; label: string; value: number | stri
 }
 
 /** Display string, identical to the agent's alert text formatting (deterministic, locale-independent). */
-export function display(r: Pick<Receipt, "value" | "unit"> & { jsonPointer?: string | null }): string {
+export function display(r: Pick<Receipt, "value" | "unit"> & { jsonPointer?: string | null; key?: string }): string {
+  // The agent's rule list uses its internal rule names; shown in the site's names (the receipt adds the raw value).
+  if (r.key === "finding.rules" && typeof r.value === "string") return ruleListText(r.value);
   // Solana's meta.err is null on success: that null is a value, not missing data, so never show it as "n/a".
   if (r.value === null && r.jsonPointer?.endsWith("/meta/err")) return "null, no error";
   if (r.unit === "seconds" && typeof r.value === "number") return formatDuration(r.value);

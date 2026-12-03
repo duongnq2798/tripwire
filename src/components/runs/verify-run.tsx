@@ -58,9 +58,13 @@ export function VerifyRun({
   const [snap, setSnap] = useState<RunVerifySnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const ran = useRef(0);
+  const busyRef = useRef(false);
 
   const start = useCallback(
     async (tamper: boolean) => {
+      // aria-disabled, not disabled, while busy: the pressed control keeps keyboard focus; repeat presses are ignored.
+      if (busyRef.current) return;
+      busyRef.current = true;
       const n = ++ran.current;
       setBusy(true);
       setSnap(null);
@@ -76,6 +80,7 @@ export function VerifyRun({
         });
         if (n === ran.current) setSnap(final);
       } finally {
+        busyRef.current = false;
         if (n === ran.current) setBusy(false);
       }
     },
@@ -133,9 +138,9 @@ export function VerifyRun({
         <button
           type="button"
           onClick={() => start(false)}
-          disabled={busy}
+          aria-disabled={busy || undefined}
           aria-describedby={statusId}
-          className="press face inline-flex min-h-11 items-center gap-2 rounded-pill bg-ink px-5 text-small font-semibold text-on-ink hover:opacity-90 disabled:cursor-progress disabled:opacity-70"
+          className="press face inline-flex min-h-11 items-center gap-2 rounded-pill bg-ink px-5 text-small font-semibold text-on-ink hover:opacity-90 aria-disabled:cursor-progress aria-disabled:opacity-70"
         >
           <svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true">
             <path d="M1 5 H17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeDasharray={verified ? undefined : "3 2"} />
@@ -148,9 +153,11 @@ export function VerifyRun({
           Walk back
           <select
             value={depth}
-            onChange={(e) => setDepth(Number(e.target.value))}
-            disabled={busy}
-            className="ledger min-h-9 rounded-sm border border-line-strong bg-surface px-2 text-small text-ink"
+            onChange={(e) => {
+              if (!busyRef.current) setDepth(Number(e.target.value));
+            }}
+            aria-disabled={busy || undefined}
+            className="ledger min-h-9 rounded-sm border border-line-strong bg-surface px-2 text-small text-ink aria-disabled:cursor-progress aria-disabled:opacity-70"
           >
             {DEPTHS.map((d) => (
               <option key={d} value={d}>
@@ -229,7 +236,7 @@ export function VerifyRun({
       ) : null}
 
       <p className="mt-3 text-small">
-        <button type="button" onClick={() => start(true)} disabled={busy} className="face link font-semibold text-muted hover:text-ink disabled:cursor-progress">
+        <button type="button" onClick={() => start(true)} aria-disabled={busy || undefined} className="face link font-semibold text-muted hover:text-ink aria-disabled:cursor-progress">
           Tamper test: change one digit and verify
         </button>
       </p>

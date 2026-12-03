@@ -4,6 +4,8 @@ import { Rc as Num } from "./rc";
 import { UntrustedText } from "@/components/untrusted-text";
 import { findRow, fromEvidence } from "@/lib/receipts";
 import { ATTRIBUTION, ATTRIBUTION_URL } from "@/lib/site";
+import { ruleListText } from "@/lib/rules";
+import { humanizeIsoInText, lastIsoInText, utcTime } from "@/lib/time";
 
 /**
  * Renders a template/narrated text from its slot source ("… removed {{e21}} from …"), so every number in the
@@ -14,7 +16,10 @@ import { ATTRIBUTION, ATTRIBUTION_URL } from "@/lib/site";
  */
 const SLOT_RE = /\{\{\s*([a-z][a-z0-9]*)\s*\}\}/gi;
 
-function Slot({ pack, id }: { pack: EvidencePack; id: string }) {
+/** When the text was written and when it is read: time-bound agent text is framed as of the alert, never as now. */
+type Frame = { writtenAt?: string; nowMs?: number };
+
+function Slot({ pack, id, frame }: { pack: EvidencePack; id: string; frame: Frame }) {
   const row = findRow(pack, id);
   const r = row && row.id === id ? fromEvidence(pack, id) : null;
   if (!r || !row) return <span className="ledger text-muted">n/a</span>;
@@ -26,11 +31,22 @@ function Slot({ pack, id }: { pack: EvidencePack; id: string }) {
     );
   }
   // Long text values (reasons such as "window still open until …") would make one unbreakable button in the
-  // prose; show them as running text and cite the row with a compact evidence-id button instead.
-  if (row.unit === "text" && typeof row.value === "string" && row.value.length > 24) {
+  // prose; show them as running text and cite the row with a compact evidence-id button instead. A timestamp in
+  // them is shown in the page's UTC format (the receipt keeps the stored value), and text that names a time is
+  // framed as written at alert time, with a note once that time has passed.
+  // Rule lists use the site's rule names (src/lib/rules.ts); the receipt keeps the agent's text as stored.
+  const isRuleList = row.key === "finding.rules" && typeof row.value === "string";
+  if (row.unit === "text" && typeof row.value === "string" && (row.value.length > 24 || isRuleList)) {
+    const until = lastIsoInText(row.value);
+    const framed = until !== null && frame.writtenAt;
+    const passed = framed && frame.nowMs !== undefined && frame.nowMs > until;
     return (
       <>
-        <span>{row.value}</span>{" "}
+        <span>
+          {framed ? `as of the alert (${utcTime(frame.writtenAt!)}): ` : null}
+          {isRuleList ? ruleListText(row.value) : humanizeIsoInText(row.value)}
+          {passed ? "; that time has since passed, and the alert is never edited" : null}
+        </span>{" "}
         <Num r={r} className="text-caption text-muted">
           {id}
         </Num>
@@ -40,14 +56,14 @@ function Slot({ pack, id }: { pack: EvidencePack; id: string }) {
   return <Num r={r} />;
 }
 
-function renderLine(line: string, pack: EvidencePack, key: string): ReactNode[] {
+function renderLine(line: string, pack: EvidencePack, key: string, frame: Frame = {}): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let i = 0;
   for (const m of line.matchAll(SLOT_RE)) {
     const at = m.index ?? 0;
     if (at > last) out.push(line.slice(last, at));
-    out.push(<Slot key={`${key}-${i++}`} pack={pack} id={m[1]} />);
+    out.push(<Slot key={`${key}-${i++}`} pack={pack} id={m[1]} frame={frame} />);
     last = at + m[0].length;
   }
   if (last < line.length) out.push(line.slice(last));
@@ -57,7 +73,7 @@ function renderLine(line: string, pack: EvidencePack, key: string): ReactNode[] 
 const NOT_PROOF = "A removal of liquidity is not proof of wrongdoing.";
 
 /** Multi-line slot text as paragraphs. The attribution line becomes the attribution link. */
-export function SlotText({ rendered, pack, className = "" }: { rendered: RenderedText; pack: EvidencePack; className?: string }) {
+export function SlotText({ rendered, pack, className = "", writtenAt, nowMs }: { rendered: RenderedText; pack: EvidencePack; className?: string } & Frame) {
   const lines = rendered.source.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   return (
     <div className={`flex flex-col gap-3 ${className}`}>
@@ -78,7 +94,7 @@ export function SlotText({ rendered, pack, className = "" }: { rendered: Rendere
             </p>
           );
         }
-        return <p key={n}>{renderLine(line, pack, `l${n}`)}</p>;
+        return <p key={n}>{renderLine(line, pack, `l${n}`, { writtenAt, nowMs })}</p>;
       })}
     </div>
   );

@@ -4,7 +4,8 @@
  * The signature interaction: Verify turns the line solid.
  *
  * `recorded` is the line as the agent recorded it (dashed); `solid` is the same line drawn solid. Pressing Verify
- * re-hashes the alert file, every stored evidence body and the run record in this browser (src/lib/verify.ts).
+ * re-hashes the stored evidence bodies, re-reads every value from them, and compares the alert with the decision in
+ * the hash-chained run record (and the run's Solana memo once anchored), in this browser (src/lib/verify.ts).
  * The solid line wipes in (left → right, transform only) only when every check matches. Phases follow the work
  * and are announced once each in a polite live region. Reduced motion: a 120 ms crossfade instead of the wipe.
  */
@@ -50,7 +51,11 @@ export function VerifyTripline({
   const busy = phase === "fetching" || phase === "hashing" || phase === "comparing";
   const ran = useRef(0);
 
+  const busyRef = useRef(false);
   const run = useCallback(async () => {
+    // aria-disabled, not disabled: the button keeps focus while busy (a disabled button drops focus to <body>).
+    if (busyRef.current) return;
+    busyRef.current = true;
     const n = ++ran.current;
     setResult(null);
     setError(null);
@@ -63,18 +68,14 @@ export function VerifyTripline({
       if (n !== ran.current) return;
       setResult(r);
       setPhase(r.outcome);
-      setNote(
-        r.outcome === "match"
-          ? `Matches: alert hash, ${r.bodies.matched} of ${r.bodies.total} stored bodies and the run record`
-          : r.outcome === "partial"
-            ? `Matches what could be checked: ${r.bodies.matched} bodies matched, ${r.bodies.uncheckable} stored without raw text`
-            : `Does not match: ${r.checks.filter((c) => c.ok === false).map((c) => c.label).join(", ")}`,
-      );
+      setNote(r.summary);
     } catch (e) {
       if (n !== ran.current) return;
       setPhase("unreachable");
       setError(e instanceof Error ? e.message : String(e));
       setNote("Could not reach the data branch. Nothing was concluded.");
+    } finally {
+      busyRef.current = false;
     }
   }, [dataBase, alertId]);
 
@@ -95,9 +96,9 @@ export function VerifyTripline({
         <button
           type="button"
           onClick={run}
-          disabled={busy}
+          aria-disabled={busy || undefined}
           aria-describedby={`vt-status-${alertId.slice(0, 8)}`}
-          className="press face inline-flex min-h-11 items-center gap-2 rounded-pill bg-ink px-5 text-small font-semibold text-on-ink hover:opacity-90 disabled:cursor-progress disabled:opacity-70"
+          className="press face inline-flex min-h-11 items-center gap-2 rounded-pill bg-ink px-5 text-small font-semibold text-on-ink hover:opacity-90 aria-disabled:cursor-progress aria-disabled:opacity-70"
         >
           <svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true">
             <path d="M1 3 H8 L10 8 H17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={verified ? undefined : "3 2"} />
