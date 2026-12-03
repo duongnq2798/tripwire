@@ -1,0 +1,96 @@
+{
+  "bodies": [
+    "evidence/5Cg34ob4yEUXeQzgJkW3thUFrm79NKe2gYtVfz7keu9JPM8dcYEXz1wHRvNuLz8kZczFLCySbmggZmVhs7Xupmz-1h/quote-vault-now.json",
+    "evidence/5Cg34ob4yEUXeQzgJkW3thUFrm79NKe2gYtVfz7keu9JPM8dcYEXz1wHRvNuLz8kZczFLCySbmggZmVhs7Xupmz-1h/base-vault-now.json",
+    "evidence/5Cg34ob4yEUXeQzgJkW3thUFrm79NKe2gYtVfz7keu9JPM8dcYEXz1wHRvNuLz8kZczFLCySbmggZmVhs7Xupmz-1h/pools-multi.json"
+  ],
+  "createdAt": "2026-12-03T09:07:16.310Z",
+  "id": "5Cg34ob4yEUXeQzgJkW3thUFrm79NKe2gYtVfz7keu9JPM8dcYEXz1wHRvNuLz8kZczFLCySbmggZmVhs7Xupmz-1h",
+  "rows": [
+    {
+      "bodyRef": "evidence/5Cg34ob4yEUXeQzgJkW3thUFrm79NKe2gYtVfz7keu9JPM8dcYEXz1wHRvNuLz8kZczFLCySbmggZmVhs7Xupmz-1h/quote-vault-now.json",
+      "bodySha256": "bb43a3d54a5b613319d625b606490806eff1c988db792f09e92baec5a0329133",
+      "fetchedAt": "2026-12-03T09:07:58.734Z",
+      "id": "e1",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "quoteVault.now",
+      "kind": "observed",
+      "label": "SOL vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "A2Lv36vZKUmpwg8qbXRiYUMwLFT4Dg5qtMwWvLrMQqRc",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "SOL",
+      "value": 7.38e-7
+    },
+    {
+      "bodyRef": "evidence/5Cg34ob4yEUXeQzgJkW3thUFrm79NKe2gYtVfz7keu9JPM8dcYEXz1wHRvNuLz8kZczFLCySbmggZmVhs7Xupmz-1h/base-vault-now.json",
+      "bodySha256": "5bf87bb4b1b34fb6891eb5f9c9e3ccc6667e3cf10c2e5fdbd94e3d415d957379",
+      "fetchedAt": "2026-12-03T09:07:58.992Z",
+      "id": "e2",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "baseVault.now",
+      "kind": "observed",
+      "label": "Base vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "6DR5QrCBJiuYCCXZGJGDLDPzMopetAxj1wShFpNkYUj6",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "token",
+      "value": 290777.011516
+    },
+    {
+      "bodyRef": "evidence/5Cg34ob4yEUXeQzgJkW3thUFrm79NKe2gYtVfz7keu9JPM8dcYEXz1wHRvNuLz8kZczFLCySbmggZmVhs7Xupmz-1h/pools-multi.json",
+      "bodySha256": "cf7232544b68d1f4734fa304e2f6a51e850e03d25e0785806bbb76625aaf5754",
+      "fetchedAt": "2026-12-03T09:07:57.219Z",
+      "id": "e3",
+      "jsonPointer": "/data/3/attributes/reserve_in_usd",
+      "key": "pool.reportedReserveUsd",
+      "kind": "observed",
+      "label": "Reported reserve now (CoinGecko reserve_in_usd)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/networks/solana/pools/multi/Haxb1tb7g8eUixFM7BgfvWJgTsutovTAdQWNgBLjMabN,AytN4qMbn593paVzcZSxv2wezyiQ5sCBgQwqbevbDC4d,Gbz3cURehkjsXMVMyfrK6m7M1nbJXqdALV7qxJU4DAPk,5oLu41zymbFi3nchdBYK5aizKX1j2mGWszvvyaRL7AH8,CeXBdgzmxgB2S2FFF7QxoYK3GJ2CDLe88Sms4fQe99Ho",
+        "query": {},
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 35543.1935
+    },
+    {
+      "bodyRef": "state/cases.json",
+      "bodySha256": null,
+      "derivedFrom": [],
+      "fetchedAt": "2026-12-03T09:07:16.310Z",
+      "formula": "sum of case.refills[].quoteAdded after the removal",
+      "id": "e4",
+      "jsonPointer": "/4dd70f7225a2a29d/refills",
+      "key": "refill.quoteAdded",
+      "kind": "computed",
+      "label": "SOL added to the pool (by any address) since the removal (CoinGecko add events)",
+      "request": null,
+      "source": "tripwire",
+      "unit": "SOL",
+      "value": 0
+    }
+  ],
+  "schema": "tripwire.evidence.v1"
+}
