@@ -43,7 +43,7 @@ function Slot({ pack, id, frame }: { pack: EvidencePack; id: string; frame: Fram
     return (
       <>
         <span>
-          {framed ? `as of the alert (${utcTime(frame.writtenAt!)}): ` : null}
+          {framed ? `as of the run start (${utcTime(frame.writtenAt!)}): ` : null}
           {isRuleList ? ruleListText(row.value) : humanizeIsoInText(row.value)}
           {passed ? "; that time has since passed, and the alert is never edited" : null}
         </span>{" "}

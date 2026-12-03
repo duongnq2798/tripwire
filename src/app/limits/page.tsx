@@ -13,6 +13,7 @@ import { pv } from "@/lib/policy-receipt";
 import { computed, fromRecord, type Receipt } from "@/lib/receipts";
 import { AGENT_WALLET, SCHEDULE_LABEL } from "@/lib/site";
 import { utcDateTime } from "@/lib/time";
+import { countOf, plural } from "@/lib/text";
 
 export const metadata: Metadata = {
   title: "Limits",
@@ -139,7 +140,7 @@ export default async function LimitsPage() {
           <span className="mt-3 block">
             {q ? (
               <>
-                Measured from the removal&rsquo;s block time to the alert commit: median <Num r={median} />, 90th percentile <Num r={p90} />, over <Num r={n} /> alerts. Backfilled alerts are not counted.
+                Measured from the removal&rsquo;s block time to the alert commit: median <Num r={median} />, 90th percentile <Num r={p90} />, over <Num r={n} /> {plural(countOf(n), "alert")}. Backfilled alerts are not counted.
               </>
             ) : (
               <>Measured latency: n/a, not counted yet (no live, non-backfilled alert has been measured).</>

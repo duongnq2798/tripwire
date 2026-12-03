@@ -182,6 +182,21 @@ describe("F10 case rows", () => {
     expect(r("refill.sharePct").value).toBe(50); // 100 added / 200 removed in the episode, not 1000 / 1200
     expect(r("refill.quoteAdded").label).toMatch(/any address/);
   });
+
+  it("counts a removal the run read after it started (event later than the run's now)", () => {
+    // SYNTHETIC: the live PQC shape. The run started 07:50:47, the removal it found is 07:51:04.
+    const pqc = {
+      ...c,
+      removals: [{ txSig: "late", at: "2026-12-03T07:51:04Z", quoteRemoved: 253.3, quoteRemovedUsd: 16982.5, sharePct: 99.99 }],
+      refills: [],
+      episodeStartAt: "2026-12-03T07:51:04.000Z",
+    } as unknown as Case;
+    const p = withCaseRows(base, pqc, { now: "2026-12-03T07:50:47.958Z", windowHours: 24 });
+    const r = (k: string) => p.rows.find((x) => x.key === k)!;
+    expect(r("case.removalCount24h").value).toBe(1);
+    expect(r("case.totalQuoteRemovedUsd24h").value).toBe(16982.5);
+    expect(r("case.cumulativeSharePct").value).toBeCloseTo(99.99, 6);
+  });
 });
 
 /* ======================================================================

@@ -3,6 +3,7 @@ import { Archivo, Martian_Mono, Source_Serif_4 } from "next/font/google";
 import { ReceiptFocusGuard } from "@/components/receipt-focus";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { publicOrigin } from "@/lib/site";
 import "./globals.css";
 
 /*
@@ -26,17 +27,9 @@ const martian = Martian_Mono({
   fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", "Courier New", "monospace"],
 });
 
-/** Absolute base for OG images and canonical links: SITE_URL, then Vercel's production URL, then localhost. */
+/** Absolute base for OG images and canonical links: SITE_URL, then the canonical domain on Vercel, then localhost. */
 function siteBase(): URL {
-  const site = process.env.SITE_URL?.trim();
-  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  try {
-    if (site) return new URL(site);
-    if (prod) return new URL(`https://${prod}`);
-  } catch {
-    /* malformed env: fall through */
-  }
-  return new URL(`http://localhost:${process.env.PORT ?? 3000}`);
+  return new URL(publicOrigin() ?? `http://localhost:${process.env.PORT ?? 3000}`);
 }
 
 export const metadata: Metadata = {

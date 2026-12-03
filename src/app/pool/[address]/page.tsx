@@ -17,7 +17,7 @@ import { PoolTimeline, PoolTimelineLegend, timelineWindow, type PoolTimelineEven
 import { alertView, DEX_LABEL } from "@/lib/alert-view";
 import { getAftermath, getAlert, getCases, getCursors, getEvidencePack, getPending, getSeen, getUniverse, listAlerts } from "@/lib/data";
 import { computed, fromEvidence, fromRecord, type Receipt } from "@/lib/receipts";
-import { cleanUntrusted } from "@/lib/text";
+import { cleanUntrusted, plural } from "@/lib/text";
 
 type Props = { params: Promise<{ address: string }> };
 const ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -356,8 +356,8 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <Eyebrow>The pool&rsquo;s {q} side, step by step</Eyebrow>
             <span className="text-small text-muted">
-              <Num r={countR("pool-removals", "Removals recorded for this pool", removals.length, "count of distinct removal transactions in state/cases.json and alerts for this pool")} /> removals ·{" "}
-              <Num r={countR("pool-adds", "Adds recorded for this pool", adds.length, "count of distinct add transactions recorded in this pool's cases")} /> adds recorded
+              <Num r={countR("pool-removals", "Removals recorded for this pool", removals.length, "count of distinct removal transactions in state/cases.json and alerts for this pool")} /> {plural(removals.length, "removal")} ·{" "}
+              <Num r={countR("pool-adds", "Adds recorded for this pool", adds.length, "count of distinct add transactions recorded in this pool's cases")} /> {plural(adds.length, "add")} recorded
             </span>
           </div>
           <div className="mt-6">
@@ -368,7 +368,7 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
                 armedAtMs={armedAtMs}
                 height={132}
                 nowMs={d.nowMs}
-                label={`Tripline for this pool: ${removals.length} removals and ${adds.length} adds recorded; every value is listed in the table below.`}
+                label={`Tripline for this pool: ${removals.length} ${plural(removals.length, "removal")} and ${adds.length} ${plural(adds.length, "add")} recorded; every value is listed in the table below.`}
               />
             ) : (
               <>
@@ -385,9 +385,9 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
               {armedAtMs !== null ? (
                 <>
                   {" "}
-                  Tripwire started watching at{" "}
-                  <Num r={fromRecord({ ref: "state/cursors.json", pointer: `/${d.address}/firstScannedAt`, label: "First scan of this pool", value: d.cursor!.firstScannedAt, unit: "iso", kind: "state" })} />;
-                  removals before that were found by the 24-hour look-back.
+                  Tripwire&rsquo;s first look at this pool was the run that started at{" "}
+                  <Num r={fromRecord({ ref: "state/cursors.json", pointer: `/${d.address}/firstScannedAt`, label: "First scan of this pool (start of that run)", value: d.cursor!.firstScannedAt, unit: "iso", kind: "state" })} />;
+                  removals found in that first look (its look-back reads the pool&rsquo;s recent history, up to the moment of the scan) are marked &ldquo;found on first look&rdquo;.
                 </>
               ) : null}
             </p>

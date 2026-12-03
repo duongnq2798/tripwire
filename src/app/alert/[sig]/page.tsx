@@ -206,7 +206,7 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
                 Checked on Solana
               </Num>
             </span>
-            {a.backfilled ? <Tag>backfilled</Tag> : null}
+            {a.backfilled ? <Tag>found on first look</Tag> : null}
             {a.disputed ? <Tag tone="warning">disputed</Tag> : null}
           </div>
           <p className="text-small text-muted">
@@ -254,7 +254,7 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
 
         <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-2">
           {a.backfilled ? (
-            <p className="text-small text-muted">Backfilled: this removal happened before Tripwire was watching the pool and was found by the look-back on its first scan.</p>
+            <p className="text-small text-muted">Found on first look (backfilled): Tripwire found this removal in its first scan of the pool, which also reads the pool&rsquo;s recent history. It was not caught live, so no catch time is measured.</p>
           ) : null}
           <p className="human max-w-measure italic text-muted">
             A removal of liquidity is not proof of wrongdoing. This page shows what one transaction did, how Tripwire checked it, and why its rules flagged it.
@@ -285,7 +285,7 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
           id="brief"
           index="01"
           title="What happened, in words"
-          lede={`The agent wrote this from the evidence when the alert was written (${utcDateTime(a.createdAt)}); “now” in it means then. Each number is a slot filled from an evidence row, so it opens the same receipt as the tables below.`}
+          lede={`The agent wrote this from the evidence in the run that started at ${utcDateTime(a.createdAt)}. That run read the pool after it started, so the removal can be later than that time; “now” in the text means when each value was read (its receipt has the time). Each number is a slot filled from an evidence row, so it opens the same receipt as the tables below.`}
           aside={
             <span className="ledger">
               narrator: {body.narrator}
@@ -403,8 +403,8 @@ function RecordFooter({ a }: { a: AlertFile }) {
         <Fact term="Alert hash">
           <Hash value={a.hash} label="Alert hash" />
         </Fact>
-        <Fact term="Written">
-          <Num r={alertRec(a, "/createdAt", "Alert written at", a.createdAt, "iso")} />
+        <Fact term="Run started">
+          <Num r={alertRec(a, "/createdAt", "Start of the run that wrote this alert (alert createdAt; the run reads pools after it starts)", a.createdAt, "iso")} />
         </Fact>
         <Fact term="Run">
           <Link href={runHref(a.slot)} className="ledger link">

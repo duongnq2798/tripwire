@@ -17,6 +17,7 @@ import { computed, display, fromRecord, type Receipt } from "@/lib/receipts";
 import { AGENT_WALLET } from "@/lib/site";
 import { utcDateTime, utcTime } from "@/lib/time";
 import { runHref } from "@/lib/run-slot";
+import { countOf, plural } from "@/lib/text";
 
 const FEED_LIMIT = 20;
 const DAY = 86_400_000;
@@ -272,7 +273,7 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
                 median <Num r={median} />
               </span>
               <span className="mt-1 block text-small text-muted">
-                p90 <Num r={p90} /> over <Num r={n} /> alerts, from the removal&rsquo;s block time to the alert commit. Backfilled alerts are not counted.
+                p90 <Num r={p90} /> over <Num r={n} /> {plural(countOf(n), "alert")}, from the removal&rsquo;s block time to the alert commit. Backfilled alerts are not counted.
               </span>
             </>
           ) : (
@@ -390,7 +391,7 @@ function FieldBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
       </figure>
       {armedIn ? (
         <p className="mt-3 text-small text-muted">
-          Shaded: before Tripwire was watching. Removals there were found by the 24-hour look-back on the first scan and are labelled backfilled.
+          Shaded: before Tripwire&rsquo;s first look at the pools. Removals there, and any found during that first look, are labelled &ldquo;found on first look&rdquo; (backfilled).
         </p>
       ) : null}
     </section>
@@ -455,7 +456,7 @@ function FeedRow({ v, w }: { v: AlertView; w: { fromMs: number; toMs: number } }
               checked on Solana
             </Num>
           </span>
-          {a.backfilled ? <Tag>backfilled</Tag> : null}
+          {a.backfilled ? <Tag>found on first look</Tag> : null}
           {a.disputed ? (
             <Tag tone="warning">
               disputed · <Num r={v.disputeRatio} />

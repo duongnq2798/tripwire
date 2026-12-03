@@ -56,3 +56,14 @@ describe("text display", () => {
     expect(lastIsoInText("no time here")).toBeNull();
   });
 });
+
+describe("canonical domain", () => {
+  it("prefers SITE_URL, then the canonical domain on Vercel, never the default *.vercel.app project domain", async () => {
+    const { publicOrigin, CANONICAL_SITE_URL } = await import("../../src/lib/site");
+    expect(CANONICAL_SITE_URL).toBe("https://tripwire-sol.vercel.app");
+    expect(publicOrigin({ SITE_URL: "https://tripwire-sol.vercel.app/", VERCEL_PROJECT_PRODUCTION_URL: "tripwire-omega-beryl.vercel.app" })).toBe("https://tripwire-sol.vercel.app");
+    expect(publicOrigin({ VERCEL: "1", VERCEL_PROJECT_PRODUCTION_URL: "tripwire-omega-beryl.vercel.app" })).toBe(CANONICAL_SITE_URL);
+    expect(publicOrigin({ SITE_URL: "not a url" , VERCEL_ENV: "preview" })).toBe(CANONICAL_SITE_URL);
+    expect(publicOrigin({})).toBeNull();
+  });
+});

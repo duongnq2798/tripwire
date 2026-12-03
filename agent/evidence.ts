@@ -705,7 +705,9 @@ export function withCaseRows(
 ): EvidencePack {
   const b = new PackBuilder(pack.id, pack.createdAt, pack);
   const ref = opts.snapshot?.ref ?? "state/cases.json";
-  const nowMs = Date.parse(opts.now);
+  // The window ends at the run's "now" (its start) or at the case's newest removal, whichever is later: a run
+  // reads pools after it starts, so the removal it just added can be later than "now" and must be counted.
+  const nowMs = Math.max(Date.parse(opts.now), ...c.removals.map((r) => Date.parse(r.at)).filter(Number.isFinite));
   const from = nowMs - opts.windowHours * 3600_000;
   const inWin = c.removals.filter((r) => {
     const t = Date.parse(r.at);
@@ -719,9 +721,9 @@ export function withCaseRows(
   add({ key: "case.remover", label: "Remover", unit: "address", value: c.remover, derivedFrom: [], formula: "case remover", jsonPointer: joinPointer(ptr, "remover") });
   add({ key: "case.state", label: "Case state", unit: "text", value: c.state, derivedFrom: [], formula: "case lifecycle", jsonPointer: joinPointer(ptr, "state") });
   add({ key: "case.windowHours", label: "Case window (hours)", unit: "count", value: opts.windowHours, derivedFrom: [], formula: "policy window" });
-  add({ key: "case.removalCount24h", label: "Removals by this address from this pool in the window", unit: "count", value: inWin.length, derivedFrom: [], formula: "count of case.removals in window", jsonPointer: joinPointer(ptr, "removals") });
+  add({ key: "case.removalCount24h", label: "Removals by this address from this pool in the window", unit: "count", value: inWin.length, derivedFrom: [], formula: "count of case.removals in window (ending at the later of the run start and the newest removal)", jsonPointer: joinPointer(ptr, "removals") });
   const usd = inWin.every((r) => r.quoteRemovedUsd !== null) ? inWin.reduce((s, r) => s + (r.quoteRemovedUsd ?? 0), 0) : null;
-  add({ key: "case.totalQuoteRemovedUsd24h", label: "Quote side removed in the window, USD", unit: "USD", value: usd, derivedFrom: [], formula: "sum of case.removals[].quoteRemovedUsd in window", jsonPointer: joinPointer(ptr, "removals") });
+  add({ key: "case.totalQuoteRemovedUsd24h", label: "Quote side removed in the window, USD", unit: "USD", value: usd, derivedFrom: [], formula: "sum of case.removals[].quoteRemovedUsd in window (ending at the later of the run start and the newest removal)", jsonPointer: joinPointer(ptr, "removals") });
   const shares = inWin.map((r) => r.sharePct);
   add({
     key: "case.cumulativeSharePct",
@@ -729,7 +731,7 @@ export function withCaseRows(
     unit: "pct",
     value: shares.length && shares.every((x) => x !== null) ? 100 * (1 - shares.reduce((p: number, x) => p * (1 - Math.min(100, Math.max(0, x as number)) / 100), 1)) : null,
     derivedFrom: [],
-    formula: "100 * (1 - product(1 - removals[].sharePct / 100)) over the window",
+    formula: "100 * (1 - product(1 - removals[].sharePct / 100)) over the window (ending at the later of the run start and the newest removal)",
     jsonPointer: joinPointer(ptr, "removals"),
   });
   // Refills over the case's current episode, as decide()'s R5: removals at/after episodeStartAt, adds after it.

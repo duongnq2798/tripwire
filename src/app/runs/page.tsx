@@ -16,6 +16,7 @@ import { computed, fromRecord, type Receipt } from "@/lib/receipts";
 import { pointer, runHref } from "@/lib/run-slot";
 import { AGENT_WALLET, REPO_URL, SCHEDULE_LABEL } from "@/lib/site";
 import { ago, slotMs, utcDateTime, utcDay, utcTime } from "@/lib/time";
+import { countOf, plural } from "@/lib/text";
 
 export const metadata: Metadata = {
   title: "Runs",
@@ -155,7 +156,7 @@ function Summary({ d }: { d: Extract<Loaded, { ok: true }> }) {
           <RunStatusBadge status={last.status} className="text-small" />
         </span>
         <span className="mt-1 block text-small text-muted">
-          {ago(Date.parse(last.finishedAt), d.nowMs)} · <Num r={runsCount} /> runs since <span className="ledger">{utcDateTime(slotMs(d.runs.items[0].slot))}</span>
+          {ago(Date.parse(last.finishedAt), d.nowMs)} · <Num r={runsCount} /> {plural(countOf(runsCount), "run")} since <span className="ledger">{utcDateTime(slotMs(d.runs.items[0].slot))}</span>
         </span>
       </Stat>
       <Stat term="Measured latency">
@@ -177,7 +178,7 @@ function Summary({ d }: { d: Extract<Loaded, { ok: true }> }) {
           <Num r={calls.total} />
         </span>
         <span className="mt-1 block text-small text-muted">
-          over <Num r={calls.runs} /> runs · <Num r={calls.capped} /> hit the per-run cap (the rest rolls over)
+          over <Num r={calls.runs} /> {plural(countOf(calls.runs), "run")} · <Num r={calls.capped} /> hit the per-run cap (the rest rolls over)
         </span>
       </Stat>
       <Stat term="Solana anchor">
@@ -209,7 +210,8 @@ function HeartbeatSection({ d }: { d: Extract<Loaded, { ok: true }> }) {
     computed({ id: `hb-${k}`, label, value: d.hb.counts[k], unit: "count", formula: `scheduled slots since the first run (${d.hb.firstSlot ?? "n/a"}) in state "${k}", from run records and the clock at ${utcDateTime(d.nowMs)}`, inputs: [] });
   const expected = computed({ id: "hb-expected", label: "Slots that should have run", value: d.hb.expected, unit: "count", formula: "scheduled slots from the first run to now, not counting slots still due", inputs: [] });
 
-  // Watchdog, computed the way agent/watchdog.ts does (last healthy run's age; DEGRADED streak).
+  // Watchdog, computed the way agent/watchdog.ts does (last completed run's age; DEGRADED streak). The site says
+  // "completed (OK or Degraded)" where the agent says "healthy", so a Degraded tick is never called healthy here.
   const newest = [...d.runs.items].reverse();
   const healthy = newest.find((r) => isHealthyRun({ status: r.status, statusReasons: r.statusReasons, pools: { universeSize: r.universeSize, scanned: r.poolsScanned, skipped: [], rollover: [] } }));
   let streak = 0;
@@ -219,7 +221,7 @@ function HeartbeatSection({ d }: { d: Extract<Loaded, { ok: true }> }) {
   }
   const ageMin = healthy ? Math.floor((d.nowMs - Date.parse(healthy.finishedAt)) / 60_000) : null;
   const stale = ageMin === null || ageMin > STALE_AFTER_MIN || streak >= DEGRADED_STREAK_LIMIT;
-  const ageR = ageMin === null ? null : computed({ id: "wd-age", label: "Minutes since the last healthy run finished", value: ageMin, unit: "count", formula: `now (${utcDateTime(d.nowMs)}) − finishedAt of the newest run that is OK or DEGRADED and scanned pools`, inputs: [] });
+  const ageR = ageMin === null ? null : computed({ id: "wd-age", label: "Minutes since the last completed run (OK or Degraded) finished", value: ageMin, unit: "count", formula: `now (${utcDateTime(d.nowMs)}) − finishedAt of the newest run that is OK or DEGRADED and scanned pools`, inputs: [] });
 
   return (
     <Section
@@ -247,16 +249,16 @@ function HeartbeatSection({ d }: { d: Extract<Loaded, { ok: true }> }) {
           <p className="mt-1 text-small text-muted">
             {healthy ? (
               <>
-                Last healthy run finished <Num r={ageR} /> min ago (
+                Last completed run (OK or Degraded) finished <Num r={ageR} /> min ago (
                 <Link className="link ledger" href={runHref(healthy.slot)}>
                   {utcTime(slotMs(healthy.slot))}
                 </Link>
                 ).{" "}
               </>
             ) : (
-              "No healthy run on record. "
+              "No completed run on record. "
             )}
-            An hourly GitHub Action opens the issue &ldquo;Tripwire missed N runs&rdquo; when the last healthy run is more than {STALE_AFTER_MIN} minutes old or {DEGRADED_STREAK_LIMIT} runs in a row are degraded, and closes it when runs resume.
+            An hourly GitHub Action opens the issue &ldquo;Tripwire missed N runs&rdquo; when the last completed run (OK or Degraded) is more than {STALE_AFTER_MIN} minutes old or {DEGRADED_STREAK_LIMIT} runs in a row are degraded, and closes it when runs resume.
           </p>
         </div>
         <a href={WATCHDOG_ISSUES} target="_blank" rel="noopener noreferrer" className="press face inline-flex min-h-11 items-center gap-1.5 justify-self-start rounded-pill border border-line-strong px-4 text-small font-semibold hover:border-ink">
@@ -277,7 +279,7 @@ function LatencySection({ d }: { d: Extract<Loaded, { ok: true }> }) {
     <Section
       id="latency"
       title="How fast a removal shows up here"
-      lede="Measured, not claimed: from the removal's block time on CoinGecko to the moment the run committed the alert. It includes CoinGecko's indexing and the 15-minute schedule. Backfilled alerts are left out, since they happened before Tripwire was watching."
+      lede="Measured, not claimed: from the removal's block time on CoinGecko to the moment the run committed the alert. It includes CoinGecko's indexing and the 15-minute schedule. Alerts found on first look (backfilled) are left out, since they were not caught live."
     >
       {!lat ? (
         <Empty title="Nothing measured yet">n/a, not counted: no live alert has been committed yet. Backfilled alerts are never measured.</Empty>

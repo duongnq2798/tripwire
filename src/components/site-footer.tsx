@@ -8,6 +8,7 @@ const SITE = [
   { href: "/check", label: "Check a token" },
   { href: "/limits", label: "Limits" },
   { href: "/sources", label: "Where each number comes from" },
+  { href: "/glossary", label: "Glossary: the words, in plain English" },
 ] as const;
 
 const MACHINES = [

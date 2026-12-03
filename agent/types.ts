@@ -459,6 +459,60 @@ export interface Observations {
   removals: RemovalObservation[];
   /** Adds seen this run (for pools with open cases): R5 refill input. */
   adds: AddEvent[];
+  /**
+   * (added by the runner) The free pre-check that decided which active-case pools got a CoinGecko add scan this
+   * run (each pool's quote vault read on Solana and compared with its last reading). decide() never reads it; it
+   * is stored with the run's inputs so a replay shows why a pool's adds were or were not read.
+   */
+  addGate?: AddGateRecord;
+}
+
+/** Why an active-case pool did (or did not) get a CoinGecko add scan this run. See agent/add-gate.ts. */
+export type AddGateReason =
+  /** The quote vault grew since the last reading (or since the newest removal): an add is possible. */
+  | "grew"
+  /** This run's removal scan saw removals in the pool, which could hide an add in the vault balance. */
+  | "removal-this-run"
+  /** No quote vault account known for the pool. */
+  | "no-vault"
+  /** The vault balance could not be read this run (RPC error). */
+  | "no-reading"
+  /** No earlier balance to compare with. */
+  | "no-baseline"
+  /** The last real add scan is older than ADD_RESCAN_HOURS (bounds any add hidden by sells in the same window). */
+  | "stale"
+  /** The vault did not grow: no add can have raised it since the last reading; the CoinGecko call is saved. */
+  | "not-grown"
+  /**
+   * The vault grew by less than ADD_MIN_GROWTH_PCT of the quote side removed in the case's episode (dust trades):
+   * no add that could matter to R5 fits in it. The baseline is kept, so small growth adds up across runs.
+   */
+  | "small-growth";
+
+export interface AddGateCheck {
+  pool: Base58;
+  caseIds: string[];
+  quoteVault: Base58 | null;
+  /** Earlier balance (raw base units) and where it came from: the last gate reading or the newest removal's post balance. */
+  baselineRaw: string | null;
+  baselineFrom: "gate" | "removal" | null;
+  baselineAt: Iso | null;
+  /** Balance read this run (raw base units). */
+  nowRaw: string | null;
+  /** Growth (raw) the vault must exceed over the baseline to need a scan. */
+  minGrowthRaw: string;
+  decision: "scan" | "skip";
+  reasons: AddGateReason[];
+  /** What happened: scanned, skipped by the gate, deferred (budget), or the scan failed. */
+  outcome: "scanned" | "skipped" | "deferred" | "scan-failed";
+}
+
+export interface AddGateRecord {
+  /** Provenance of the getMultipleAccounts reads (one per 100 vaults). */
+  reads: Provenance[];
+  /** Slot of the reading (context.slot), when read. */
+  readSlot: number | null;
+  checks: AddGateCheck[];
 }
 
 /* ======================================================================
@@ -822,6 +876,10 @@ export interface PoolCursor {
   lastScannedAt?: Iso;
   /** (added by the runner) Set when the last removal scan hit the page limit; the cursor was held, not advanced. */
   incompleteSince?: Iso;
+  /** (added by the runner) Last run that actually called CoinGecko for this pool's add events (complete scan). */
+  lastAddScannedAt?: Iso;
+  /** (added by the runner) Quote vault balance at the last add check (scan or gate skip): the add gate's baseline. */
+  addGate?: { account: Base58; amountRaw: string; at: Iso };
 }
 
 export interface PendingVerification {
@@ -951,6 +1009,11 @@ export interface RunStats {
   unverified: number;
   pending: number;
   addsSeen: number;
+  /** (added with the add gate) Active-case pools whose quote vault was read; skipped = vault did not grow (no CoinGecko call). */
+  addGateChecked?: number;
+  addGateSkipped?: number;
+  addScans?: number;
+  addScansDeferred?: number;
   findings: number;
   findingsBySeverity: Record<Severity | "none", number>;
   alerts: number;

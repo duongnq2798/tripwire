@@ -12,6 +12,7 @@ import { RULE_TITLE } from "@/lib/rules";
 import { policy, POLICY_BLOB_URL, POLICY_HISTORY_URL, POLICY_RAW_URL, POLICY_SHA256, pv } from "@/lib/policy-receipt";
 import { computed, type Receipt } from "@/lib/receipts";
 import { utcDateTime } from "@/lib/time";
+import { countOf, plural } from "@/lib/text";
 
 export const metadata: Metadata = {
   title: `Policy ${policy.version}`,
@@ -97,7 +98,7 @@ export default async function PolicyPage() {
           </ul>
           {counts ? (
             <p className="mt-4 border-t border-line pt-3 text-small text-muted">
-              Applied to <Num r={counts.total} /> alerts so far. Every alert names the rules that fired, with their inputs.
+              Applied to <Num r={counts.total} /> {plural(countOf(counts.total), "alert")} so far. Every alert names the rules that fired, with their inputs.
             </p>
           ) : null}
         </aside>

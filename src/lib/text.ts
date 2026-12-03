@@ -19,3 +19,13 @@ export function cleanUntrusted(s: string | null | undefined, max = 48): string {
 export function truncateMiddle(s: string, head = 4, tail = 4): string {
   return s.length > head + tail + 2 ? `${s.slice(0, head)}…${s.slice(-tail)}` : s;
 }
+
+/** The noun for a count: plural(1, "removal") → "removal", plural(2, "removal") → "removals". */
+export function plural(n: number | null | undefined, one: string, many = `${one}s`): string {
+  return n === 1 ? one : many;
+}
+
+/** The count's value when a receipt holds a number (for choosing a noun), else null. */
+export function countOf(r: { value: unknown } | null | undefined): number | null {
+  return r && typeof r.value === "number" ? r.value : null;
+}

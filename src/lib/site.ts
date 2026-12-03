@@ -7,6 +7,28 @@ export const ATTRIBUTION = "Data by CoinGecko API";
 export const ATTRIBUTION_URL = "https://www.coingecko.com/en/api";
 
 export const REPO_URL = "https://github.com/duongnq2798/tripwire";
+
+/** The canonical public site. Vercel also serves the project's default *.vercel.app domain; links never use it. */
+export const CANONICAL_SITE_URL = "https://tripwire-sol.vercel.app";
+
+/**
+ * The public origin for absolute URLs (OG images, canonical links, Blink icons, feeds): SITE_URL when set (it is,
+ * on Vercel), then the canonical domain on any Vercel deployment, then Vercel's production URL, else null (the
+ * caller falls back to the request's own origin or localhost). Server only in practice (reads the environment).
+ */
+export function publicOrigin(env: Record<string, string | undefined> = process.env): string | null {
+  const site = env.SITE_URL?.trim();
+  if (site && /^https?:\/\//.test(site)) {
+    try {
+      return new URL(site).origin;
+    } catch {
+      /* malformed: fall through */
+    }
+  }
+  if (env.VERCEL === "1" || env.VERCEL_ENV) return CANONICAL_SITE_URL;
+  const prod = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return prod ? `https://${prod.replace(/^https?:\/\//, "").replace(/\/+$/, "")}` : null;
+}
 /** The data branch the agent commits to. */
 export const DATA_BRANCH = "data";
 

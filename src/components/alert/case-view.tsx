@@ -7,6 +7,7 @@ import { PoolTimeline, timelineWindow, type PoolTimelineEvent } from "@/componen
 import { fromEvidence, type Receipt } from "@/lib/receipts";
 import { Eyebrow } from "./section";
 import { caseRec } from "./records";
+import { plural } from "@/lib/text";
 
 /**
  * A case (one pool + one remover): its state drawn as the line's shape, its removals and refills with receipts,
@@ -136,17 +137,17 @@ export function CaseView({
             window={w}
             height={64}
             nowMs={nowMs}
-            label={`Case line: ${c.removals.length} removals and ${c.refills.length} refills by this address in this pool; values are listed below.`}
+            label={`Case line: ${c.removals.length} ${plural(c.removals.length, "removal")} and ${c.refills.length} ${plural(c.refills.length, "refill")} by this address in this pool; values are listed below.`}
           />
         </div>
 
         <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-small sm:grid-cols-4">
           <div>
             <dt>
-              <Eyebrow>Opened</Eyebrow>
+              <Eyebrow>Opened (run start)</Eyebrow>
             </dt>
             <dd className="mt-0.5 text-caption sm:text-small">
-              <Num r={caseRec(c, "/openedAt", "Case opened", c.openedAt, "iso")} />
+              <Num r={caseRec(c, "/openedAt", "Case opened: the start of the run that opened it (the removal it found can be later)", c.openedAt, "iso")} />
             </dd>
           </div>
           <div>

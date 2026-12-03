@@ -36,9 +36,13 @@ import { toStoredBody } from "./sources/stored";
 import type { FixtureStore } from "./sources/fixtures";
 import { runAftermath } from "./aftermath";
 import { maybeWriteDigest } from "./digest";
+import { gateDecision, gateNote, minGrowthRaw, readVaultBalances, scanPriority, uiToRaw, type AddGateInput } from "./add-gate";
 import type {
   AddEvent,
+  AddGateCheck,
+  AddGateRecord,
   AlertFile,
+  Case,
   Base58,
   DecideState,
   EvidencePack,
@@ -134,6 +138,10 @@ export const GAP_MS = 45 * 60_000;
 const HELD_MAX_PAGES = 10;
 /** Solana RPC error rate above which the run is DEGRADED. */
 const RPC_ERROR_RATE_DEGRADED = 0.3;
+/** CoinGecko context calls per pool in the evidence pass (pool now, OHLCV, trades). */
+const EVIDENCE_CALLS_PER_POOL = 3;
+/** CoinGecko calls kept for aftermath records (pools/multi plus one OHLCV per record, 12 records per run). */
+const AFTERMATH_CALLS = 13;
 const noUrl = (s: string) => s.replace(/https?:\/\/\S+/g, "<url>").slice(0, 300);
 const errMsg = (e: unknown) => noUrl(e instanceof Error ? e.message : String(e));
 const isNotRecorded = (reason: string | null | undefined) => !!reason && reason.includes("no recorded fixture");
@@ -153,6 +161,26 @@ export function triggerFromEnv(fixtures: boolean): RunFile["trigger"] {
   // ticker.yml drives the 15-minute schedule by dispatching agent.yml with source=ticker.
   if (process.env.GITHUB_EVENT_NAME === "workflow_dispatch") return process.env.TRIPWIRE_TRIGGER === "ticker" ? "schedule" : "dispatch";
   return "local";
+}
+
+/**
+ * The add gate's fallback baseline: the quote vault account and its balance right after the newest removal of
+ * these cases, read from that removal's stored evidence pack (exact chain values from the removal tx).
+ */
+export function newestRemovalVault(store: DataStore, cases: Case[], decimals: number): { account: Base58; postRaw: string | null; at: Iso } | null {
+  const removals = cases.flatMap((c) => c.removals).sort((a, b) => b.at.localeCompare(a.at) || a.txSig.localeCompare(b.txSig));
+  let account: Base58 | null = null;
+  for (const [i, r] of removals.entries()) {
+    const pack = store.readJson<EvidencePack>(`evidence/${r.txSig}/pack.json`);
+    const acc = pack?.rows.find((x) => x.key === "quoteVault.account")?.value;
+    if (typeof acc !== "string") continue;
+    account ??= acc;
+    if (acc !== account) continue;
+    const post = pack?.rows.find((x) => x.key === "quoteVault.post")?.value;
+    // Only the newest removal's post balance is a baseline; an older one would miss adds made in between.
+    return { account, postRaw: i === 0 && typeof post === "number" ? uiToRaw(post, decimals) : null, at: r.at };
+  }
+  return null;
 }
 
 function isActiveCase(state: string): boolean {
@@ -370,21 +398,92 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       errors.push({ stage: "observe", pool: pool.address, message: errMsg(e) });
     }
   }
-  // Adds (R5) for pools with an active case: a second, lower-priority pass after every removal scan, least
-  // recently checked first, within the budget left above the evidence reserve. Pools not reached this run are
-  // checked first next run (refills only ever lower a severity, so they never delay an alert).
-  const addCandidates = Object.values(state.cases)
-    .filter((c) => isActiveCase(c.state) && poolObs.some((p) => p.pool === c.pool && p.status === "scanned"))
-    .sort((a, b) => (cursorsNext[a.pool]?.lastAddCheckedAt ?? "").localeCompare(cursorsNext[b.pool]?.lastAddCheckedAt ?? "") || a.pool.localeCompare(b.pool));
-  const addChecked = new Set<Base58>();
+  // Adds (R5) for pools with an active case: a second, lower-priority pass after every removal scan, within the
+  // budget left above the evidence reserve. A free Solana pre-check (agent/add-gate.ts) reads every candidate's
+  // quote vault in one call and only pools whose vault grew (or that cannot be gated) get the CoinGecko call.
+  // Pools not reached this run are checked first next run (refills only ever lower a severity, so they never
+  // delay an alert).
+  const addCasesByPool = new Map<Base58, Case[]>();
+  for (const c of Object.values(state.cases)) {
+    if (!isActiveCase(c.state) || !poolObs.some((p) => p.pool === c.pool && p.status === "scanned")) continue;
+    addCasesByPool.set(c.pool, [...(addCasesByPool.get(c.pool) ?? []), c]);
+  }
+  const gateInputs: AddGateInput[] = [];
+  for (const [poolAddr, cs] of addCasesByPool) {
+    const cursor = cursorsNext[poolAddr];
+    const quoteSymbol = universe.pools.find((p) => p.address === poolAddr)?.quoteSymbol ?? "SOL";
+    // Every case of the pool (closed ones too): any later removal lowers the vault the baseline is read from.
+    const fromRemoval = newestRemovalVault(store, Object.values(state.cases).filter((c) => c.pool === poolAddr), quoteSymbol === "USDC" ? 6 : 9);
+    const quoteVault = cursor?.addGate?.account ?? fromRemoval?.account ?? null;
+    const baseline =
+      cursor?.addGate && cursor.addGate.account === quoteVault
+        ? { amountRaw: cursor.addGate.amountRaw, at: cursor.addGate.at, from: "gate" as const }
+        : fromRemoval && fromRemoval.account === quoteVault && fromRemoval.postRaw !== null
+          ? { amountRaw: fromRemoval.postRaw, at: fromRemoval.at, from: "removal" as const }
+          : null;
+    // Before the gate existed, lastAddCheckedAt always meant a real scan.
+    const lastScanAt = cursor?.lastAddScannedAt ?? (cursor?.addGate ? null : cursor?.lastAddCheckedAt) ?? cs.map((c) => c.openedAt).sort()[0] ?? null;
+    // The quote side removed in the current episodes of these cases (R5's denominator), in raw units.
+    const episodeRemoved = cs.reduce((sum, c) => sum + c.removals.filter((r) => !c.episodeStartAt || r.at >= c.episodeStartAt).reduce((t, r) => t + r.quoteRemoved, 0), 0);
+    gateInputs.push({
+      pool: poolAddr,
+      caseIds: cs.map((c) => c.id).sort(),
+      quoteVault,
+      baseline,
+      nowRaw: null,
+      minGrowthRaw: minGrowthRaw(uiToRaw(episodeRemoved, quoteSymbol === "USDC" ? 6 : 9)),
+      removalSeenThisRun: (poolObs.find((p) => p.pool === poolAddr)?.removalsSeen ?? 0) > 0,
+      lastScanAt,
+    });
+  }
+  const vaultRead = await readVaultBalances(rpc, gateInputs.map((g) => g.quoteVault).filter((a): a is Base58 => !!a));
+  if (vaultRead.errors.length && !(o.fixtures && vaultRead.errors.every(isNotRecorded))) {
+    notes.push(`adds: quote vault pre-check failed (${noUrl(vaultRead.errors[0])}); affected pools scanned as before`);
+  }
+  for (const g of gateInputs) g.nowRaw = g.quoteVault ? (vaultRead.balances.get(g.quoteVault)?.amountRaw ?? null) : null;
+  const gateChecks: AddGateCheck[] = gateInputs.map((g) => {
+    const d = gateDecision(g, now);
+    return {
+      pool: g.pool,
+      caseIds: g.caseIds,
+      quoteVault: g.quoteVault,
+      baselineRaw: g.baseline?.amountRaw ?? null,
+      baselineFrom: g.baseline?.from ?? null,
+      baselineAt: g.baseline?.at ?? null,
+      nowRaw: g.nowRaw,
+      minGrowthRaw: g.minGrowthRaw,
+      decision: d.decision,
+      reasons: d.reasons,
+      outcome: d.decision === "skip" ? "skipped" : "deferred",
+    };
+  });
+  // Gate skips: the vault did not grow, so adds are known up to now without a CoinGecko call.
+  for (const ch of gateChecks) {
+    if (ch.decision !== "skip" || !cursorsNext[ch.pool] || !ch.quoteVault || ch.nowRaw === null) continue;
+    // Did not grow: the reading is the new baseline. Grew by dust only: the old baseline is kept, so small
+    // growth adds up across runs until it needs a scan.
+    const keep = ch.reasons.includes("small-growth") && ch.baselineRaw !== null && ch.baselineFrom === "gate" ? cursorsNext[ch.pool].addGate : undefined;
+    const baselineNext = keep ?? (ch.reasons.includes("small-growth") ? { account: ch.quoteVault, amountRaw: ch.baselineRaw!, at: ch.baselineAt ?? now } : { account: ch.quoteVault, amountRaw: ch.nowRaw, at: now });
+    cursorsNext[ch.pool] = { ...cursorsNext[ch.pool], lastAddCheckedAt: now, addGate: baselineNext };
+  }
+  const lastChecked = (pool: Base58) => cursorsNext[pool]?.lastAddCheckedAt ?? "";
+  const toScan = gateChecks
+    .filter((ch) => ch.decision === "scan")
+    .sort((a, b) => scanPriority(a.reasons) - scanPriority(b.reasons) || lastChecked(a.pool).localeCompare(lastChecked(b.pool)) || a.pool.localeCompare(b.pool));
   let addDeferred = 0;
-  for (const c of addCandidates) {
-    if (addChecked.has(c.pool)) continue;
-    if (breaker || cg.remaining <= reserve) {
+  let addScans = 0;
+  // Adds may use the part of the evidence reserve this run will not need: about 3 context calls per pool with a
+  // new or pending removal, plus the aftermath records' share. The per-run cap itself never changes.
+  const evidencePools = new Set([...groups.map((g) => g.pool.address), ...state.pending.map((p) => p.pool)]);
+  const addReserve = Math.min(reserve, EVIDENCE_CALLS_PER_POOL * evidencePools.size + AFTERMATH_CALLS);
+  for (const ch of toScan) {
+    const c = addCasesByPool.get(ch.pool)!.slice().sort((x, y) => (x.episodeStartAt ?? x.openedAt).localeCompare(y.episodeStartAt ?? y.openedAt))[0];
+    if (breaker || cg.remaining <= addReserve) {
       addDeferred++;
       continue;
     }
-    addChecked.add(c.pool);
+    ch.outcome = "scan-failed";
+    addScans++;
     try {
       const cursor = cursorsNext[c.pool];
       const addScan = await cg.scanLiquidityEvents(c.pool, {
@@ -395,6 +494,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       });
       if (addScan.status !== "OK") {
         cgFail("observe-adds", c.pool, addScan.status === "SKIPPED" ? "budget cap" : (addScan.reason ?? "error"));
+        if (addScan.status === "SKIPPED") ch.outcome = "deferred";
         continue;
       }
       let n = 0;
@@ -409,16 +509,24 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       // The add cursor moves only after a complete scan. An incomplete one (page limit) holds it and keeps the
       // pool first in line next run; adds read now are counted once (decide() dedupes refills by tx).
       const newestAdd = addScan.events[0];
-      if (addScan.complete) {
+      if (addScan.complete && cursorsNext[c.pool]) {
+        const { addGate: _old, ...rest } = cursorsNext[c.pool];
+        void _old;
         cursorsNext[c.pool] = {
-          ...cursorsNext[c.pool],
+          ...rest,
           ...(newestAdd ? { lastAddTxSig: newestAdd.txSig, lastAddAt: newestAdd.blockTimestamp } : {}),
           lastAddCheckedAt: now,
+          lastAddScannedAt: now,
+          // The balance read before this scan is the next baseline (an add landing in between is read now
+          // and raises the vault above it, so the next run scans again and the cursor dedupes it).
+          ...(ch.quoteVault && ch.nowRaw !== null ? { addGate: { account: ch.quoteVault, amountRaw: ch.nowRaw, at: now } } : {}),
         };
-      } else {
+        ch.outcome = "scanned";
+      } else if (!addScan.complete) {
         incompleteAddScans++;
+        ch.outcome = "scanned";
         errors.push({ stage: "observe-adds", pool: c.pool, message: `add scan stopped at the page limit (${addScan.stopReason}); add cursor held` });
-      }
+      } else ch.outcome = "scanned";
       const po = poolObs.find((p) => p.pool === c.pool);
       if (po) po.addsSeen = n;
       if (breakerTripped()) breaker = true;
@@ -426,7 +534,9 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       errors.push({ stage: "observe-adds", pool: c.pool, message: errMsg(e) });
     }
   }
-  if (addDeferred) notes.push(`adds: ${addDeferred} active-case pools not checked this run (budget); checked first next run`);
+  const addGate: AddGateRecord = { reads: vaultRead.reads, readSlot: vaultRead.slot, checks: gateChecks };
+  const gn = gateNote(gateChecks, vaultRead.reads.length + vaultRead.errors.length);
+  if (gn) notes.push(gn);
   if (breaker) statusReasons.push(`circuit breaker: CoinGecko error rate above ${policy.budget.circuitBreakerErrorRate * 100}%`);
   const realSkips = skipped.filter((s) => s.reason !== "not recorded (fixtures mode)");
   if (realSkips.length) {
@@ -705,7 +815,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     ...unverifiedObs,
     ...pendingObs,
   ];
-  const observations: Observations = { slot: o.slot, now, pools: poolObs, removals, adds };
+  const observations: Observations = { slot: o.slot, now, pools: poolObs, removals, adds, ...(gateChecks.length ? { addGate } : {}) };
   const prevDecide: DecideState = { cases: state.cases, seen: state.seen ?? {} };
   const result = decide(prevDecide, observations, policy);
   log(`decide: ${result.findings.length} findings, ${result.findings.filter((f) => f.alert).length} alerting`);
@@ -892,6 +1002,10 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     unverified: runUnverified.length,
     pending: runPending.length,
     addsSeen: adds.length,
+    addGateChecked: gateChecks.length,
+    addGateSkipped: gateChecks.filter((ch) => ch.outcome === "skipped").length,
+    addScans,
+    addScansDeferred: addDeferred,
     findings: result.findings.length,
     findingsBySeverity: bySev,
     alerts: alertIds.length,

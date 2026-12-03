@@ -8,7 +8,7 @@
  * Pure apart from `originOf` reading the environment: safe to import from route handlers and pages.
  */
 import { formatPct } from "../../agent/render/format";
-import { ATTRIBUTION, ATTRIBUTION_URL } from "./site";
+import { ATTRIBUTION, ATTRIBUTION_URL, publicOrigin } from "./site";
 import { truncateMiddle } from "./text";
 
 export const ACTION_VERSION = "2.4";
@@ -57,14 +57,10 @@ export function apiOptions(): Response {
 
 /**
  * The public origin for absolute URLs (Blink clients need absolute icon and link URLs).
- * SITE_URL wins, then Vercel's production URL, then the request's own origin.
+ * SITE_URL wins, then the canonical domain on Vercel, then Vercel's production URL, then the request's own origin.
  */
 export function originOf(req: Request): string {
-  const site = process.env.SITE_URL?.trim();
-  if (site && /^https?:\/\//.test(site)) return site.replace(/\/+$/, "");
-  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (prod) return `https://${prod}`;
-  return new URL(req.url).origin;
+  return publicOrigin() ?? new URL(req.url).origin;
 }
 
 /** Makes a site-relative path ("/data/…", "/alert/…") absolute; leaves absolute URLs alone. */

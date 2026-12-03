@@ -255,7 +255,7 @@ function RunBody({ d, dataBase }: { d: Extract<Loaded, { kind: "run" }>; dataBas
       <Inputs run={run} />
       <Pools run={run} rec={rec} />
       <Calls run={run} rec={rec} />
-      <Problems run={run} />
+      <Problems run={run} rec={rec} />
       <Latency run={run} rec={rec} />
       <Chain run={run} prev={prev} next={next} rec={rec} />
       <Attempts run={run} rec={rec} />
@@ -327,7 +327,7 @@ function FindingRow({ f, i, v, rec }: { f: Finding; i: number; v: AlertView | nu
               </Num>
             </span>
           ) : null}
-          {f.backfilled ? <Tag>backfilled</Tag> : null}
+          {f.backfilled ? <Tag>found on first look</Tag> : null}
           {f.disputed ? <Tag tone="warning">disputed</Tag> : null}
         </p>
       </div>
@@ -562,15 +562,49 @@ function CallTable({ title, note, rows, rec }: { title: string; note?: ReactNode
 
 /* ---------------- Errors, unverified, pending, notes ---------------- */
 
-function Problems({ run }: { run: RunFile }) {
+/**
+ * Failed lookups counted in the call table (retried, or left for the next run). The Errors list holds only the
+ * failures that changed what the run did, so it can be empty while some calls failed: say both, never "no errors".
+ */
+function callFailures(run: RunFile, rec: Rec): { failed: Receipt; busy: Receipt } | null {
+  const rows = [
+    ...Object.entries(run.calls.coingecko.byEndpoint).map(([k, v]) => ({ base: ["calls", "coingecko", "byEndpoint", k], v })),
+    ...Object.entries(run.calls.rpc.byMethod).map(([k, v]) => ({ base: ["calls", "rpc", "byMethod", k], v })),
+  ].filter((r) => r.v.errors > 0 || r.v.status429 > 0);
+  if (!rows.length) return null;
+  const errIn = rows.filter((r) => r.v.errors > 0).map((r) => rec(pointer(...r.base, "errors"), `Errors from ${r.base[3]}`, r.v.errors, "count"));
+  const busyIn = rows.filter((r) => r.v.status429 > 0).map((r) => rec(pointer(...r.base, "status429"), `HTTP 429 from ${r.base[3]}`, r.v.status429, "count"));
+  const failed = computed({ id: `run-call-errors-${run.slot}`, label: "Lookups that failed in this run (all endpoints)", value: rows.reduce((t, r) => t + r.v.errors, 0), unit: "count", formula: "sum of calls.*.errors", inputs: errIn });
+  const busy = computed({ id: `run-call-429-${run.slot}`, label: "Of those, refused because the server was busy (HTTP 429)", value: rows.reduce((t, r) => t + r.v.status429, 0), unit: "count", formula: "sum of calls.*.status429", inputs: busyIn });
+  return { failed, busy };
+}
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+function Problems({ run, rec }: { run: RunFile; rec: Rec }) {
   const notes = run.notes ?? [];
+  const calls = callFailures(run, rec);
+  const failedN = typeof calls?.failed.value === "number" ? calls.failed.value : 0;
+  const busyN = typeof calls?.busy.value === "number" ? calls.busy.value : 0;
+  const callLine = calls && failedN > 0 ? (
+    <p className="text-small text-muted">
+      <Num r={calls.failed} /> {plural(failedN, "lookup", "lookups")} failed
+      {busyN > 0 ? (
+        <>
+          {" "}
+          (<Num r={calls.busy} /> because the free public server was busy, code 429)
+        </>
+      ) : null}
+      ; failed lookups are retried, in this run or the next. See the call table above.
+    </p>
+  ) : null;
   return (
     <Section id="errors" title="Errors and notes" lede="What went wrong or was left for later, as the agent wrote it.">
       <div className="grid gap-6 lg:grid-cols-2">
         <div>
           <h3 className="face mb-2 font-semibold">Errors</h3>
           {run.errors.length === 0 ? (
-            <p className="text-small text-muted">No errors recorded.</p>
+            callLine ?? <p className="text-small text-muted">No errors recorded, and no lookup failed.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {run.errors.map((e, i) => (
@@ -649,7 +683,7 @@ function Latency({ run, rec }: { run: RunFile; rec: Rec }) {
       id="latency"
       title="Measured latency"
       aside={median ? <>median <Num r={median} /></> : null}
-      lede="From the removal's block time on CoinGecko to the moment this run committed the alert. Backfilled alerts are not measured: they happened before Tripwire was watching."
+      lede="From the removal's block time on CoinGecko to the moment this run committed the alert. Alerts found on first look (backfilled) are not measured: they were not caught live."
     >
       {rows.length === 0 ? (
         <p className="text-small text-muted">n/a, not counted: no live (non-backfilled) alert was committed in this run.</p>

@@ -121,7 +121,28 @@ export function fromEvidence(pack: EvidencePack | null | undefined, idOrKey: str
     if (r) inputs.push(rowToReceipt(r, pack.id));
     else missing.push(ref);
   }
-  return rowToReceipt(row, pack.id, inputs, missing);
+  const out = rowToReceipt(row, pack.id, inputs, missing);
+  if (caseWindowEndedBeforeEvent(pack, row)) out.label = `${out.label}, in the window ending when the run started (before this removal, which is counted in the case)`;
+  return out;
+}
+
+const CASE_WINDOW_KEYS = new Set(["case.removalCount24h", "case.totalQuoteRemovedUsd24h", "case.cumulativeSharePct"]);
+
+/**
+ * Case window rows written before the 3 Dec fix ended their window at the run's start ("now", the row's
+ * fetchedAt). A run reads pools after it starts, so the removal it found can be later than that: the row then
+ * counts the window BEFORE this removal (e.g. "0 removals" beside a case holding this one). The stored row is
+ * hashed and kept as written; only the label shown says which window it is.
+ */
+export function caseWindowEndedBeforeEvent(pack: EvidencePack, row: EvidenceRow): boolean {
+  if (!CASE_WINDOW_KEYS.has(row.key) || !row.fetchedAt) return false;
+  // Rows written after the fix end their window at the newest removal (their formula says so).
+  if (row.formula?.includes("newest removal")) return false;
+  const ev = pack.rows.find((r) => r.key === "event.blockTimestamp");
+  if (!ev || typeof ev.value !== "string") return false;
+  const end = Date.parse(row.fetchedAt);
+  const at = Date.parse(ev.value);
+  return Number.isFinite(end) && Number.isFinite(at) && at > end;
 }
 
 /** A field of a Tripwire run record. `ref` is the run file path, `pointer` the RFC 6901 pointer inside it. */

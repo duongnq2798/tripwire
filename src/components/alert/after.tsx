@@ -65,7 +65,7 @@ export function RemoverActivity({ a, nowMs }: { a: AlertFile; nowMs: number }) {
         <>
           <p className="face font-semibold">n/a, not counted.</p>
           <p className="text-small">
-            <span className="face block text-caption text-muted">Reason, when the alert was written ({utcDateTime(a.createdAt)})</span>
+            <span className="face block text-caption text-muted">Reason, as of the start of the run that wrote the alert ({utcDateTime(a.createdAt)})</span>
             <Num r={reason}>{reason && typeof reason.value === "string" ? humanizeIsoInText(reason.value) : undefined}</Num>
           </p>
           {reasonEnd !== null && nowMs > reasonEnd ? (
@@ -92,7 +92,7 @@ export function AftermathCard({ a, horizon, file, nowMs }: { a: AlertFile; horiz
   const hours = horizon === "1h" ? 1 : 24;
   const title = horizon === "1h" ? "One hour later" : "One day later";
   if (!file) {
-    const created = alertRec(a, "/createdAt", "Alert written at", a.createdAt, "iso");
+    const created = alertRec(a, "/createdAt", "Start of the run that wrote the alert (alert createdAt)", a.createdAt, "iso");
     const dueMs = Date.parse(a.createdAt) + hours * 3_600_000;
     const due = computed({ id: `aftermath-${horizon}-due`, label: `Aftermath ${horizon} due`, value: new Date(dueMs).toISOString(), unit: "iso", formula: `alert.createdAt + ${horizon}`, inputs: [created] });
     const overdue = nowMs > dueMs;
