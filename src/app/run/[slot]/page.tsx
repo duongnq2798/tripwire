@@ -190,7 +190,14 @@ function RunBody({ d, dataBase }: { d: Extract<Loaded, { kind: "run" }>; dataBas
         <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-2">
           <p className="max-w-measure text-lead">
             In plain words: this run checked <Num r={rec("/pools/scanned", "Pools scanned", run.pools.scanned, "count")} /> of the <Num r={rec("/pools/universeSize", "Pools in the universe", run.pools.universeSize, "count")} /> watched{" "}
-            <GlossaryTerm id="pool">pots</GlossaryTerm> in <Num r={duration} />, decided on{" "}
+            <GlossaryTerm id="pool">pots</GlossaryTerm>
+            {run.pools.quiet?.length ? (
+              <>
+                {" "}(and found{" "}
+                <Num r={computed({ id: `quiet-${run.slot}`, label: "Kept-on-watch pots whose Solana balances matched a confirmed earlier reading (not read from CoinGecko)", value: run.pools.quiet.length, unit: "count", formula: "length of /pools/quiet", inputs: [] })} /> more whose balances on Solana had not changed, so they were not read from CoinGecko)
+              </>
+            ) : null}{" "}
+            in <Num r={duration} />, decided on{" "}
             <Num r={computed({ id: `findings-${run.slot}`, label: "Findings in this run", value: run.findings.length, unit: "count", formula: "length of /findings", inputs: [] })} /> {plural(run.findings.length, "removal", "removals")} of money, and posted{" "}
             <Num r={computed({ id: `alerts-${run.slot}`, label: "Alerts posted by this run", value: run.alerts.length, unit: "count", formula: "length of /alerts", inputs: [] })} /> {plural(run.alerts.length, "alert", "alerts")}
             {run.pending.length ? (

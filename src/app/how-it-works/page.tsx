@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cacheLife } from "next/cache";
 import type { ReactNode } from "react";
 import type { AlertFile } from "../../../agent/types";
+import { QUIET_RESCAN_HOURS } from "../../../agent/remove-gate";
 import { GlossaryTerm } from "@/components/glossary-term";
 import { ArrowRight, CrossMark } from "@/components/icons";
 import { Num } from "@/components/receipt";
@@ -72,6 +73,8 @@ async function loadUniverse(): Promise<{ busiest: Receipt; kept: Receipt | null 
 // Navigations into this page wait for the server (its cached render has a 60 s stale time, like /policy).
 export const instant = false;
 
+const quietRescan = computed({ id: "quiet-rescan-hours", label: "Hours after which a kept-on-watch pot is read from CoinGecko even when its balances did not change", value: QUIET_RESCAN_HOURS, unit: "count", formula: "QUIET_RESCAN_HOURS in agent/remove-gate.ts", inputs: [] });
+
 export default async function HowItWorksPage() {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
@@ -113,7 +116,8 @@ export default async function HowItWorksPage() {
             busiest pots on two Solana <GlossaryTerm id="exchanges">exchanges</GlossaryTerm>, PumpSwap and Meteora
             {universe?.kept ? (
               <>
-                , plus <Num r={universe.kept} /> kept on watch after money left them
+                , plus <Num r={universe.kept} /> kept on watch after money left them. A kept pot is read from CoinGecko again only when its balances on Solana changed, or every{" "}
+                <Num r={quietRescan} /> hours
               </>
             ) : null}
             .

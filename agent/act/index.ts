@@ -37,6 +37,8 @@ export interface RunIndexEntry {
   pending: number;
   poolsScanned: number;
   poolsSkipped: number;
+  /** Kept-on-watch pools found unchanged on Solana (no CoinGecko call); absent before the quiet gate. */
+  poolsQuiet?: number;
   universeSize: number;
   hash: Sha256Hex;
   prevHash: Sha256Hex | null;
@@ -102,6 +104,7 @@ export function runIndexEntry(run: RunFile, archivedAttempts: string[]): RunInde
     pending: run.pending.length,
     poolsScanned: run.pools.scanned,
     poolsSkipped: run.pools.skipped.length,
+    ...(run.pools.quiet?.length ? { poolsQuiet: run.pools.quiet.length } : {}),
     universeSize: run.pools.universeSize,
     hash: run.hash,
     prevHash: run.prevHash,

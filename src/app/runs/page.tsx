@@ -593,6 +593,11 @@ function RunRow({ e, run }: { e: RunIndexEntry; run: RunFile | null }) {
           <Num r={rec("/pools/scanned", "Pools scanned", e.poolsScanned, "count")} /> <span className="text-muted">of</span> <Num r={rec("/pools/universeSize", "Pools in the universe", e.universeSize, "count")} />{" "}
           <span className="text-muted">scanned</span>
         </span>
+        {e.poolsQuiet ? (
+          <span className="block text-caption text-muted">
+            <Num r={count("quiet", "Kept-on-watch pots whose Solana balances matched a confirmed earlier reading (not read from CoinGecko)", e.poolsQuiet, "length of /pools/quiet")} /> unchanged on Solana, not read
+          </span>
+        ) : null}
         {e.poolsSkipped ? (
           <span className="block text-caption text-muted">
             {[...skipped.entries()].map(([reason, n]) => (

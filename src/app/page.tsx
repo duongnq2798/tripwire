@@ -153,10 +153,16 @@ export default async function Home() {
     d.ok && d.lastRun && d.hb.lastRun
       ? fromRecord({ ref: d.hb.lastRun.ref, pointer: "/pools/universeSize", label: "Pots watched in the last check", value: d.lastRun.pools.universeSize, unit: "count", recordHash: d.lastRun.hash })
       : null;
+  const quietN = d.ok && d.lastRun ? (d.lastRun.pools.quiet?.length ?? 0) : 0;
   const scannedR =
-    d.ok && d.lastRun && d.hb.lastRun && d.lastRun.pools.scanned < d.lastRun.pools.universeSize
-      ? fromRecord({ ref: d.hb.lastRun.ref, pointer: "/pools/scanned", label: "Pots read in the last check", value: d.lastRun.pools.scanned, unit: "count", recordHash: d.lastRun.hash })
+    d.ok && d.lastRun && d.hb.lastRun && (d.lastRun.pools.scanned < d.lastRun.pools.universeSize || quietN > 0)
+      ? fromRecord({ ref: d.hb.lastRun.ref, pointer: "/pools/scanned", label: "Pots read from CoinGecko in the last check", value: d.lastRun.pools.scanned, unit: "count", recordHash: d.lastRun.hash })
       : null;
+  const quietR =
+    d.ok && d.lastRun && d.hb.lastRun && quietN > 0
+      ? computed({ id: "last-quiet", label: "Kept-on-watch pots whose Solana balances matched a confirmed earlier reading (not read from CoinGecko this time)", value: quietN, unit: "count", formula: `length of /pools/quiet in ${d.hb.lastRun.ref}`, inputs: [fromRecord({ ref: d.hb.lastRun.ref, pointer: "/pools/universeSize", label: "Pots watched in the last check", value: d.lastRun.pools.universeSize, unit: "count", recordHash: d.lastRun.hash })] })
+      : null;
+  const restLeft = d.ok && d.lastRun ? d.lastRun.pools.scanned + quietN < d.lastRun.pools.universeSize : false;
   const busiestR = d.ok && d.busiest.size ? computed({ id: "watch-busiest", label: "Pots Tripwire watches from CoinGecko's list of the busiest pools", value: d.busiest.size, unit: "count", formula: 'pools in state/universe.json with an inclusion of kind "megafilter" (CoinGecko\'s busiest PumpSwap and Meteora DAMM v2 pools by 24 h volume)', inputs: [] }) : null;
   const keptR = d.ok && d.keptOnly ? computed({ id: "watch-kept", label: "Pots kept on watch only because money left them (open follow-up)", value: d.keptOnly, unit: "count", formula: 'pools in state/universe.json with an "open-case" inclusion and no "megafilter" inclusion', inputs: [] }) : null;
 
@@ -180,7 +186,15 @@ export default async function Home() {
               <>
                 {" "}
                 <span className="text-muted">
-                  The last check read <Num r={scannedR} /> of the <Num r={potsWatched} /> within its CoinGecko call allowance; the rest go first in the next one.
+                  The last check read <Num r={scannedR} /> of the <Num r={potsWatched} />
+                  {quietR ? (
+                    <>
+                      {" "}from CoinGecko; for <Num r={quietR} /> more, kept on watch, the balances on Solana were exactly what an earlier, double-checked reading showed, so they were not read from CoinGecko this time
+                    </>
+                  ) : (
+                    " within its CoinGecko call allowance"
+                  )}
+                  {restLeft ? "; the rest go first in the next one." : "."}
                 </span>
               </>
             ) : null}

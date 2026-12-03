@@ -37,10 +37,12 @@ import type { FixtureStore } from "./sources/fixtures";
 import { runAftermath } from "./aftermath";
 import { maybeWriteDigest } from "./digest";
 import { gateDecision, gateNote, minGrowthRaw, readVaultBalances, scanPriority, uiToRaw, type AddGateInput } from "./add-gate";
+import { baselineAfterScan, quietNote, removeGateDecision, type RemoveGateInput } from "./remove-gate";
 import type {
   AddEvent,
   AddGateCheck,
   AddGateRecord,
+  RemoveGateRecord,
   AlertFile,
   Case,
   Base58,
@@ -167,16 +169,16 @@ export function triggerFromEnv(fixtures: boolean): RunFile["trigger"] {
  * The add gate's fallback baseline: the quote vault account and its balance right after the newest removal of
  * these cases, read from that removal's stored evidence pack (exact chain values from the removal tx).
  */
-export function newestRemovalVault(store: DataStore, cases: Case[], decimals: number): { account: Base58; postRaw: string | null; at: Iso } | null {
+export function newestRemovalVault(store: DataStore, cases: Case[], decimals: number, side: "quote" | "base" = "quote"): { account: Base58; postRaw: string | null; at: Iso } | null {
   const removals = cases.flatMap((c) => c.removals).sort((a, b) => b.at.localeCompare(a.at) || a.txSig.localeCompare(b.txSig));
   let account: Base58 | null = null;
   for (const [i, r] of removals.entries()) {
     const pack = store.readJson<EvidencePack>(`evidence/${r.txSig}/pack.json`);
-    const acc = pack?.rows.find((x) => x.key === "quoteVault.account")?.value;
+    const acc = pack?.rows.find((x) => x.key === `${side}Vault.account`)?.value;
     if (typeof acc !== "string") continue;
     account ??= acc;
     if (acc !== account) continue;
-    const post = pack?.rows.find((x) => x.key === "quoteVault.post")?.value;
+    const post = pack?.rows.find((x) => x.key === `${side}Vault.post`)?.value;
     // Only the newest removal's post balance is a baseline; an older one would miss adds made in between.
     return { account, postRaw: i === 0 && typeof post === "number" ? uiToRaw(post, decimals) : null, at: r.at };
   }
@@ -296,6 +298,36 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   const prevUniverse = new Set(state.universe ? state.universe.pools.map((p) => p.address) : Object.keys(state.cursors));
   const backfillSince =new Date(nowMs - policy.scope.backfillHours * HOUR).toISOString();
 
+  // Quiet gate (agent/remove-gate.ts): kept-on-watch pools (open case only) whose vaults are unchanged since
+  // their last complete scan get no CoinGecko call. One free Solana read covers every such pool.
+  const keptOnly = universe.pools.filter((p) => p.inclusion.length > 0 && p.inclusion.every((i) => i.kind === "open-case"));
+  const removeGateInputs: RemoveGateInput[] = keptOnly.map((p) => {
+    const cursor = state.cursors[p.address];
+    const poolCases = Object.values(state.cases).filter((c) => c.pool === p.address);
+    const quoteVault = cursor?.removeGate?.quote.account ?? newestRemovalVault(store, poolCases, 9, "quote")?.account ?? null;
+    const baseVault = cursor?.removeGate?.base?.account ?? newestRemovalVault(store, poolCases, 9, "base")?.account ?? null;
+    return {
+      pool: p.address,
+      quoteVault,
+      baseVault,
+      baseline: cursor?.removeGate ?? null,
+      quoteNowRaw: null,
+      baseNowRaw: null,
+      owed: rolloverPrev.has(p.address) || !!cursor?.incompleteSince,
+      lastScannedAt: cursor?.lastScannedAt ?? null,
+    };
+  });
+  const quietRead = await readVaultBalances(rpc, removeGateInputs.flatMap((g) => [g.quoteVault, g.baseVault]).filter((a): a is Base58 => !!a));
+  if (quietRead.errors.length && !(o.fixtures && quietRead.errors.every(isNotRecorded))) {
+    notes.push(`quiet gate: vault read failed (${noUrl(quietRead.errors[0])}); affected pools scanned as before`);
+  }
+  for (const g of removeGateInputs) {
+    g.quoteNowRaw = g.quoteVault ? (quietRead.balances.get(g.quoteVault)?.amountRaw ?? null) : null;
+    g.baseNowRaw = g.baseVault ? (quietRead.balances.get(g.baseVault)?.amountRaw ?? null) : null;
+  }
+  const removeGateByPool = new Map(removeGateInputs.map((g) => [g.pool, { input: g, ...removeGateDecision(g, now) }]));
+  const quiet: Base58[] = [];
+
   const breakerTripped = () => {
     const s = cg.stats();
     const total = s.total - notRecorded;
@@ -309,6 +341,13 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       if (roll) rollover.push(pool.address);
       poolObs.push({ pool: pool.address, status: "skipped", skipReason: reason, removalsSeen: 0, addsSeen: 0 });
     };
+    const gate = removeGateByPool.get(pool.address);
+    if (gate?.decision === "skip") {
+      // Unchanged since the last complete scan: nothing happened in the pool, so it counts as watched up to now.
+      quiet.push(pool.address);
+      if (cursorsNext[pool.address]) cursorsNext[pool.address] = { ...cursorsNext[pool.address], lastQuietAt: now };
+      continue;
+    }
     if (breaker) {
       skip("circuit breaker", true);
       continue;
@@ -388,7 +427,11 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       // Cursor: newest event seen, only after a COMPLETE OK scan (saved with state at the end of the run). An
       // incomplete scan (page limit) holds the old cursor so the unread older events are read next run.
       const nextCursor = cursorAfterRemoveScan(cursor, scan, now);
-      if (nextCursor) cursorsNext[pool.address] = nextCursor;
+      if (nextCursor) {
+        // A complete scan of a gated pool: its pre-scan readings start, keep or confirm the quiet gate's baseline.
+        const base = scan.complete && gate ? baselineAfterScan(gate.input, now) : null;
+        cursorsNext[pool.address] = base ? { ...nextCursor, removeGate: base } : nextCursor;
+      }
 
       poolObs.push({ pool: pool.address, status: "scanned", skipReason: null, removalsSeen: scan.events.length, addsSeen: 0 });
       if (breakerTripped()) breaker = true;
@@ -405,7 +448,9 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   // delay an alert).
   const addCasesByPool = new Map<Base58, Case[]>();
   for (const c of Object.values(state.cases)) {
-    if (!isActiveCase(c.state) || !poolObs.some((p) => p.pool === c.pool && p.status === "scanned")) continue;
+    // Quiet pools stay in the add pass: the add gate is a free read against its own baseline, so an add check
+    // deferred in an earlier run is still made.
+    if (!isActiveCase(c.state) || !(poolObs.some((p) => p.pool === c.pool && p.status === "scanned") || quiet.includes(c.pool))) continue;
     addCasesByPool.set(c.pool, [...(addCasesByPool.get(c.pool) ?? []), c]);
   }
   const gateInputs: AddGateInput[] = [];
@@ -535,6 +580,25 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     }
   }
   const addGate: AddGateRecord = { reads: vaultRead.reads, readSlot: vaultRead.slot, checks: gateChecks };
+  const removeGate: RemoveGateRecord = {
+    reads: quietRead.reads,
+    readSlot: quietRead.slot,
+    checks: [...removeGateByPool.values()].map(({ input: g, decision, reasons }) => ({
+      pool: g.pool,
+      quoteVault: g.quoteVault,
+      baseVault: g.baseVault,
+      baselineQuoteRaw: g.baseline?.quote.amountRaw ?? null,
+      baselineBaseRaw: g.baseline?.base?.amountRaw ?? null,
+      baselineAt: g.baseline?.at ?? null,
+      quoteNowRaw: g.quoteNowRaw,
+      baseNowRaw: g.baseNowRaw,
+      lastScannedAt: g.lastScannedAt,
+      decision,
+      reasons,
+    })),
+  };
+  const qn = quietNote(removeGate.checks, quietRead.reads.length + quietRead.errors.length);
+  if (qn) notes.push(qn);
   const gn = gateNote(gateChecks, vaultRead.reads.length + vaultRead.errors.length);
   if (gn) notes.push(gn);
   if (breaker) statusReasons.push(`circuit breaker: CoinGecko error rate above ${policy.budget.circuitBreakerErrorRate * 100}%`);
@@ -815,7 +879,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
     ...unverifiedObs,
     ...pendingObs,
   ];
-  const observations: Observations = { slot: o.slot, now, pools: poolObs, removals, adds, ...(gateChecks.length ? { addGate } : {}) };
+  const observations: Observations = { slot: o.slot, now, pools: poolObs, removals, adds, ...(gateChecks.length ? { addGate } : {}), ...(removeGate.checks.length ? { removeGate } : {}) };
   const prevDecide: DecideState = { cases: state.cases, seen: state.seen ?? {} };
   const result = decide(prevDecide, observations, policy);
   log(`decide: ${result.findings.length} findings, ${result.findings.filter((f) => f.alert).length} alerting`);
@@ -1030,7 +1094,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       coingecko: { total: cgStats.total, byEndpoint: cgStats.byEndpoint, capped: cgStats.capped },
       rpc: { total: rpcStats.total, byMethod: rpcStats.byMethod },
     },
-    pools: { universeSize: universe.pools.length, scanned, skipped, rollover },
+    pools: { universeSize: universe.pools.length, scanned, skipped, rollover, ...(quiet.length ? { quiet } : {}) },
     inputs,
     findings: result.findings,
     alerts: alertIds,
@@ -1089,7 +1153,9 @@ export function removeScanPlan(
   cursor: PoolCursor | undefined,
   o: { inPrevUniverse: boolean; rolledOver: boolean; nowMs: number; backfillSince: Iso; backfillHours: number },
 ): RemoveScanPlan {
-  const gap = !!cursor && (!o.inPrevUniverse || (!!cursor.lastScannedAt && o.nowMs - Date.parse(cursor.lastScannedAt) > GAP_MS));
+  // A quiet-gate check (vaults unchanged since the last complete scan) also counts as watched.
+  const lastWatched = [cursor?.lastScannedAt, cursor?.lastQuietAt].filter((t): t is Iso => !!t).sort().pop();
+  const gap = !!cursor && (!o.inPrevUniverse || (!!lastWatched && o.nowMs - Date.parse(lastWatched) > GAP_MS));
   const firstSight = !cursor || gap;
   const held = !!cursor?.incompleteSince || o.rolledOver;
   return {
@@ -1118,6 +1184,9 @@ export function cursorAfterRemoveScan(cursor: PoolCursor | undefined, scan: Pick
     lastAddAt: cursor?.lastAddAt ?? null,
     firstScannedAt: cursor?.firstScannedAt ?? now,
     ...(cursor?.lastAddCheckedAt ? { lastAddCheckedAt: cursor.lastAddCheckedAt } : {}),
+    // The add gate's state survives a removal scan (its baseline is a reading, not a removal fact).
+    ...(cursor?.lastAddScannedAt ? { lastAddScannedAt: cursor.lastAddScannedAt } : {}),
+    ...(cursor?.addGate ? { addGate: cursor.addGate } : {}),
     lastScannedAt: now,
   };
 }

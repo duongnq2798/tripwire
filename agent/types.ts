@@ -465,6 +465,54 @@ export interface Observations {
    * is stored with the run's inputs so a replay shows why a pool's adds were or were not read.
    */
   addGate?: AddGateRecord;
+  /**
+   * (added by the runner) The quiet gate: which kept-on-watch pools (open case only, not in the megafilter list)
+   * got a CoinGecko removal scan this run, from their vaults read on Solana. decide() never reads it. See
+   * agent/remove-gate.ts.
+   */
+  removeGate?: RemoveGateRecord;
+}
+
+/** Why a kept-on-watch pool did (or did not) get a CoinGecko removal scan this run. See agent/remove-gate.ts. */
+export type RemoveGateReason =
+  /** The previous run rolled the pool over or held its cursor: its scan is owed. */
+  | "owed"
+  /** No vault account known for the pool. */
+  | "no-vault"
+  /** A vault balance could not be read this run (RPC error). */
+  | "no-reading"
+  /** No reading from the last scan to compare with. */
+  | "no-baseline"
+  /** A vault balance differs from the baseline reading: something happened in the pool. */
+  | "changed"
+  /** The vaults equal the baseline, but no later scan has confirmed it yet (CoinGecko indexing lag). */
+  | "unconfirmed"
+  /** The last real removal scan is older than QUIET_RESCAN_HOURS. */
+  | "stale"
+  /** Both vaults hold exactly the amounts of a confirmed baseline: no removal since that reading; no call made. */
+  | "unchanged";
+
+export interface RemoveGateCheck {
+  pool: Base58;
+  quoteVault: Base58 | null;
+  baseVault: Base58 | null;
+  /** Raw balances read just before the last complete scan, and when. */
+  baselineQuoteRaw: string | null;
+  baselineBaseRaw: string | null;
+  baselineAt: Iso | null;
+  /** Raw balances read this run. */
+  quoteNowRaw: string | null;
+  baseNowRaw: string | null;
+  lastScannedAt: Iso | null;
+  decision: "scan" | "skip";
+  reasons: RemoveGateReason[];
+}
+
+export interface RemoveGateRecord {
+  /** Provenance of the getMultipleAccounts reads (one per 100 vaults). */
+  reads: Provenance[];
+  readSlot: number | null;
+  checks: RemoveGateCheck[];
 }
 
 /** Why an active-case pool did (or did not) get a CoinGecko add scan this run. See agent/add-gate.ts. */
@@ -745,6 +793,11 @@ export interface RunFile {
     skipped: Array<{ pool: Base58; reason: string }>;
     /** Pools not reached this run because of the call cap (picked up first next run). */
     rollover: Base58[];
+    /**
+     * Kept-on-watch pools whose two vaults, read on Solana, held exactly the amounts of a reading that a later
+     * CoinGecko scan confirmed: no removal since then, so no CoinGecko call was made. Absent before the quiet gate.
+     */
+    quiet?: Base58[];
   };
   /** Stored decide() inputs for `pnpm replay` (path relative to DATA_DIR) and their hash. */
   inputs: { observationsRef: string; observationsSha256: Sha256Hex; prevStateRef: string; prevStateSha256: Sha256Hex };
@@ -880,6 +933,13 @@ export interface PoolCursor {
   lastAddScannedAt?: Iso;
   /** (added by the runner) Quote vault balance at the last add check (scan or gate skip): the add gate's baseline. */
   addGate?: { account: Base58; amountRaw: string; at: Iso };
+  /** (added by the runner) Vault readings taken just before the last complete removal scan: the quiet gate's baseline. */
+  removeGate?: { quote: { account: Base58; amountRaw: string }; base: { account: Base58; amountRaw: string } | null; at: Iso; confirmedAt?: Iso };
+  /**
+   * (added by the runner) Last run whose quiet gate found both vaults unchanged since the last complete scan: the
+   * pool was effectively watched up to then (no removal can have happened), so it does not count as a gap.
+   */
+  lastQuietAt?: Iso;
 }
 
 export interface PendingVerification {
