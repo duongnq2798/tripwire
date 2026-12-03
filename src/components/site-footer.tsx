@@ -3,10 +3,11 @@ import { ATTRIBUTION, ATTRIBUTION_URL, REPO_URL } from "@/lib/site";
 import policy from "../../agent/policy/policy.v1.json";
 
 const SITE = [
-  { href: "/#feed", label: "Removals caught" },
+  { href: "/how-it-works", label: "How it works, in 60 seconds" },
+  { href: "/#feed", label: "Money taken out, last 24 hours" },
   { href: "/runs", label: "Runs and heartbeat" },
-  { href: "/check", label: "Check a token" },
-  { href: "/limits", label: "Limits" },
+  { href: "/check", label: "Check a coin" },
+  { href: "/limits", label: "What it cannot see" },
   { href: "/sources", label: "Where each number comes from" },
   { href: "/glossary", label: "Glossary: the words, in plain English" },
 ] as const;
@@ -28,7 +29,7 @@ export function SiteFooter() {
             {ATTRIBUTION}
           </a>
           <p className="human max-w-measure text-muted">
-            A removal of liquidity is not proof of wrongdoing. Tripwire reports what a transaction did, not why.
+            Taking money out is not proof of wrongdoing. Sometimes it is routine, like moving to another exchange. We show what happened, not why. Nothing here is financial advice.
           </p>
           <p className="face text-caption text-muted">Scheduled every 15 minutes, not real-time. No trackers, no cookies.</p>
           <p className="face mt-2 flex flex-wrap gap-x-4 gap-y-1">

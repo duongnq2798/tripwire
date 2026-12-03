@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { publicDataUrl, storedBodyRawKind } from "@/lib/data";
+import { plainSource } from "@/lib/receipt-plain";
 import { display, ORIGIN_LABEL, RECORD_LABEL, requestLine, type Receipt } from "@/lib/receipts";
 import { ATTRIBUTION, ATTRIBUTION_URL, githubBlobUrl, solscanAccount, solscanTx } from "@/lib/site";
 import { utcDateTime } from "@/lib/time";
@@ -74,6 +75,8 @@ export function ReceiptBody({ r, popoverId }: { r: Receipt; popoverId?: string }
           </button>
         ) : null}
       </span>
+      {/* Plain words first, for a reader who knows nothing about APIs; the technical fields follow unchanged. */}
+      <span className={`${B} face mt-3 text-body [text-wrap:pretty]`}>{plainSource(r)}</span>
       <span className={`${B} face mt-3 text-small text-muted`}>{r.label}</span>
       <span className={`${B} ledger mt-1 text-title font-medium [overflow-wrap:anywhere]`}>{display(r)}</span>
       {display(r) !== rawValue(r) ? <span className={`${B} ledger mt-1 text-caption text-muted [overflow-wrap:anywhere]`}>raw value {rawValue(r)}</span> : null}

@@ -4,6 +4,17 @@ import { Rc as Num } from "./rc";
 import { computed, type Receipt } from "@/lib/receipts";
 import { CheckGlyph, Eyebrow } from "./section";
 import { alertRec, ev } from "./records";
+import { PolicyNum } from "@/components/policy-num";
+import { policy, pv } from "@/lib/policy-receipt";
+
+/** The policy's tolerances, with their receipts, in plain words ("0.5%", "2 minutes"). Null for another policy version. */
+function tolerances(a: AlertFile) {
+  if (a.policyVersion !== policy.version) return null;
+  const amount = pv("/verification/vaultDeltaTolerance", "Amounts must match within (vault change against the event amount)", "fraction-pct");
+  const time = pv("/verification/blockTimeToleranceSec", "Times must match within (block time against CoinGecko's timestamp)", "seconds");
+  const sec = typeof time.value === "number" ? time.value : null;
+  return { amount, time: sec !== null && sec % 60 === 0 ? { ...time, shown: `${sec / 60} minute${sec === 60 ? "" : "s"}` } : time };
+}
 
 /**
  * CoinGecko's event next to what the Solana transaction itself shows, one pair per line, with the agent's
@@ -95,6 +106,18 @@ export function TwoSources({ a }: { a: AlertFile }) {
   const threshold = d0 >= 0 ? alertRec(a, `/hits/${d0}/inputs/ratioThreshold`, "D0 threshold (ratio, either direction)", a.hits[d0].inputs.ratioThreshold ?? null, "ratio") : null;
   const qv = a.verification?.quoteVault;
   const bv = a.verification?.baseVault;
+  const tol = tolerances(a);
+  const within = (diff: Receipt) =>
+    tol ? (
+      <>
+        Amounts match within <PolicyNum v={tol.amount} /> (difference <Num r={diff} />
+        ).
+      </>
+    ) : (
+      <>
+        Difference <Num r={diff} />, within the policy tolerance.
+      </>
+    );
 
   return (
     <div>
@@ -118,12 +141,7 @@ export function TwoSources({ a }: { a: AlertFile }) {
           }
           ok={checkOf(a, "quote-vault-delta")}
           note={
-            qv ? (
-              <>
-                Difference <Num r={relDiffPct(a, "quoteVault", qv.relDiff)} /> of the CoinGecko
-                amount, within the policy tolerance.
-              </>
-            ) : undefined
+            qv ? within(relDiffPct(a, "quoteVault", qv.relDiff)) : undefined
           }
         />
         <Pair
@@ -139,34 +157,39 @@ export function TwoSources({ a }: { a: AlertFile }) {
           }
           ok={checkOf(a, "base-vault-delta")}
           note={
-            bv ? (
-              <>
-                Difference <Num r={relDiffPct(a, "baseVault", bv.relDiff)} />, within the policy
-                tolerance.
-              </>
-            ) : undefined
+            bv ? within(relDiffPct(a, "baseVault", bv.relDiff)) : undefined
           }
         />
-        <Pair what="Who removed it" cg={<Num r={ev(a, "event.txFrom")} />} chain={<Num r={ev(a, "tx.signer")} />} ok={checkOf(a, "signer-matches-tx-from")} />
+        <Pair what="Sent by" cg={<Num r={ev(a, "event.txFrom")} />} chain={<Num r={ev(a, "tx.signer")} />} ok={checkOf(a, "signer-matches-tx-from")} />
         <Pair
           what="When"
           cg={<Num r={ev(a, "event.blockTimestamp")} />}
           chain={<Num r={ev(a, "tx.blockTime")} />}
           ok={checkOf(a, "block-time")}
           note={
-            <>
-              Block time minus CoinGecko timestamp: <Num r={ev(a, "tx.blockTimeDeltaSec")} />.
-            </>
+            tol ? (
+              <>
+                Times match within <PolicyNum v={tol.time} /> (block time minus CoinGecko&rsquo;s timestamp: <Num r={ev(a, "tx.blockTimeDeltaSec")} />
+                ).
+              </>
+            ) : (
+              <>
+                Block time minus CoinGecko timestamp: <Num r={ev(a, "tx.blockTimeDeltaSec")} />.
+              </>
+            )
           }
         />
         <Pair
-          what="Value in USD (both sides)"
+          what="Value in USD (both halves of the pot)"
           cg={<Num r={ev(a, "event.volumeUsd")} className="font-medium" />}
           chain={
             <>
               <Num r={twoSided} className="font-medium" />
               <span className="mt-0.5 block text-small text-muted">
                 2 × <Num r={usd} /> at the event&rsquo;s own {q} price
+              </span>
+              <span className="face mt-1 block text-small text-muted">
+                CoinGecko counts both halves of the pot ({q} and the coin), so its figure is about twice the {q} side.
               </span>
             </>
           }

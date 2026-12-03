@@ -7,13 +7,19 @@ import { Address, Sig } from "@/components/address";
 import { ArrowRight } from "@/components/icons";
 import { Rc as Num, ReceiptSheet, registerReceipts } from "@/components/alert/rc";
 import { SeverityBadge, SeverityGlyph } from "@/components/severity-badge";
-import { Tripline } from "@/components/tripline";
 import { LineEnd } from "@/components/line-end";
 import { UntrustedText } from "@/components/untrusted-text";
 import { CaseGlyph, CaseView, CASE_WORD, type Packs } from "@/components/alert/case-view";
 import { reportMistakeUrl } from "@/components/alert/report-link";
 import { Eyebrow, Section, Tag } from "@/components/alert/section";
-import { PoolTimeline, PoolTimelineLegend, timelineWindow, type PoolTimelineEvent } from "@/components/pool/pool-timeline";
+import { PoolTimelineLegend, type PoolTimelineEvent } from "@/components/pool/pool-timeline";
+import { CliffLine, cliffPct, cliffScale, type CliffEvent } from "@/components/pool/cliff-chart";
+import { CliffFoot, CliffNote } from "@/components/pool/cliff-labels";
+import { priceCloses } from "@/components/pool/price-closes";
+import { GlossaryTerm } from "@/components/glossary-term";
+import { FactChips, NotProof, StoryStrip } from "@/components/story";
+import { alertFacts, type AlertFacts } from "@/lib/facts";
+import { utcDateTime, utcTime } from "@/lib/time";
 import { alertView, DEX_LABEL } from "@/lib/alert-view";
 import { getAftermath, getAlert, getCases, getCursors, getEvidencePack, getPending, getSeen, getUniverse, listAlerts } from "@/lib/data";
 import { computed, fromEvidence, fromRecord, type Receipt } from "@/lib/receipts";
@@ -66,8 +72,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = u?.pools.find((x) => x.address === address);
   const name = cleanUntrusted(p?.name, 40);
   return {
-    title: name ? `Pool ${name}` : `Pool ${address.slice(0, 4)}…${address.slice(-4)}`,
-    description: "Every liquidity removal and add Tripwire recorded for this pool, its cases, and the vault on chain against CoinGecko's reported reserve. Data by CoinGecko API.",
+    title: name ? `Trading pot ${name}` : `Trading pot ${address.slice(0, 4)}…${address.slice(-4)}`,
+    description: "Every time money was taken out of or put back into this coin's trading pot, as Tripwire recorded it, with the proof for each. Data by CoinGecko API.",
   };
 }
 
@@ -107,6 +113,12 @@ type Loaded =
       seen: Array<[string, SeenTx]>;
       pending: PendingVerification[];
       aftermath: AftermathFile | null;
+      /** Facts of the newest alert (the story told at the top), with its newest aftermath reading. */
+      facts: AlertFacts | null;
+      /** Closes of the newest alert's stored 5-min candles (the faint price line), or null. */
+      price: Array<[number, number]> | null;
+      /** Pools in the watch list taken from CoinGecko's busiest list (megafilter inclusion). */
+      watchedCount: number;
     }
   | { kind: "invalid"; nowMs: number }
   | { kind: "unknown"; nowMs: number; address: string }
@@ -138,6 +150,9 @@ async function load(address: string): Promise<Loaded> {
     );
     const newest = alerts[alerts.length - 1] ?? null;
     const aftermath = newest ? ((await getAftermath(newest.id, "24h")) ?? (await getAftermath(newest.id, "1h"))) : null;
+    const facts = newest ? alertFacts(newest, { aftermath: [aftermath] }) : null;
+    const price = newest ? await priceCloses(newest).catch(() => null) : null;
+    const watchedCount = universe?.pools.filter((p) => p.inclusion.some((x) => x.kind === "megafilter")).length ?? 0;
     const meta: Meta | null = universePool ?? newest?.pool ?? pendingAll.find((p) => p.pool === address)?.poolMeta ?? null;
     const seen = Object.entries(seenAll).filter(([, s]) => s.pool === address);
     const pending = pendingAll.filter((p) => p.pool === address);
@@ -160,6 +175,9 @@ async function load(address: string): Promise<Loaded> {
       seen,
       pending,
       aftermath,
+      facts,
+      price,
+      watchedCount,
     };
   } catch (e) {
     return { kind: "error", nowMs, error: e instanceof Error ? e.message.replace(/https?:\/\/\S+/g, "<url>") : "unknown error" };
@@ -289,15 +307,15 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
   const q = m?.quoteSymbol ?? "SOL";
   const { rows, events } = buildRows(d);
   const armedAtMs = d.cursor ? Date.parse(d.cursor.firstScannedAt) : null;
-  const w = timelineWindow(events, d.nowMs, armedAtMs);
   const removals = rows.filter((r) => r.kind === "remove");
   const adds = rows.filter((r) => r.kind === "refill");
   const newest = d.alerts[d.alerts.length - 1] ?? null;
+  const f = d.facts;
   const alertIds = new Set(d.alerts.map((a) => a.id));
   const alertSeverity = Object.fromEntries(d.alerts.map((a) => [a.id, a.severity]));
   const nameRow = newest ? fromEvidence(newest.evidence, "pool.name") : null;
   const name = (typeof nameRow?.value === "string" ? nameRow.value : null) ?? m?.name ?? null;
-  const uRef = (pointer: string, label: string, value: number | string | null, unit: "count" | "iso" | "USD" | "text") =>
+  const uRef = (pointer: string, label: string, value: number | string | null, unit: "count" | "iso" | "USD" | "text" | "address") =>
     fromRecord({ ref: "state/universe.json", pointer: `/pools/${d.universeIndex}${pointer}`, label, value, unit, kind: "state" });
   const mega = d.universePool?.inclusion.findIndex((x) => x.kind === "megafilter") ?? -1;
   const megaInc = mega >= 0 && d.universePool ? d.universePool.inclusion[mega] : null;
@@ -306,97 +324,248 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
   if (newest) {
     const n = poolNowReceipts(d, newest);
     shared.push(n.q, n.b, n.rep, n.qUsd);
+    for (const r of newest.evidence.rows) shared.push(fromEvidence(newest.evidence, r.id));
   }
   registerReceipts(shared);
   const countR = (id: string, label: string, value: number, formula: string) => computed({ id, label, value, unit: "count", formula, inputs: [] });
+  const removalsR = countR("pool-removals", "Removals recorded for this pool", removals.length, "count of distinct removal transactions in state/cases.json and alerts for this pool");
+  const addsR = countR("pool-adds", "Adds recorded for this pool", adds.length, "count of distinct add transactions recorded in this pool's cases");
+  const watchedR = countR("pool-watched", "Pools Tripwire watches from CoinGecko's busiest list", d.watchedCount, "count of pools in state/universe.json with a megafilter inclusion");
+
+  // Creation: the story alert's copy (hashed with the alert), else the watch list's.
+  const createdR =
+    f?.poolCreatedAt ?? (d.universePool?.poolCreatedAt ? uRef("/poolCreatedAt", "Pool created at (CoinGecko pool_created_at)", d.universePool.poolCreatedAt, "iso") : null);
+  const createdIso = typeof createdR?.value === "string" ? createdR.value : null;
+  const creator = (typeof f?.poolCreator?.value === "string" ? f.poolCreator.value : null) ?? m?.origin?.creator ?? null;
+  const story = newest && f ? { a: newest, f } : null;
+  const storyRemovedAt = typeof story?.f.removedAt?.value === "string" ? story.f.removedAt.value : null;
+  const storyMs = storyRemovedAt ? Date.parse(storyRemovedAt) : null;
+  const addsSince = storyMs !== null ? adds.filter((r) => r.atMs > storyMs) : adds;
+
+  const s = cliffScale(events, createdIso ? Date.parse(createdIso) : null, d.nowMs);
+  const cliffEvents: CliffEvent[] = events.map((e) => ({
+    id: e.id,
+    atMs: e.atMs,
+    kind: e.kind,
+    sharePct: e.sharePct,
+    severity: e.severity,
+    alerted: e.alerted,
+    backfilled: e.backfilled,
+    disputed: e.disputed,
+    ghostSharePct: e.ghostSharePct ?? null,
+  }));
+  const priceRow = newest ? (fromEvidence(newest.evidence, "price.before") ?? fromEvidence(newest.evidence, "price.after")) : null;
 
   return (
     <article aria-labelledby="pool-title">
       <nav aria-label="Breadcrumb" className="face flex flex-wrap items-center gap-x-2 gap-y-1 pt-6 text-small text-muted sm:pt-8">
         <Link href="/#feed" className="link">
-          Removals caught
+          Money taken out
         </Link>
         <span aria-hidden="true">/</span>
         <span aria-current="page">
-          Pool <span className="ledger">{d.address.slice(0, 4)}…{d.address.slice(-4)}</span>
+          Pot <span className="ledger">{d.address.slice(0, 4)}…{d.address.slice(-4)}</span>
         </span>
       </nav>
 
       <section className="pt-6 pb-10 lg:pt-10">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Eyebrow>{m ? DEX_LABEL[m.dex] : "Pool"}</Eyebrow>
+          <Eyebrow>{m ? <GlossaryTerm id="exchanges">{DEX_LABEL[m.dex]}</GlossaryTerm> : "Pool"}</Eyebrow>
           {d.universePool ? <Tag tone="verified">watched</Tag> : <Tag>not in the watch list now</Tag>}
-          {d.cases.some((c) => c.state === "open" || c.state === "escalated") ? <Tag tone="warning">open case</Tag> : null}
+          {d.cases.some((c) => c.state === "open" || c.state === "escalated") ? <Tag tone="warning">being followed up</Tag> : null}
         </div>
         <p className="mt-3 text-h2 leading-tight">
           <UntrustedText value={name} max={40} className="font-medium" />
         </p>
         <h1 id="pool-title" className="face mt-2 text-title font-semibold">
-          Liquidity in and out of this pool, as Tripwire recorded it
+          Money in and out of this <GlossaryTerm id="coin">coin</GlossaryTerm>&rsquo;s trading <GlossaryTerm id="pool">pot</GlossaryTerm>, as Tripwire recorded it
         </h1>
-        <p className="mt-2 max-w-measure text-small text-muted">
-          Pool <Address value={d.address} label="Pool" />
-          {m ? (
-            <>
-              {" "}
-              · token <Address value={m.baseMint} label="Token mint" /> · quote {q}
-            </>
-          ) : null}
+        <ul className="face mt-3 flex max-w-measure flex-col gap-1 text-small text-muted">
           {d.universePool && megaInc && megaInc.kind === "megafilter" ? (
-            <>
-              {" "}
-              · watched as rank <Num r={uRef(`/inclusion/${mega}/rank`, "Rank on its megafilter page", megaInc.rank, "count")} /> on page{" "}
-              <Num r={uRef(`/inclusion/${mega}/page`, "Megafilter page", megaInc.page, "count")} /> of CoinGecko&rsquo;s busiest pools
-            </>
+            <li>
+              <span className="text-ink">
+                #<Num r={uRef(`/inclusion/${mega}/rank`, "Rank on CoinGecko's list of the busiest pools (by 24 h trading volume)", megaInc.rank, "count")} />
+              </span>{" "}
+              on CoinGecko&rsquo;s list of the busiest pools by 24 h trading (Tripwire watches <Num r={watchedR} /> from it)
+            </li>
+          ) : openCase && openCase.kind === "open-case" ? (
+            <li>
+              Kept on watch while its <GlossaryTerm id="case">follow-up</GlossaryTerm> is open
+            </li>
           ) : null}
-          {openCase && openCase.kind === "open-case" ? <> · kept watched for an open case</> : null}.
-        </p>
+          {createdIso ? (
+            <li>
+              Created{" "}
+              <Num r={createdR} label="Pool created at">
+                {utcDateTime(createdIso)}
+              </Num>
+              {creator ? (
+                <>
+                  {" "}
+                  by <Address value={creator} label="Pool creator" />
+                </>
+              ) : null}
+            </li>
+          ) : null}
+          {story && storyRemovedAt && story.f.creatorIsRemover?.value === true ? (
+            <li>
+              The{" "}
+              <Num r={story.f.creatorIsRemover} label="Remover is the pool creator" className="face">
+                same wallet
+              </Num>{" "}
+              took out{" "}
+              {typeof story.f.shareWords?.value === "string" ? (
+                <>
+                  <Num r={story.f.shareWords} label="Share taken, in plain words" className="face">
+                    {story.f.shareWords.value}
+                  </Num>{" "}
+                  of its <GlossaryTerm id="sol-side">{q}</GlossaryTerm>
+                </>
+              ) : (
+                <>
+                  <Num r={story.f.share} label={`Share of the pot's ${q} side taken`} /> of its {q}
+                </>
+              )}{" "}
+              at{" "}
+              <Num r={story.f.removedAt} label="Removal time">
+                {utcTime(storyRemovedAt)}
+              </Num>
+            </li>
+          ) : null}
+          <li>
+            <Num r={removalsR} /> {plural(removals.length, "removal")} · <Num r={addsR} /> {plural(adds.length, "add")} recorded
+          </li>
+        </ul>
+        {story ? <FactChips facts={story.f} className="mt-4" /> : null}
+
+        {story ? (
+          <div className="mt-8 border-t border-line pt-6">
+            <StoryStrip alert={story.a} facts={story.f} title={d.alerts.length > 1 ? "The latest alert, step by step" : "What happened, step by step"} />
+            <p className="mt-5">
+              <Link href={`/alert/${story.a.id}`} className="press face inline-flex min-h-11 items-center gap-2 rounded-pill bg-ink px-5 text-small font-semibold text-on-ink hover:opacity-90">
+                See what happened <ArrowRight size={12} />
+              </Link>
+            </p>
+          </div>
+        ) : null}
 
         <div className="mt-8 rounded-md border border-line-strong bg-surface p-4 sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <Eyebrow>The pool&rsquo;s {q} side, step by step</Eyebrow>
-            <span className="text-small text-muted">
-              <Num r={countR("pool-removals", "Removals recorded for this pool", removals.length, "count of distinct removal transactions in state/cases.json and alerts for this pool")} /> {plural(removals.length, "removal")} ·{" "}
-              <Num r={countR("pool-adds", "Adds recorded for this pool", adds.length, "count of distinct add transactions recorded in this pool's cases")} /> {plural(adds.length, "add")} recorded
-            </span>
+            <Eyebrow>
+              The pot&rsquo;s <GlossaryTerm id="sol-side">{q} side</GlossaryTerm>, {s.fromCreation ? "from its creation" : "step by step"}
+            </Eyebrow>
+            <span className="ledger text-caption text-muted">recorded by the agent</span>
           </div>
-          <div className="mt-6">
-            {events.length ? (
-              <PoolTimeline
-                events={events}
-                window={w}
-                armedAtMs={armedAtMs}
-                height={132}
-                nowMs={d.nowMs}
-                label={`Tripline for this pool: ${removals.length} ${plural(removals.length, "removal")} and ${adds.length} ${plural(adds.length, "add")} recorded; every value is listed in the table below.`}
-              />
-            ) : (
-              <>
-                <Tripline events={[]} window={w} armedAtMs={armedAtMs} height={64} marks={false} />
-                <p className="mt-3 text-small text-muted">No removals in the window. The line stays taut until a removal is checked on Solana.</p>
-              </>
-            )}
-          </div>
+          <figure className="m-0 mt-6" aria-label={`The pot's ${q} side over time: ${removals.length} ${plural(removals.length, "removal")} and ${adds.length} ${plural(adds.length, "add")} recorded; every value is listed below.`}>
+            {story && storyMs !== null ? (
+              <CliffNote atPct={cliffPct(storyMs, s)}>
+                {story.f.creatorIsRemover?.value === true ? (
+                  <>
+                    <Num r={story.f.creatorIsRemover} label="Remover is the pool creator" className="face font-semibold">
+                      Same wallet
+                    </Num>{" "}
+                    takes <Num r={story.f.share} label={`Share of the pot's ${q} side taken`} className="font-semibold" />
+                  </>
+                ) : (
+                  <>
+                    A wallet takes <Num r={story.f.share} label={`Share of the pot's ${q} side taken`} className="font-semibold" />
+                  </>
+                )}{" "}
+                <span className="whitespace-nowrap">
+                  ·{" "}
+                  <Num r={story.f.removedAt} label="Removal time">
+                    {utcTime(storyRemovedAt!)}
+                  </Num>
+                </span>
+              </CliffNote>
+            ) : null}
+            <div className={!story || cliffEvents.length > 1 ? "pt-4" : ""}>
+              <CliffLine events={cliffEvents} scale={s} height={120} armedAtMs={armedAtMs} price={d.price} flags hideMarkFor={story?.a.id ?? null} className="sm:h-[140px]!" />
+            </div>
+            <CliffFoot
+              start={
+                s.fromCreation && createdIso ? (
+                  <>
+                    Created
+                    {creator ? (
+                      <>
+                        {" "}
+                        by <Address value={creator} label="Pool creator" />
+                      </>
+                    ) : null}{" "}
+                    <span className="whitespace-nowrap">
+                      ·{" "}
+                      <Num r={createdR} label="Pool created at">
+                        {utcTime(createdIso)}
+                      </Num>
+                    </span>
+                  </>
+                ) : (
+                  <span className="ledger text-caption text-muted">{utcDateTime(s.startMs)}</span>
+                )
+              }
+              end={
+                story && addsSince.length ? (
+                  <>
+                    <Num r={countR("pool-adds-since", "Adds recorded after the latest alerted removal", addsSince.length, "count of add transactions in this pool's cases later than the removal")} />{" "}
+                    {plural(addsSince.length, "add")} recorded since
+                  </>
+                ) : story && story.f.anythingPutBack?.value === false ? (
+                  <>
+                    <Num r={story.f.anythingPutBack} label="Anything put back" className="face">
+                      Nothing
+                    </Num>{" "}
+                    put back since
+                  </>
+                ) : (
+                  <span className="text-muted">now, {utcTime(d.nowMs)}</span>
+                )
+              }
+              note={
+                <>
+                  {s.folded ? <>the break in the line skips a long stretch with nothing recorded · </> : null}
+                  right edge: now, {utcTime(d.nowMs)}
+                </>
+              }
+            />
+          </figure>
           <div className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
             <PoolTimelineLegend showArming={armedAtMs !== null} />
             <p className="text-caption text-muted">
-              Each step down is the share of the quote vault that left in that transaction (from the transaction&rsquo;s own balances). Adds step back up relative to the vault
-              before the first removal. Trades between events are not drawn.
+              Each step down is the share of the pot&rsquo;s {q} that left in that transaction (from the transaction&rsquo;s own balances). Adds step back up relative to the
+              pot before the first removal. Trades between events are not drawn.
+              {d.price && priceRow ? (
+                <>
+                  {" "}
+                  The faint line is the coin&rsquo;s{" "}
+                  <Num r={priceRow} label="Coin price from CoinGecko's 5-minute candles (stored response)" className="face">
+                    price
+                  </Num>{" "}
+                  from CoinGecko&rsquo;s 5-minute candles, scaled to its highest point.
+                </>
+              ) : null}
               {armedAtMs !== null ? (
                 <>
                   {" "}
-                  Tripwire&rsquo;s first look at this pool was the run that started at{" "}
+                  Tripwire&rsquo;s first look at this pot was the run that started at{" "}
                   <Num r={fromRecord({ ref: "state/cursors.json", pointer: `/${d.address}/firstScannedAt`, label: "First scan of this pool (start of that run)", value: d.cursor!.firstScannedAt, unit: "iso", kind: "state" })} />;
-                  removals found in that first look (its look-back reads the pool&rsquo;s recent history, up to the moment of the scan) are marked &ldquo;found on first look&rdquo;.
+                  removals found in that first look (it also reads the pot&rsquo;s recent history) are marked &ldquo;<GlossaryTerm id="found-on-first-look">found on first look</GlossaryTerm>&rdquo;.
                 </>
               ) : null}
             </p>
           </div>
         </div>
+
+        {story ? <NotProof className="mt-6 max-w-measure" /> : null}
       </section>
 
       <div className="flex flex-col gap-14">
-        <Section id="events" index="01" title="Every removal and add recorded" lede="Newest last. Each row opens its receipt; alerted removals link to their full record.">
+        <Section id="events" index="01" title="Every removal and add recorded" lede={
+            <>
+              Oldest first. Each row opens its <GlossaryTerm id="receipt">receipt</GlossaryTerm>; removals that alerted link to their full record.
+            </>
+          }
+        >
           {rows.length ? (
             <ol className="flex flex-col">
               {rows.map((r) => (
@@ -419,7 +588,7 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
                     <Num r={r.at} />
                   </span>
                   <span className="col-start-2 min-w-0 text-small md:col-start-auto">
-                    <span className="face font-semibold">{r.kind === "refill" ? "Added back" : "Removed"}</span>{" "}
+                    <span className="face font-semibold">{r.kind === "refill" ? "Put back" : "Taken out"}</span>{" "}
                     {r.kind === "remove" ? (
                       <span className="text-muted">
                         by <Address value={r.remover ?? ""} label="Remover" />{" "}
@@ -430,7 +599,7 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
                               alert
                             </Link>{" "}
                             <SeverityBadge severity={r.alert.severity} className="ml-1 text-caption" />
-                            {r.backfilled ? <span> · backfilled</span> : null}
+                            {r.backfilled ? <span> · found on first look</span> : null}
                           </>
                         ) : (
                           <>
@@ -454,7 +623,7 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
               ))}
             </ol>
           ) : (
-            <Empty title="Nothing recorded for this pool" body="Tripwire records a removal only after checking it on Solana. Every run is still listed under Runs, with or without a finding." />
+            <Empty title="Nothing recorded for this pot" body="Tripwire records a removal only after checking it on Solana. Every run is still listed under Runs, with or without a finding." />
           )}
           {d.pending.length || d.seen.length ? (
             <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -490,45 +659,25 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
           ) : null}
         </Section>
 
-        <Section
-          id="now"
-          index="02"
-          title="On chain against CoinGecko"
-          lede="The pool's quote vault read from Solana, next to the reserve CoinGecko reports. Tripwire reads both only when it writes an alert or its aftermath, so this is the newest such reading, not a live value."
-        >
-          <PoolNow d={d} newest={newest} />
-        </Section>
-
-        <Section id="cases" index="03" title="Cases" lede="One case per remover in this pool. A case holds that address's removals here, anything added back, and how its state changed.">
-          {d.cases.length ? (
-            <div className="flex flex-col gap-6">
-              <ul className="face flex flex-wrap gap-x-5 gap-y-1.5 text-small text-muted">
-                {(["open", "escalated", "refilled", "closed"] as const).map((s) => (
-                  <li key={s} className="inline-flex items-center gap-1.5">
-                    <CaseGlyph state={s} /> {CASE_WORD[s]}
-                  </li>
-                ))}
-              </ul>
-              {d.cases.map((c) => (
-                <CaseView key={c.id} c={c} packs={d.packs} alertIds={alertIds} alertSeverity={alertSeverity} quoteSymbol={q} nowMs={d.nowMs} />
-              ))}
-            </div>
-          ) : (
-            <Empty title="No case for this pool" body="A case opens when a removal checked on Solana is recorded for a remover in this pool." />
-          )}
-        </Section>
-
-        <Section id="about" index="04" title="About this pool">
+        <Section id="about" index="02" title="About this pot">
           <dl className="grid gap-x-8 gap-y-4 text-small sm:grid-cols-2 lg:grid-cols-3">
-            <Fact term="Pool address">
+            <Fact term="Name as typed by its creator">
+              <UntrustedText value={name} />
+              <span className="face mt-1 block text-caption text-muted">
+                Anyone can name a coin anything: the name says nothing about who made it. A coin called &ldquo;OpenAI&rdquo; has nothing to do with OpenAI.
+              </span>
+            </Fact>
+            <Fact term="Pot address">
               <Address value={d.address} label="Pool" />
             </Fact>
             <Fact term="Exchange">{m ? DEX_LABEL[m.dex] : <span className="text-muted">unknown</span>}</Fact>
-            <Fact term="Token mint">{m ? <Address value={m.baseMint} label="Token mint" /> : <span className="text-muted">unknown</span>}</Fact>
-            <Fact term="Quote mint">{m ? <Address value={m.quoteMint} label="Quote mint" /> : <span className="text-muted">unknown</span>}</Fact>
-            <Fact term="Pool created (CoinGecko)">
+            <Fact term={<><GlossaryTerm id="mint">Coin ID</GlossaryTerm> (mint)</>}>{m ? <Address value={m.baseMint} label="Token mint" /> : <span className="text-muted">unknown</span>}</Fact>
+            <Fact term={`${q} ID (quote mint)`}>{m ? <Address value={m.quoteMint} label="Quote mint" /> : <span className="text-muted">unknown</span>}</Fact>
+            <Fact term="Created (CoinGecko)">
               {d.universePool?.poolCreatedAt ? (
                 <Num r={uRef("/poolCreatedAt", "Pool created at (CoinGecko pool_created_at)", d.universePool.poolCreatedAt, "iso")} />
+              ) : createdR ? (
+                <Num r={createdR} />
               ) : (
                 <span className="text-muted">n/a</span>
               )}
@@ -537,11 +686,11 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
               {m?.origin ? (
                 <span>
                   {m.origin.kind === "pumpswap-user"
-                    ? "PumpSwap pool created by a wallet (the creator holds the LP)"
+                    ? "PumpSwap pot created by a wallet (the creator holds the LP)"
                     : m.origin.kind === "pumpfun-canonical"
                       ? "pump.fun migration (migration LP is burned)"
                       : m.origin.kind === "damm-v2"
-                        ? "Meteora DAMM v2 pool (liquidity in position NFTs)"
+                        ? "Meteora DAMM v2 pot (liquidity in position NFTs)"
                         : "unknown"}
                   {m.origin.creator ? (
                     <span className="block text-muted">
@@ -552,9 +701,6 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
               ) : (
                 <span className="text-muted">not read yet</span>
               )}
-            </Fact>
-            <Fact term="Name (CoinGecko, untrusted text)">
-              <UntrustedText value={name} />
             </Fact>
           </dl>
           <p className="mt-6">
@@ -568,6 +714,51 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
             </a>
           </p>
         </Section>
+
+        <details id="proof" className="group rounded-md border border-line-strong bg-surface">
+          <summary className="flex cursor-pointer list-none items-start justify-between gap-4 rounded-md p-5 hover:bg-surface-2 sm:p-6 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="face block text-title font-semibold">The proof — for auditors and developers</span>
+              <span className="human mt-1 block max-w-measure text-small text-muted">
+                The pot read from Solana next to CoinGecko&rsquo;s figure, and every follow-up file for this pot.
+              </span>
+            </span>
+            <span aria-hidden="true" className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill border border-line-strong motion-safe:transition-transform motion-safe:duration-200 group-open:rotate-180">
+              <svg width="12" height="8" viewBox="0 0 12 8">
+                <path d="M1 1.5 L6 6.5 L11 1.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </summary>
+          <div className="flex flex-col gap-14 border-t border-line px-4 pt-2 pb-8 sm:px-6">
+            <Section
+              id="now"
+              index="03"
+              title="On Solana against CoinGecko"
+              lede="The pot's SOL or USDC account read from Solana, next to the reserve CoinGecko reports. Tripwire reads both only when it writes an alert or its follow-up readings, so this is the newest such reading, not a live value."
+            >
+              <PoolNow d={d} newest={newest} />
+            </Section>
+
+            <Section id="cases" index="04" title="Follow-up files" lede="One follow-up file per wallet that took money out of this pot. It holds that wallet's removals here, anything put back, and how its state changed.">
+              {d.cases.length ? (
+                <div className="flex flex-col gap-6">
+                  <ul className="face flex flex-wrap gap-x-5 gap-y-1.5 text-small text-muted">
+                    {(["open", "escalated", "refilled", "closed"] as const).map((st) => (
+                      <li key={st} className="inline-flex items-center gap-1.5">
+                        <CaseGlyph state={st} /> {CASE_WORD[st]}
+                      </li>
+                    ))}
+                  </ul>
+                  {d.cases.map((c) => (
+                    <CaseView key={c.id} c={c} packs={d.packs} alertIds={alertIds} alertSeverity={alertSeverity} quoteSymbol={q} nowMs={d.nowMs} />
+                  ))}
+                </div>
+              ) : (
+                <Empty title="No follow-up file for this pot" body="A follow-up file opens when a removal confirmed on Solana is recorded for a wallet in this pot." />
+              )}
+            </Section>
+          </div>
+        </details>
       </div>
       <ReceiptSheet receipts={shared} />
     </article>
@@ -636,7 +827,7 @@ function Reading({ title, source, children }: { title: string; source: string; c
   );
 }
 
-function Fact({ term, children }: { term: string; children: ReactNode }) {
+function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt>
@@ -664,7 +855,7 @@ function Invalid() {
         <p className="mt-2 text-muted">Pool pages are addressed by the pool account&rsquo;s base58 address.</p>
         <p className="mt-5 text-small font-semibold">
           <Link href="/#feed" className="face link inline-flex items-center gap-1">
-            Removals caught <ArrowRight size={12} />
+            Money taken out, last 24 hours <ArrowRight size={12} />
           </Link>
         </p>
       </div>
@@ -684,20 +875,20 @@ function NeverWatched({ address }: { address: string }) {
       <div className="max-w-measure text-lead text-muted">
         <p>
           <span className="ledger text-body text-ink [overflow-wrap:anywhere]">{address}</span> is not in the watch list and has no alert, case or check in the record.
-          Tripwire watches about 100 busy PumpSwap and Meteora DAMM v2 pools, picked from CoinGecko each run. No record is not a clean bill: it means
+          Tripwire watches the busiest new trading pots on two Solana exchanges (PumpSwap and Meteora DAMM v2), picked from CoinGecko&rsquo;s list each run. No record does NOT mean it is safe: it means
           this address was not looked at.
         </p>
-        <p className="mt-3 text-body">If this is a token mint rather than a pool, check the token instead: it lists every watched pool of that mint.</p>
+        <p className="mt-3 text-body">If this is a coin&rsquo;s ID (its mint address) rather than a pot, check the coin instead: it lists every watched pot of that coin.</p>
       </div>
       <ul className="face mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-5 text-small font-semibold">
         <li>
           <Link href={`/check?mint=${encodeURIComponent(address)}`} className="link inline-flex items-center gap-1">
-            Check it as a token <ArrowRight size={12} />
+            Check it as a coin <ArrowRight size={12} />
           </Link>
         </li>
         <li>
           <Link href="/#feed" className="link inline-flex items-center gap-1">
-            Removals caught <ArrowRight size={12} />
+            Money taken out, last 24 hours <ArrowRight size={12} />
           </Link>
         </li>
         <li>

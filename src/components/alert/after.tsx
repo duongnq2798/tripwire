@@ -65,11 +65,17 @@ export function RemoverActivity({ a, nowMs }: { a: AlertFile; nowMs: number }) {
         <>
           <p className="face font-semibold">n/a, not counted.</p>
           <p className="text-small">
-            <span className="face block text-caption text-muted">Reason, as of the start of the run that wrote the alert ({utcDateTime(a.createdAt)})</span>
+            <span className="face block text-caption text-muted">
+              Reason, as of the start of the run that wrote the alert (
+              <Num r={alertRec(a, "/createdAt", "Start of the run that wrote the alert", a.createdAt, "iso")}>{utcDateTime(a.createdAt)}</Num>)
+            </span>
             <Num r={reason}>{reason && typeof reason.value === "string" ? humanizeIsoInText(reason.value) : undefined}</Num>
           </p>
           {reasonEnd !== null && nowMs > reasonEnd ? (
-            <p className="text-small text-muted">That window has since closed ({utcDateTime(reasonEnd)}). The alert is never edited, so its answer stays n/a.</p>
+            <p className="text-small text-muted">
+              That window has since closed (
+              <Num r={reason}>{utcDateTime(reasonEnd)}</Num>). The alert is never edited, so its answer stays n/a.
+            </p>
           ) : null}
           <p className="text-small text-muted">Rule R4 treats this as unknown, never as &ldquo;not sold&rdquo;.</p>
         </>

@@ -14,10 +14,12 @@ export function SiteHeader() {
     <header className="border-b border-line bg-bg">
       <div className="border-b border-line bg-surface-2">
         <p className="ledger mx-auto flex h-7 max-w-frame items-center px-4 text-[0.6875rem] text-muted sm:px-6">
-          <span className="proof-wide">
-            Rules frozen in policy {policy.version} · every number opens its receipt · each run is hash-chained ·{" "}
+          <span className="proof-wide" title={`Rules frozen in policy ${policy.version} · every number opens its receipt · each run is hash-chained`}>
+            Fixed public rules · every number links to its source · records can&rsquo;t be edited later ·{" "}
           </span>
-          <span className="proof-narrow">Policy {policy.version} · receipts · </span>
+          <span className="proof-narrow" title={`Policy ${policy.version} · receipts · hash-chained`}>
+            Fixed rules · sourced numbers ·{" "}
+          </span>
           <Link href="/limits" className="link ml-1 inline-flex items-center gap-1 text-ink">
             what it cannot see <ArrowRight size={11} />
           </Link>

@@ -35,7 +35,7 @@ describe("alert order", () => {
 describe("rule names", () => {
   it("uses the published vocabulary, never 'verified' or 'drain'", () => {
     for (const t of Object.values(RULE_TITLE)) expect(t).not.toMatch(/verified|drain|pull|rug|scam/i);
-    expect(RULE_TITLE.V).toBe("Checked on Solana");
+    expect(RULE_TITLE.V).toBe("Confirmed on Solana");
   });
   it("rewrites the agent's internal rule names in a rule list", () => {
     expect(ruleListText("R1 PULL, R2 DRAIN, R3 REPEAT REMOVER")).toBe("R1 a large share removed, R2 most of the pool withdrawn, R3 the same address again");

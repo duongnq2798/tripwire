@@ -57,7 +57,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     term: "Liquidity removal",
     aliases: ["removal", "withdrawal", "money taken out"],
     plain: "Someone takes money out of the pot.",
-    analogy: "The counter's owner takes the cash out of the drawer.",
+    analogy: "The counter's owner takes the money out of the drawer.",
     technical: "A CoinGecko liquidity_events row of kind remove, checked against the Solana transaction.",
   },
   {

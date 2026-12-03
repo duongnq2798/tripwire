@@ -34,9 +34,9 @@ function siteBase(): URL {
 
 export const metadata: Metadata = {
   metadataBase: siteBase(),
-  title: { default: "Tripwire: liquidity removals on new Solana pools, with receipts", template: "%s · Tripwire" },
+  title: { default: "Tripwire: money pulled out of new Solana coins, with receipts", template: "%s · Tripwire" },
   description:
-    "An unattended agent, scheduled every 15 minutes, that catches liquidity removed from PumpSwap and Meteora DAMM v2 pools, checks each one against the Solana transaction and posts it with a receipt for every number. Data by CoinGecko API.",
+    "A program that runs on its own every 15 minutes (not real-time). It catches money taken out of new coins' trading pots on Solana (PumpSwap and Meteora DAMM v2), confirms each removal on Solana's public ledger and shows where every number comes from. Data by CoinGecko API.",
 };
 
 export const viewport: Viewport = {

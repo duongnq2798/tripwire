@@ -1,0 +1,86 @@
+/*
+ * The cash drawer of a currency-exchange counter, in two states. Only transform and opacity move, driven by the
+ * figure's data-state, so the change is interruptible (a transition, not a keyframe). Reduced motion: nothing
+ * travels; every change is a 120 ms crossfade and the final state is the same.
+ */
+
+.pd-figure {
+  --pd-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pd-cash,
+.pd-ghost,
+.pd-out-g,
+.pd-left {
+  transition-property: transform, opacity;
+  transition-timing-function: var(--pd-ease);
+}
+
+/* The SOL stack: lifts out of the drawer and fades. Exit (back to "before") is quicker and plainer. */
+.pd-cash {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition-duration: 300ms;
+}
+[data-state="after"] .pd-cash {
+  transform: translateY(-64px);
+  opacity: 0;
+  transition-duration: 620ms;
+}
+
+/* The empty space where the cash was: a dashed outline that appears once the cash has gone. */
+.pd-ghost {
+  opacity: 0;
+  transition-duration: 200ms;
+}
+[data-state="after"] .pd-ghost {
+  opacity: 1;
+  transition-duration: 360ms;
+  transition-delay: 260ms;
+}
+
+/* "Taken out": the arrow and its label rise with the cash. */
+.pd-out-g {
+  opacity: 0;
+  transform: translateY(10px);
+  transition-duration: 200ms;
+}
+[data-state="after"] .pd-out-g {
+  opacity: 1;
+  transform: translateY(0);
+  transition-duration: 480ms;
+  transition-delay: 120ms;
+}
+
+/* Cash left to pay sellers: a full bar that shrinks to a sliver (scaleX from the left edge). */
+.pd-left {
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+  transition-duration: 320ms;
+}
+[data-state="after"] .pd-left {
+  transform: scaleX(0.015);
+  transition-duration: 720ms;
+  transition-delay: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-cash,
+  .pd-ghost,
+  .pd-out-g,
+  .pd-left,
+  [data-state="after"] .pd-cash,
+  [data-state="after"] .pd-ghost,
+  [data-state="after"] .pd-out-g,
+  [data-state="after"] .pd-left {
+    transition: opacity 120ms linear;
+    transition-delay: 0ms;
+  }
+  [data-state="after"] .pd-cash {
+    transform: none;
+  }
+  .pd-out-g,
+  [data-state="after"] .pd-out-g {
+    transform: none;
+  }
+}

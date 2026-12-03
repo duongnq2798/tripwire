@@ -78,7 +78,7 @@ const MINT_PARAM = [
   {
     type: "text",
     name: "mint",
-    label: "Token mint address",
+    label: "Coin ID (mint address)",
     required: true,
     pattern: MINT_PATTERN,
     patternDescription: "A Solana token mint address (base58, 32 to 44 characters)",
@@ -102,16 +102,16 @@ export interface ActionCard {
 }
 
 const READ_ONLY = "Read-only: nothing to sign, no transaction is ever returned.";
-const NOT_PROOF = "A removal of liquidity is not proof of wrongdoing.";
+const NOT_PROOF = "Taking money out is not proof of wrongdoing; Tripwire shows what happened, not why.";
 
 /** GET /api/actions/tripwire: the card a Blink client shows. */
 export function actionCard(origin: string): ActionCard {
   return {
     type: "action",
     icon: `${origin}${ACTION_ICON_PATH}`,
-    title: "Tripwire: has liquidity left this token's pools?",
+    title: "Tripwire: has money been pulled out of this coin's pots?",
     description:
-      "Paste a token mint. Tripwire answers from what its agent already recorded: liquidity removals in the last 24 hours on the PumpSwap and Meteora DAMM v2 pools it watches, each checked on Solana. " +
+      "Paste a coin's ID (its mint address). Tripwire answers from what its agent already recorded: money taken out (liquidity removals) in the last 24 hours on the PumpSwap and Meteora DAMM v2 pools it watches, each confirmed on Solana. " +
       `Scheduled every 15 minutes, not real-time. ${READ_ONLY} ${NOT_PROOF} ${ATTRIBUTION}.`,
     label: "Check",
     links: {
@@ -135,7 +135,7 @@ export function summaryText(s: ActionSummaryInput): { title: string; description
   const tail = `Scheduled every 15 minutes, not real-time${s.asOfSlot ? `; last run ${s.asOfSlot.slice(11)} UTC` : ""}. ${NOT_PROOF} ${ATTRIBUTION}.`;
   if (!s.watched) {
     const title = "Tripwire does not watch this token's pools";
-    const description = `Mint ${truncateMiddle(s.mint)} has no PumpSwap or Meteora DAMM v2 pool among the busy pools Tripwire watches, so it has no record either way. No record is not a clean bill: see the limits. ${tail}`;
+    const description = `Mint ${truncateMiddle(s.mint)} has no PumpSwap or Meteora DAMM v2 pool among the busy pools Tripwire watches, so it has no record either way. No record does NOT mean the coin is safe: see the limits. ${tail}`;
     return { title, description, message: title };
   }
   const n = s.removals.length;
@@ -155,11 +155,11 @@ export function summaryText(s: ActionSummaryInput): { title: string; description
   const unverified = s.removals.filter((r) => r.status === "unverified").length;
   if (pending || unverified) {
     parts.push(
-      [`${verified.length} checked on Solana`, pending ? `${pending} waiting for the Solana RPC` : null, unverified ? `${unverified} not confirmed on Solana (not alerted)` : null]
+      [`${verified.length} confirmed on Solana`, pending ? `${pending} waiting for the Solana RPC` : null, unverified ? `${unverified} not confirmed on Solana (not alerted)` : null]
         .filter(Boolean)
         .join(", ") + ".",
     );
-  } else parts.push(n === 1 ? "Checked on Solana." : `All ${n} checked on Solana.`);
+  } else parts.push(n === 1 ? "Confirmed on Solana." : `All ${n} confirmed on Solana.`);
   parts.push(`${plural(s.openCases, "open case")}. Shares are Tripwire computations from each transaction's vault balances.`);
   return { title, description: `${parts.join(" ")} ${tail}`, message: title };
 }

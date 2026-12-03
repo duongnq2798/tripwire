@@ -167,11 +167,18 @@ describe("short display strings", () => {
 });
 
 describe("factChips", () => {
-  it("gives PQC three chips, each on its receipt", () => {
-    const chips = factChips(alertFacts(pqc, { aftermath: [pqcAf] }));
-    expect(chips.map((c) => c.text)).toEqual(["Creator took it out", "Pot was 35 min old", "Price fell >99.9%"]);
-    expect(chips.map((c) => c.kind)).toEqual(["creator-removed", "pot-age", "price"]);
+  it("gives PQC three chips, each on its receipt; an emptied pot names what is left, not a quoted price", () => {
+    const f = alertFacts(pqc, { aftermath: [pqcAf] });
+    const chips = factChips(f);
+    expect(chips.map((c) => c.text)).toEqual(["Creator took it out", "Pot was 35 min old", "Almost nothing left"]);
+    expect(chips.map((c) => c.kind)).toEqual(["creator-removed", "pot-age", "pot-empty"]);
     expect(chips[0].r.id).toBe("e51");
+    expect(chips[2].r).toBe(f.leftShare);
+  });
+  it("shows the price chip when money is still in the pot (BEAST, 31% taken)", () => {
+    const chips = factChips(alertFacts(beast));
+    expect(chips.find((c) => c.kind === "pot-empty")).toBeUndefined();
+    expect(chips.find((c) => c.kind === "price")?.text).toBe("Price rose 7%");
   });
 });
 

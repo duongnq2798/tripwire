@@ -147,7 +147,7 @@ export function VerifyRun({
             <circle cx="5" cy="5" r="1.6" fill="currentColor" />
             <circle cx="13" cy="5" r="1.6" fill="currentColor" />
           </svg>
-          {busy ? "Verifying…" : phase === "idle" ? "Verify in your browser" : "Verify again"}
+          {busy ? "Checking…" : phase === "idle" ? "Double-check it yourself" : "Check again"}
         </button>
         <label className="face inline-flex items-center gap-2 text-small text-muted">
           Walk back

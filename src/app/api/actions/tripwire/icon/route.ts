@@ -90,11 +90,11 @@ export async function GET(req: Request) {
   const nowMs = Date.now();
   const mint = (new URL(req.url).searchParams.get("mint") ?? "").trim();
   let lines: Line[] = [];
-  let headline: [string, string] = ["Has liquidity left", "this token’s pools?"];
+  let headline: [string, string] = ["Money pulled out", "of this coin’s pots?"];
   try {
     if (mint && !mintProblem(mint)) {
       const d = await checkMint(mint, nowMs);
-      headline = ["Liquidity removals,", d.watched ? "last 24 hours" : "not watched"];
+      headline = ["Money taken out,", d.watched ? "last 24 hours" : "not watched"];
       lines = d.pools.slice(0, 6).map((p) => {
         const rs = d.removals.filter((r) => r.pool === p.address);
         return {

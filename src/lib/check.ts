@@ -345,8 +345,8 @@ export function toApiResponse(d: CheckData, abs: (u: string) => string, cleanNam
       "sharePct = 100 * (1 - quoteVault.post / quoteVault.pre) from the removal transaction's own token balances (Tripwire computation). quoteRemovedUsd and severity are Tripwire computations, not CoinGecko fields.",
       d.watched
         ? "Only PumpSwap and Meteora DAMM v2 pools in Tripwire's universe are covered; other pools of this token are not watched."
-        : "Tripwire does not watch any pool of this mint, so it has no record either way. No record is not a clean bill.",
-      "A removal of liquidity is not proof of wrongdoing.",
+        : "Tripwire does not watch any pool of this mint, so it has no record either way. No record does NOT mean the coin is safe.",
+      "Taking money out is not proof of wrongdoing; Tripwire shows what happened, not why.",
     ],
     attribution: "Data by CoinGecko API",
     attributionUrl: "https://www.coingecko.com/en/api",

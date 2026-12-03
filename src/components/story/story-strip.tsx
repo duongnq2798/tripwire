@@ -4,14 +4,12 @@ import { Address } from "@/components/address";
 import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
 import { UntrustedText } from "@/components/untrusted-text";
-import { changeWords, plainDuration, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
+import { ALMOST_NOTHING_LEFT_PCT, changeWords, plainDuration, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
 import { findRow } from "@/lib/receipts";
 import { utcTime } from "@/lib/time";
 
 const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** Below this share of the pot left, the After cell says "almost nothing left". */
-const ALMOST_NOTHING_PCT = 1;
 
 /**
  * The coin's name as its creator typed it: the pool name without its " / SOL" (or " / USDC") suffix. Untrusted:
@@ -67,6 +65,9 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
   const now = n(f.moneyLeft?.value);
   const left = n(f.leftShare?.value);
   const sameWallet = f.creatorIsRemover?.value === true;
+  // With almost nothing left, a quoted price says little (a withdrawal takes both halves, so it barely moves, and
+  // nothing can be sold at it): the After cell names what is left first and qualifies the price.
+  const emptied = now !== null && left !== null && left < ALMOST_NOTHING_LEFT_PCT;
 
   return (
     <section aria-label={title ?? "What happened, step by step"} className={className}>
@@ -170,10 +171,14 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
               <Num r={f.shareWords} label="Share taken, in plain words" className="face whitespace-nowrap">
                 {words}
               </Num>{" "}
-              of its {q} (<Num r={f.share} label={`Share of the pot's ${q} side taken`} />
+              of its <GlossaryTerm id="sol-side">{q}</GlossaryTerm>{" "}
+              <span className="whitespace-nowrap">
+                (<Num r={f.share} label={`Share of the pot's ${q} side taken`} />
+                {usd !== null ? "," : null}
+              </span>
               {usd !== null ? (
                 <>
-                  ,{" "}
+                  {" "}
                   <Num r={f.dollarsOut} label="Dollars taken out">
                     {shortUsd(usd)}
                   </Num>
@@ -192,9 +197,29 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
         </Cell>
 
         <Cell step="Step 3:" tone="after" label="After">
+          {now !== null && left !== null ? (
+            left < ALMOST_NOTHING_LEFT_PCT ? (
+              <>
+                Almost nothing left in this pot to sell into:{" "}
+                <Num r={f.moneyLeft} label={`${q} in the pot now`}>
+                  {shortAmount(now, q)}
+                </Num>
+                .
+              </>
+            ) : (
+              <>
+                <Num r={f.leftShare} label="Share of the pot still there" /> of the pot&rsquo;s {q} is still there (
+                <Num r={f.moneyLeft} label={`${q} in the pot now`}>
+                  {shortAmount(now, q)}
+                </Num>
+                ).
+              </>
+            )
+          ) : null}
           {pb !== null && pa !== null ? (
             <>
-              Price{" "}
+              {now !== null && left !== null ? " " : null}
+              {emptied ? "Quoted price" : "Price"}{" "}
               <Num r={f.priceBefore} label="Price before the removal">
                 {shortUsd(pb)}
               </Num>{" "}
@@ -214,30 +239,10 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
                   </span>
                 </>
               ) : null}
-              .{" "}
+              {emptied ? ", which means little with an empty pot." : "."}
             </>
           ) : null}
-          {now !== null && left !== null ? (
-            left < ALMOST_NOTHING_PCT ? (
-              <>
-                Almost nothing left in this pot to sell into:{" "}
-                <Num r={f.moneyLeft} label={`${q} in the pot now`}>
-                  {shortAmount(now, q)}
-                </Num>
-                .
-              </>
-            ) : (
-              <>
-                <Num r={f.leftShare} label="Share of the pot still there" /> of the pot&rsquo;s {q} is still there (
-                <Num r={f.moneyLeft} label={`${q} in the pot now`}>
-                  {shortAmount(now, q)}
-                </Num>
-                ).
-              </>
-            )
-          ) : pb === null || pa === null ? (
-            <>No later reading of this pot is on record.</>
-          ) : null}
+          {(now === null || left === null) && (pb === null || pa === null) ? <>No later reading of this pot is on record.</> : null}
           {f.anythingPutBack?.value === false ? (
             <>
               {" "}

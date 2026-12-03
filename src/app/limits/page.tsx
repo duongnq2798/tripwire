@@ -6,7 +6,9 @@ import type { RunFile } from "../../../agent/types";
 import { Address } from "@/components/address";
 import { ArrowRight } from "@/components/icons";
 import { PolicyNum } from "@/components/policy-num";
+import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
+import { NotProof } from "@/components/story";
 import { getChainHead, getRun, listRuns, type RunIndexEntry } from "@/lib/data";
 import { buildHeartbeat, quantiles } from "@/lib/heartbeat";
 import { pv } from "@/lib/policy-receipt";
@@ -14,10 +16,11 @@ import { computed, fromRecord, type Receipt } from "@/lib/receipts";
 import { AGENT_WALLET, SCHEDULE_LABEL } from "@/lib/site";
 import { utcDateTime } from "@/lib/time";
 import { countOf, plural } from "@/lib/text";
+import { AnchorSentence } from "@/components/anchor-sentence";
 
 export const metadata: Metadata = {
   title: "Limits",
-  description: "What Tripwire cannot see: two DEXes, the busiest pools only, scheduled every 15 minutes (not real-time), public RPC limits, a call budget. A removal of liquidity is not proof of wrongdoing.",
+  description: "What Tripwire cannot see: two exchanges, the busiest pools only, every 15 minutes (not real-time), public server limits, a call budget. No record does NOT mean a coin is safe. Data by CoinGecko API.",
 };
 
 interface Loaded {
@@ -59,14 +62,6 @@ async function load(): Promise<Loaded | null> {
   }
 }
 
-/** Limit 09's title follows the chain head's anchor state (it must not say "not started" once memos are sent). */
-const ANCHOR_TITLE: Record<string, string> = {
-  anchored: "Solana anchoring covers runs, not readings",
-  pending: "The last Solana anchor is pending",
-  failed: "The last Solana anchor failed",
-  "not-configured": "Solana anchoring has not started",
-};
-
 // Navigations into this page wait for the server. Its cached render has a 60 s stale time, which Next keeps
 // out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
@@ -107,24 +102,26 @@ export default async function LimitsPage() {
           What Tripwire cannot see
         </h1>
         <p className="mt-4 max-w-measure text-lead">
-          Every instrument has a range. This is where Tripwire&rsquo;s range stops, in plain words, with the measured numbers where there are any. If something here is wrong, the footer has a link to say so.
+          Tripwire sees only part of the market, and only every 15 minutes. This page says exactly where its view stops, in plain words, with the measured numbers where there are any. If something here is wrong, the footer has a link to say so.
         </p>
-        <p className="human mt-4 max-w-measure text-lead italic">A removal of liquidity is not proof of wrongdoing. Tripwire reports what a transaction did, never why.</p>
+        <p className="human mt-4 max-w-measure text-lead italic">
+          No record does NOT mean a <GlossaryTerm id="coin">coin</GlossaryTerm> is safe.
+        </p>
       </section>
 
       <ol className="flex flex-col border-t border-line">
-        <Limit n="01" title="Two DEXes, two quote tokens">
-          It watches PumpSwap and Meteora DAMM v2 pools paired with SOL or USDC, nothing else. Raydium, Orca, Meteora DLMM, other launchpads and token-to-token pools are not watched.
+        <Limit n="01" title="Two exchanges, paid in SOL or USDC">
+          It watches trading <GlossaryTerm id="pool">pots</GlossaryTerm> on two <GlossaryTerm id="exchanges">exchanges</GlossaryTerm>, PumpSwap and Meteora DAMM v2, paired with <GlossaryTerm id="sol">SOL</GlossaryTerm> or USDC, nothing else. Raydium, Orca, Meteora DLMM, other launchpads and token-to-token pools are not watched.
         </Limit>
 
         <Limit n="02" title="Only the busiest pools of those two">
           The watch list comes from CoinGecko&rsquo;s megafilter: reported reserve at least <PolicyNum v={pv("/scope/universe/reserveUsdMin", "Universe: minimum reported reserve, in USD", "usd")} /> and 24-hour volume at least{" "}
-          <PolicyNum v={pv("/scope/universe/volume24hUsdMin", "Universe: minimum 24-hour volume, in USD", "usd")} />. The last run watched <Num r={universe} /> pools. A token outside that list gets no answer at all, and no answer is not a clean bill.
+          <PolicyNum v={pv("/scope/universe/volume24hUsdMin", "Universe: minimum 24-hour volume, in USD", "usd")} />. The last run watched <Num r={universe} /> pools. A coin outside that list gets no answer at all. No record does NOT mean the coin is safe: Tripwire simply does not watch it.
         </Limit>
 
         <Limit n="03" title="Small removals and old history">
           Removals reported at <PolicyNum v={pv("/scope/minEventVolumeUsd", "Minimum CoinGecko event volume fetched, in USD", "usd")} /> or less are not fetched. CoinGecko&rsquo;s liquidity-events history for these pools starts in mid-2026 (Tripwire&rsquo;s first probe found nothing older than June). On its first scan of a pool Tripwire looks back only{" "}
-          <PolicyNum v={pv("/scope/backfillHours", "Look-back on a pool's first scan", "hours")} />, and labels what it finds there backfilled.
+          <PolicyNum v={pv("/scope/backfillHours", "Look-back on a pool's first scan", "hours")} />, and labels what it finds there <GlossaryTerm id="found-on-first-look">found on first look</GlossaryTerm>.
         </Limit>
 
         <Limit n="04" title="Scheduled every 15 minutes, not real-time">
@@ -140,7 +137,7 @@ export default async function LimitsPage() {
           <span className="mt-3 block">
             {q ? (
               <>
-                Measured from the removal&rsquo;s block time to the alert commit: median <Num r={median} />, 90th percentile <Num r={p90} />, over <Num r={n} /> {plural(countOf(n), "alert")}. Backfilled alerts are not counted.
+                Measured from the removal&rsquo;s block time to the alert commit: median <Num r={median} />, 90th percentile <Num r={p90} />, over <Num r={n} /> {plural(countOf(n), "alert")}. Alerts found on first look (backfilled) are not counted.
               </>
             ) : (
               <>Measured latency: n/a, not counted yet (no live, non-backfilled alert has been measured).</>
@@ -148,8 +145,8 @@ export default async function LimitsPage() {
           </span>
         </Limit>
 
-        <Limit n="05" title="Checked on Solana means one transaction, not a token">
-          &ldquo;Checked on Solana&rdquo; means the removal transaction matches the CoinGecko event: no error, the same signer, the pool program invoked, both vaults moved by the reported amounts. It says nothing about the token&rsquo;s code, holders or future. Severity is a Tripwire computation under the published{" "}
+        <Limit n="05" title="Confirmed on Solana means one transfer, not a coin">
+          &ldquo;Confirmed on Solana&rdquo; means the removal&rsquo;s transfer on Solana&rsquo;s public ledger matches the CoinGecko event: no error, the same signer, the pool program invoked, both vaults moved by the reported amounts. It says nothing about the token&rsquo;s code, holders or future. Severity is a Tripwire computation under the published{" "}
           <Link href="/policy" className="link">
             policy
           </Link>
@@ -161,7 +158,7 @@ export default async function LimitsPage() {
         </Limit>
 
         <Limit n="07" title="Public RPC limits">
-          The agent reads transactions from the public Solana RPC, paced under <PolicyNum v={pv("/budget/rpcPerSecond", "Solana RPC pacing", "per-second")} />. When the RPC refuses or has not got the transaction yet, the removal waits as pending and is retried for up to{" "}
+          The agent reads transactions from a free public Solana server, paced under <PolicyNum v={pv("/budget/rpcPerSecond", "Solana RPC pacing", "per-second")} />. When that server is busy and says so (code 429), or has not got the transaction yet, the removal waits as pending and is retried for up to{" "}
           <PolicyNum v={pv("/verification/maxPendingRuns", "Retries before a pending check is left pending", "runs")} />
           {pendingNow ? (
             <>
@@ -181,7 +178,8 @@ export default async function LimitsPage() {
           . Pools not reached roll over to the next run, and the run file says which. Above <PolicyNum v={pv("/budget/circuitBreakerErrorRate", "CoinGecko error share that ends a run as degraded", "fraction-pct")} /> CoinGecko errors the run stops cleanly and is marked degraded.
         </Limit>
 
-        <Limit n="09" title={ANCHOR_TITLE[d?.anchor ?? ""] ?? "Solana anchoring has not started"}>
+        <Limit n="09" title={d?.anchor === "anchored" ? "Stamped on Solana covers runs, not readings" : "Runs are not yet stamped on Solana"}>
+          {d?.anchor === "anchored" ? null : <span className="face mb-2 block font-medium"><AnchorSentence /></span>}
           Every run is hash-chained to the one before. Each run is meant to put its hash on Solana mainnet in a Memo from the agent wallet <Address value={AGENT_WALLET} label="Agent wallet" />.{" "}
           {d?.anchor === "anchored" ? (
             <>
@@ -189,11 +187,11 @@ export default async function LimitsPage() {
               alert is tied to it only through the run record (by id and its decision), not by the alert&rsquo;s own hash.
             </>
           ) : d?.anchor === "pending" ? (
-            <>The last run&rsquo;s memo has not landed yet. Each run retries its own memo and up to 3 older ones from a queue that keeps the 16 newest unanchored runs (about 4 hours); a run that leaves the queue unanchored gets no memo of its own and is covered only through the hash chain of a later anchored run. Nothing on this site calls a run anchored until its memo lands.</>
+            <>Each run retries its own memo and up to 3 older ones from a queue that keeps the 16 newest unanchored runs (about 4 hours); a run that leaves the queue unanchored gets no memo of its own and is covered only through the hash chain of a later anchored run. Nothing on this site calls a run anchored until its memo lands.</>
           ) : d?.anchor === "failed" ? (
-            <>The last run&rsquo;s memo could not be sent; the run page shows the error. It is retried on later runs while it is among the 16 newest unanchored runs, and nothing on this site calls that run anchored.</>
+            <>The run page shows the send error. It is retried on later runs while it is among the 16 newest unanchored runs, and nothing on this site calls that run anchored.</>
           ) : (
-            <>That wallet is not funded yet, so no memo has been sent: runs read &ldquo;anchoring not configured&rdquo;, and nothing on this site calls them anchored.</>
+            <>No memo has been sent: runs read &ldquo;anchoring not configured&rdquo;, and nothing on this site calls them anchored.</>
           )}
         </Limit>
 
@@ -203,6 +201,11 @@ export default async function LimitsPage() {
 
         <Limit n="11" title="Addresses are not people">
           A remover is a public, pseudonymous address. Tripwire shows it with a link to Solscan and nothing else: no labels, no guesses about who it is or why it withdrew.
+        </Limit>
+
+        <Limit n="12" title="It shows what happened, not why">
+          <span className="block">Tripwire reports what a transfer did to a pot, with the proof, and gives no financial advice.</span>
+          <NotProof className="mt-2" />
         </Limit>
       </ol>
 
@@ -222,7 +225,7 @@ function Limit({ n, title, children }: { n: string; title: string; children: Rea
         {n}
       </span>
       <h2 className="face text-title font-semibold">{title}</h2>
-      <p className="max-w-measure">{children}</p>
+      <div className="max-w-measure">{children}</div>
     </li>
   );
 }

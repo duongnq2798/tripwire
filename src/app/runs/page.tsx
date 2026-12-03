@@ -14,9 +14,12 @@ import { getRun, listRuns, type IndexResult, type RunIndexEntry } from "@/lib/da
 import { buildHeartbeat, LATE_AFTER_MIN, MISSED_AFTER_MIN, quantiles, type Heartbeat } from "@/lib/heartbeat";
 import { computed, fromRecord, type Receipt } from "@/lib/receipts";
 import { pointer, runHref } from "@/lib/run-slot";
+import { ANCHOR_NOT_YET } from "@/lib/anchor-copy";
 import { AGENT_WALLET, REPO_URL, SCHEDULE_LABEL } from "@/lib/site";
 import { ago, slotMs, utcDateTime, utcDay, utcTime } from "@/lib/time";
 import { countOf, plural } from "@/lib/text";
+import { AnchorSentence } from "@/components/anchor-sentence";
+import { GlossaryTerm } from "@/components/glossary-term";
 
 export const metadata: Metadata = {
   title: "Runs",
@@ -63,7 +66,10 @@ export default async function RunsPage() {
         <h1 id="runs-title" className="face max-w-[22ch] text-h1 font-bold tracking-[-0.02em]">
           Every run, as it happened, gaps included.
         </h1>
-        <p className="human max-w-measure text-lead text-muted">
+        <p className="max-w-measure text-lead">
+          Tripwire is a program that runs on its own every 15 minutes, not in real time. This page shows whether it really did: every check it was due to make, including the ones it missed.
+        </p>
+        <p className="human max-w-measure text-muted">
           The agent keeps its own log in public: when each run was due, when it really started, what it read, what it found, and the hash that ties it to the run before. Open any run to check that hash in your browser.
         </p>
       </section>
@@ -90,12 +96,61 @@ function Body({ d }: { d: Extract<Loaded, { ok: true }> }) {
             : "Listed from the data directory (no index file yet)."}
         </p>
       ) : null}
+      <StatusLine d={d} />
       <Summary d={d} />
       <HeartbeatSection d={d} />
       <LatencySection d={d} />
       <RunTable d={d} />
       <Earlier d={d} />
     </>
+  );
+}
+
+/* ======================================================================
+ * Status line: one plain answer to "is it running?" before any tile.
+ * ==================================================================== */
+
+const STATUS_WORDS: Record<RunIndexEntry["status"], string> = {
+  OK: "finished normally",
+  DEGRADED: "finished, with some work left for the next run (degraded)",
+  FAILED: "failed",
+};
+
+function StatusLine({ d }: { d: Extract<Loaded, { ok: true }> }) {
+  const last = d.hb.lastRun!;
+  const lastRec = (ptr: string, label: string, value: string, unit: Receipt["unit"]) => fromRecord({ ref: last.ref, pointer: ptr, label, value, unit, recordHash: last.hash });
+  const finished = lastRec("/finishedAt", "Last run finished", last.finishedAt, "iso");
+  const byTrigger = lastRec("/trigger", "What started the last run", last.trigger, "text");
+  const ran = d.hb.counts.ok + d.hb.counts.degraded + d.hb.counts.failed;
+  const ranR = computed({ id: "status-ran", label: "Scheduled checks that ran (OK, degraded or failed)", value: ran, unit: "count", formula: `scheduled slots since the first run (${d.hb.firstSlot ?? "n/a"}) with a run record, at ${utcDateTime(d.nowMs)}`, inputs: [] });
+  const dueR = computed({ id: "status-due", label: "Scheduled checks due since the first run", value: d.hb.expected, unit: "count", formula: "scheduled slots (:07 :22 :37 :52 UTC) from the first run to now, not counting slots still due", inputs: [] });
+  const nextR = computed({ id: "status-next", label: "Next scheduled check", value: `${d.hb.nextSlot}:00Z`, unit: "iso", formula: `first schedule slot (:07 :22 :37 :52 UTC) after ${utcDateTime(d.nowMs)}`, inputs: [] });
+  const lat = latency(d.runs.items);
+  const anchored = last.anchorStatus === "anchored";
+  return (
+    <section aria-label="Is it running?" className="mt-6 rounded-md border border-line-strong bg-surface p-5 sm:p-6">
+      <p className="face text-title font-semibold [text-wrap:pretty]">
+        <Num r={byTrigger} className="face">
+          {last.trigger === "schedule" ? "Running on its own." : "The last run was started by hand."}
+        </Num>{" "}
+        The last check {STATUS_WORDS[last.status]}{" "}
+        <Num r={finished} className="face">
+          {ago(Date.parse(last.finishedAt), d.nowMs)}
+        </Num>{" "}
+        (<Num r={finished}>{utcTime(last.finishedAt)}</Num>); the next is due at <Num r={nextR}>{utcTime(slotMs(d.hb.nextSlot))}</Num>.
+      </p>
+      <p className="mt-2 max-w-measure text-body text-muted">
+        Since the first run, <Num r={ranR} /> of <Num r={dueR} /> scheduled checks ran.{" "}
+        {lat ? (
+          <>
+            Median time from a removal to its alert: <Num r={lat.median} />.{" "}
+          </>
+        ) : (
+          <>No removal has been caught live and timed yet. </>
+        )}
+        <AnchorSentence done={anchored} />
+      </p>
+    </section>
   );
 }
 
@@ -166,7 +221,7 @@ function Summary({ d }: { d: Extract<Loaded, { ok: true }> }) {
               median <Num r={lat.median} />
             </span>
             <span className="mt-1 block text-small text-muted">
-              p90 <Num r={lat.p90} /> over <Num r={lat.n} /> live alerts. Backfilled alerts are excluded.
+              p90 <Num r={lat.p90} /> over <Num r={lat.n} /> live alerts. Alerts <GlossaryTerm id="found-on-first-look">found on first look</GlossaryTerm> (backfilled) are excluded.
             </span>
           </>
         ) : (
@@ -188,12 +243,10 @@ function Summary({ d }: { d: Extract<Loaded, { ok: true }> }) {
             <>
               Last memo <Sig value={last.memoSig} label="Memo transaction" />.
             </>
-          ) : anchor === "not-configured" ? (
-            <>
-              Runs are hash-chained; the agent wallet <Address value={AGENT_WALLET} label="Agent wallet" /> is not funded yet, so no memo is sent.
-            </>
           ) : (
-            <>The last memo has not landed yet; it is retried on later runs.</>
+            <>
+              {ANCHOR_NOT_YET} Runs are hash-chained meanwhile; wallet <Address value={AGENT_WALLET} label="Agent wallet" />.
+            </>
           )}
         </span>
       </Stat>
@@ -238,7 +291,7 @@ function HeartbeatSection({ d }: { d: Extract<Loaded, { ok: true }> }) {
       <HeartbeatStrip hb={d.hb} />
       <p className="mt-3 text-caption text-muted">
         Late = started more than {LATE_AFTER_MIN} min after its slot. Missed = no record {MISSED_AFTER_MIN} min after it.{" "}
-        {d.hb.counts.anchored === 0 ? "No run carries an anchor cap yet: Solana anchoring has not started (agent wallet not funded)." : null}
+        {d.hb.counts.anchored === 0 ? `No tick carries a stamp cap yet. ${ANCHOR_NOT_YET}` : null}
       </p>
 
       <div className="mt-6 grid gap-4 rounded-md border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5">
@@ -359,7 +412,11 @@ function RunTable({ d }: { d: Extract<Loaded, { ok: true }> }) {
       id="table"
       title="Run records"
       aside={<>newest first · the latest {rows.length}</>}
-      lede="Tap any number for its receipt: the run file, the JSON pointer and the run's hash."
+      lede={
+        <>
+          Tap any number for its <GlossaryTerm id="receipt">receipt</GlossaryTerm>: the run file, the JSON pointer and the run&rsquo;s hash.
+        </>
+      }
     >
       <div className="face hidden grid-cols-[9rem_10rem_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_8.5rem] gap-x-5 border-b border-line-strong pb-2 text-caption font-semibold uppercase tracking-[0.08em] text-muted lg:grid" aria-hidden="true">
         <span>Slot · status</span>

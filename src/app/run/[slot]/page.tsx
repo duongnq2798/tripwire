@@ -7,7 +7,10 @@ import type { AlertFile, Finding, RunFile } from "../../../../agent/types";
 import { scheduledSlot } from "../../../../agent/schedule";
 import { Address, Sig } from "@/components/address";
 import { ArrowRight, CheckMark } from "@/components/icons";
+import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
+import { NotProof } from "@/components/story";
+import { ANCHOR_NOT_YET } from "@/lib/anchor-copy";
 import { SeverityBadge } from "@/components/severity-badge";
 import { UntrustedText } from "@/components/untrusted-text";
 import { Empty, Fact, Section, Stat, Tag } from "@/components/runs/bits";
@@ -21,6 +24,7 @@ import { computed, fromRecord, type Receipt } from "@/lib/receipts";
 import { parseSlotParam, pointer, runHref, runRefOf, slotParam } from "@/lib/run-slot";
 import { AGENT_WALLET, githubBlobUrl, REPO_URL } from "@/lib/site";
 import { slotMs, utcDateTime, utcDay, utcTime } from "@/lib/time";
+import { AnchorSentence } from "@/components/anchor-sentence";
 
 type Params = { params: Promise<{ slot: string }> };
 
@@ -153,7 +157,7 @@ function RunBody({ d, dataBase }: { d: Extract<Loaded, { kind: "run" }>; dataBas
       <section aria-labelledby="run-title" className="grid gap-x-14 gap-y-6 pt-5 pb-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:grid-rows-[auto_1fr] lg:pt-8">
         <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
           <p className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">
-            Run record · {utcDay(slotMs(run.slot))} · {run.attempt && run.attempt > 1 ? `re-run, attempt ${run.attempt}` : "scheduled slot"}
+            Run record · {utcDay(slotMs(run.slot))} · {run.attempt && run.attempt > 1 ? `re-run, attempt ${run.attempt}` : <>scheduled <GlossaryTerm id="slot">slot</GlossaryTerm></>}
           </p>
           <h1 id="run-title" className="face text-h1 font-bold tracking-[-0.02em]">
             The {utcTime(slotMs(run.slot))} run
@@ -167,29 +171,27 @@ function RunBody({ d, dataBase }: { d: Extract<Loaded, { kind: "run" }>; dataBas
           </p>
         </div>
 
-        <article aria-labelledby="verify-title" className="rounded-md border border-line-strong bg-surface p-5 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="verify-title" className="face text-title font-bold">
-              Verify this run
-            </h2>
-            <AnchorMark status={run.anchor?.status ?? "pending"} className="text-caption" />
-          </div>
-          <div className="mt-4">
-            <VerifyRun dataBase={dataBase} slot={run.slot} chain={chain} anchorStatus={run.anchor?.status ?? "pending"} memoSig={run.memoSig} isFirst={run.prevHash === null} />
-          </div>
-        </article>
-
         <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-2">
           <p className="max-w-measure text-lead">
-            It read <Num r={rec("/pools/scanned", "Pools scanned", run.pools.scanned, "count")} /> of <Num r={rec("/pools/universeSize", "Pools in the universe", run.pools.universeSize, "count")} /> watched pools with{" "}
-            <Num r={rec("/calls/coingecko/total", "CoinGecko API calls", run.calls.coingecko.total, "count")} /> CoinGecko calls and{" "}
-            <Num r={rec("/calls/rpc/total", "Solana RPC calls", run.calls.rpc.total, "count")} /> Solana RPC calls, and recorded{" "}
-            <Num r={computed({ id: `findings-${run.slot}`, label: "Findings in this run", value: run.findings.length, unit: "count", formula: "length of /findings", inputs: [] })} />{" "}
-            {run.findings.length === 1 ? "finding" : "findings"}, of which <Num r={computed({ id: `alerts-${run.slot}`, label: "Alerts posted by this run", value: run.alerts.length, unit: "count", formula: "length of /alerts", inputs: [] })} />{" "}
-            became {run.alerts.length === 1 ? "an alert" : "alerts"}.
+            In plain words: this run checked <Num r={rec("/pools/scanned", "Pools scanned", run.pools.scanned, "count")} /> of the <Num r={rec("/pools/universeSize", "Pools in the universe", run.pools.universeSize, "count")} /> watched{" "}
+            <GlossaryTerm id="pool">pots</GlossaryTerm> in <Num r={duration} />, decided on{" "}
+            <Num r={computed({ id: `findings-${run.slot}`, label: "Findings in this run", value: run.findings.length, unit: "count", formula: "length of /findings", inputs: [] })} /> {plural(run.findings.length, "removal", "removals")} of money, and posted{" "}
+            <Num r={computed({ id: `alerts-${run.slot}`, label: "Alerts posted by this run", value: run.alerts.length, unit: "count", formula: "length of /alerts", inputs: [] })} /> {plural(run.alerts.length, "alert", "alerts")}
+            {run.pending.length ? (
+              <>
+                ;{" "}
+                <Num r={computed({ id: `pending-${run.slot}`, label: "Removals left waiting for Solana (retried next run)", value: run.pending.length, unit: "count", formula: "length of /pending", inputs: [] })} />{" "}
+                {plural(run.pending.length, "removal waits", "removals wait")} for a retry
+              </>
+            ) : null}
+            .
+          </p>
+          <p className="text-small text-muted">
+            It used <Num r={rec("/calls/coingecko/total", "CoinGecko API calls", run.calls.coingecko.total, "count")} /> CoinGecko calls and{" "}
+            <Num r={rec("/calls/rpc/total", "Solana RPC calls", run.calls.rpc.total, "count")} /> Solana lookups.
           </p>
           <p className="human max-w-measure text-muted">
-            Each run writes one record and chains it to the one before by hash. Verify recomputes that hash and walks the chain back, in your browser, so you do not have to trust this site.
+            Each run&rsquo;s record carries the fingerprint of the run before, so nobody can edit an old one unnoticed. Verify re-downloads the records into your browser and checks those fingerprints, so you do not have to trust this site.
           </p>
           <p className="face flex flex-wrap gap-x-5 gap-y-1 text-small font-semibold">
             <a className="link inline-flex items-center gap-1" href={publicDataUrl(ref)} target="_blank" rel="noopener noreferrer">
@@ -237,21 +239,37 @@ function RunBody({ d, dataBase }: { d: Extract<Loaded, { kind: "run" }>; dataBas
                   <>
                     Memo <Sig value={run.memoSig} label="Memo transaction" /> from the agent wallet.
                   </>
-                ) : run.anchor?.status === "not-configured" ? (
-                  <>
-                    The run is hash-chained, but the agent wallet <Address value={AGENT_WALLET} label="Agent wallet" /> is not funded yet, so no memo was sent.
-                  </>
                 ) : (
-                  <>The memo has not landed yet; it is retried on later runs.</>
+                  <>
+                    <AnchorSentence /> The run is hash-chained meanwhile; wallet <Address value={AGENT_WALLET} label="Agent wallet" />.
+                  </>
                 )}
               </span>
             </Stat>
           </dl>
         </div>
+
+        <article aria-labelledby="verify-title" className="rounded-md border border-line-strong bg-surface p-5 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="verify-title" className="face text-title font-bold">
+              Verify this run
+            </h2>
+            <AnchorMark status={run.anchor?.status ?? "pending"} className="text-caption" />
+          </div>
+          <div className="mt-4">
+            <VerifyRun dataBase={dataBase} slot={run.slot} chain={chain} anchorStatus={run.anchor?.status ?? "pending"} memoSig={run.memoSig} isFirst={run.prevHash === null} />
+          </div>
+        </article>
       </section>
 
 
       <Findings d={d} rec={rec} />
+
+      <div className="mt-16 border-t-2 border-ink pt-6">
+        <p className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">The proof</p>
+        <h2 className="face mt-1 text-h2 font-bold">For auditors and developers</h2>
+        <p className="mt-2 max-w-measure text-small text-muted">What the run read, every call it made, what went wrong, and the fingerprints that chain it to the run before.</p>
+      </div>
       <Inputs run={run} />
       <Pools run={run} rec={rec} />
       <Calls run={run} rec={rec} />
@@ -285,12 +303,12 @@ function Findings({ d, rec }: { d: Extract<Loaded, { kind: "run" }>; rec: Rec })
         st ? (
           <>
             <Num r={rec("/stats/removalTxs", "Removal transactions seen", st.removalTxs, "count")} /> removal txs ·{" "}
-            <Num r={rec("/stats/verified", "Checked on Solana", st.verified, "count")} /> checked on Solana ·{" "}
+            <Num r={rec("/stats/verified", "Confirmed on Solana", st.verified, "count")} /> confirmed on Solana ·{" "}
             <Num r={rec("/stats/alreadyKnown", "Already decided in an earlier run", st.alreadyKnown, "count")} /> already known
           </>
         ) : null
       }
-      lede="Every removal decided in this run, alerted or not. Severity is a Tripwire computation under the published policy; a removal is not proof of wrongdoing."
+      lede="Every removal decided in this run, alerted or not. The level is a Tripwire computation under the published policy."
     >
       {run.findings.length === 0 ? (
         <Empty title="No findings in this run">No new removal transaction reached a decision. The run is still recorded and chained, so its silence can be checked too.</Empty>
@@ -301,6 +319,7 @@ function Findings({ d, rec }: { d: Extract<Loaded, { kind: "run" }>; rec: Rec })
           ))}
         </ol>
       )}
+      {run.findings.length ? <NotProof className="mt-4 max-w-measure" /> : null}
     </Section>
   );
 }
@@ -317,13 +336,13 @@ function FindingRow({ f, i, v, rec }: { f: Finding; i: number; v: AlertView | nu
         <p className="truncate font-medium">{v ? <UntrustedText value={v.poolName} /> : <Address value={f.pool} label="Pool" />}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
           <span>
-            tx <Sig value={f.txSig} label="Transaction" />
+            <span className="face">transfer ID</span> <Sig value={f.txSig} label="Transaction" />
           </span>
           {f.type !== "unverified" && v ? (
             <span className="inline-flex items-center gap-1 text-verified">
               <CheckMark size={12} />
-              <Num r={v.verification} className="text-verified">
-                checked on Solana
+              <Num r={v.verification} className="face text-verified">
+                confirmed on Solana
               </Num>
             </span>
           ) : null}
@@ -759,12 +778,12 @@ function Chain({ run, prev, next, rec }: { run: RunFile; prev: RunIndexEntry | n
               </>
             ) : run.anchor?.status === "not-configured" ? (
               <>
-                This is the memo the agent will send from <Address value={AGENT_WALLET} label="Agent wallet" /> once the wallet is funded. Until then, nothing about this run is on Solana.
+                {ANCHOR_NOT_YET} This is the memo the agent will send from <Address value={AGENT_WALLET} label="Agent wallet" />; until then, nothing about this run is on Solana.
               </>
             ) : (
               <>
-                Not sent yet (<Num r={rec("/anchor/attempts", "Memo attempts", run.anchor?.attempts ?? 0, "count")} /> attempts so far); retried on later runs while it is among the 16 newest unanchored runs.
-                {run.anchor?.lastError ? <span className="ledger block [overflow-wrap:anywhere]">{run.anchor.lastError}</span> : null}
+                {ANCHOR_NOT_YET} Tried <Num r={rec("/anchor/attempts", "Memo attempts", run.anchor?.attempts ?? 0, "count")} /> {plural(run.anchor?.attempts ?? 0, "time", "times")} so far; retried on later runs while it is among the 16 newest unanchored runs.
+                {run.anchor?.lastError ? <span className="ledger block [overflow-wrap:anywhere]">Technical: {run.anchor.lastError}</span> : null}
               </>
             )}
           </span>

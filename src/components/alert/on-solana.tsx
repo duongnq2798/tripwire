@@ -14,11 +14,11 @@ import { alertRec, ev } from "./records";
 const CHECK: Record<VerificationCheckId, { label: (a: AlertFile) => string; rows: string[] }> = {
   "tx-found": { label: () => "The transaction exists on Solana", rows: ["tx.slot"] },
   "meta-err-null": { label: () => "It succeeded (no program error)", rows: ["tx.err"] },
-  "signer-matches-tx-from": { label: () => "Its signer is the address CoinGecko names", rows: ["tx.signer", "event.txFrom"] },
+  "signer-matches-tx-from": { label: () => "Sent by the wallet CoinGecko names", rows: ["tx.signer", "event.txFrom"] },
   "program-invoked": { label: (a) => `It called the ${DEX_LABEL[a.pool.dex]} pool program`, rows: ["tx.program"] },
-  "base-vault-delta": { label: () => "The pool's token vault fell by CoinGecko's token amount", rows: ["baseVault.pre", "baseVault.post", "event.baseAmount"] },
-  "quote-vault-delta": { label: (a) => `The pool's ${a.pool.quoteSymbol} vault fell by CoinGecko's ${a.pool.quoteSymbol} amount`, rows: ["quoteVault.pre", "quoteVault.post", "event.quoteAmount"] },
-  "block-time": { label: () => "Its block time matches CoinGecko's timestamp", rows: ["tx.blockTime", "event.blockTimestamp"] },
+  "base-vault-delta": { label: () => "The pot's coin side fell by CoinGecko's coin amount", rows: ["baseVault.pre", "baseVault.post", "event.baseAmount"] },
+  "quote-vault-delta": { label: (a) => `The pot's ${a.pool.quoteSymbol} side fell by CoinGecko's ${a.pool.quoteSymbol} amount`, rows: ["quoteVault.pre", "quoteVault.post", "event.quoteAmount"] },
+  "block-time": { label: () => "Its time on Solana matches CoinGecko's timestamp", rows: ["tx.blockTime", "event.blockTimestamp"] },
 };
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {

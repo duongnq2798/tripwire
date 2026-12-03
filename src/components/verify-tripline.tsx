@@ -31,6 +31,10 @@ export function VerifyTripline({
   solid,
   mismatchLine,
   axis,
+  buttonLabel = "Double-check it yourself",
+  idleNote = "Your browser re-downloads the original records and proves nobody edited them.",
+  busyLabel = "Checking…",
+  againLabel = "Check again",
   className = "",
 }: {
   /** Base URL of the data branch files (raw GitHub URL, or this site's /data). */
@@ -42,6 +46,12 @@ export function VerifyTripline({
   mismatchLine?: ReactNode;
   /** Optional axis labels drawn directly under the line. */
   axis?: ReactNode;
+  /** Idle button text (default: the plain wording used on every page). */
+  buttonLabel?: string;
+  /** The line beside the idle button. */
+  idleNote?: string;
+  busyLabel?: string;
+  againLabel?: string;
   className?: string;
 }) {
   const [phase, setPhase] = useState<VerifyPhase>("idle");
@@ -103,11 +113,11 @@ export function VerifyTripline({
           <svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true">
             <path d="M1 3 H8 L10 8 H17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={verified ? undefined : "3 2"} />
           </svg>
-          {busy ? "Verifying…" : phase === "idle" ? "Verify in your browser" : "Verify again"}
+          {busy ? busyLabel : phase === "idle" ? buttonLabel : againLabel}
         </button>
         <p id={`vt-status-${alertId.slice(0, 8)}`} role="status" aria-live="polite" className="face min-h-5 text-small">
           {phase === "idle" ? (
-            <span className="text-muted">Re-hashes the stored evidence here, without trusting this site.</span>
+            <span className="text-muted">{idleNote}</span>
           ) : (
             <span className={phase === "match" ? "text-verified font-semibold" : phase === "mismatch" ? "text-fault font-semibold" : phase === "partial" ? "text-warning font-semibold" : "text-muted"}>
               {note}

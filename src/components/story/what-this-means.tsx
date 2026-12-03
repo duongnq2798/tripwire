@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
-import { shortAmount, type AlertFacts } from "@/lib/facts";
+import { ALMOST_NOTHING_LEFT_PCT, shortAmount, type AlertFacts } from "@/lib/facts";
 
 const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** Below this share of the pot left, the pot "holds almost nothing" (the bar would be a hairline). */
-const ALMOST_NOTHING_PCT = 1;
 
 /**
  * The neutral sentence that always follows the facts (never before them): what Tripwire does not claim.
@@ -30,7 +28,7 @@ export function WhatThisMeans({ facts, title = "What this means if you hold this
   const now = n(facts.moneyLeft?.value);
   const q = facts.quoteSymbol;
   let first: ReactNode;
-  if (left !== null && now !== null && left < ALMOST_NOTHING_PCT) {
+  if (left !== null && now !== null && left < ALMOST_NOTHING_LEFT_PCT) {
     first = (
       <>
         This <GlossaryTerm id="pool">pot</GlossaryTerm> now holds almost no {q}{" "}

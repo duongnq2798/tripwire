@@ -72,7 +72,8 @@ export function BigNumber({ facts, as: Tag = "p", className = "" }: { facts: Ale
           <>
             {usd !== null && amount !== null ? " · " : null}
             <Num r={share} label={`Share of the pot's ${quoteSymbol} side taken`} />{" "}
-            of the pot&rsquo;s <GlossaryTerm id="sol-side">{quoteSymbol} side</GlossaryTerm>, in one transaction
+            of the <GlossaryTerm id="pool">pot</GlossaryTerm>&rsquo;s <GlossaryTerm id="sol-side">{quoteSymbol} side</GlossaryTerm>, in one{" "}
+            <GlossaryTerm id="transaction">transaction</GlossaryTerm>
           </>
         ) : null}
       </p>

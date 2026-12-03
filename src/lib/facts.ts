@@ -346,7 +346,16 @@ export function changeWords(pct: number): string {
   return `rose ${cut(pct, pct < 10 ? 1 : 0)}%`;
 }
 
-export type ChipKind = "creator-removed" | "other-remover" | "pot-age" | "price";
+export type ChipKind = "creator-removed" | "other-remover" | "pot-age" | "price" | "pot-empty";
+
+/** Below this share of the pot left (pct), the pot "holds almost nothing": selling into it returns close to nothing. */
+export const ALMOST_NOTHING_LEFT_PCT = 1;
+
+/** True when the latest reading shows less than ALMOST_NOTHING_LEFT_PCT of the pot left. Null when unknown. */
+export function potAlmostEmpty(f: AlertFacts): boolean | null {
+  const left = num(f.leftShare);
+  return left === null ? null : left < ALMOST_NOTHING_LEFT_PCT;
+}
 
 export interface FactChip {
   kind: ChipKind;
@@ -356,14 +365,18 @@ export interface FactChip {
 }
 
 /**
- * Up to three chips that tell alerts apart: who took the money out (creator or not), how old the pot was, what the
- * price did. A chip whose fact is missing is left out. Pages can group a feed by `kind`.
+ * Up to three chips that tell alerts apart: who took the money out (creator or not), how old the pot was, and
+ * either that almost nothing is left in the pot or, when money is still there, what the price did. A quoted price
+ * means little once the pot is empty (a withdrawal takes both halves, so the quote barely moves, yet nothing can be
+ * sold at it), so for an emptied pot the chip names what is left instead. A chip whose fact is missing is left out.
+ * Pages can group a feed by `kind`.
  */
 export function factChips(f: AlertFacts): FactChip[] {
   const out: FactChip[] = [];
   if (f.creatorIsRemover?.value === true) out.push({ kind: "creator-removed", text: "Creator took it out", r: f.creatorIsRemover });
   else if (f.creatorIsRemover?.value === false) out.push({ kind: "other-remover", text: "Not the pot's creator", r: f.creatorIsRemover });
   if (f.potLifetime && typeof f.potLifetime.value === "number") out.push({ kind: "pot-age", text: `Pot was ${plainDuration(f.potLifetime.value)} old`, r: f.potLifetime });
-  if (f.priceChange && typeof f.priceChange.value === "number") out.push({ kind: "price", text: `Price ${changeWords(f.priceChange.value)}`, r: f.priceChange });
+  if (potAlmostEmpty(f) === true && f.leftShare) out.push({ kind: "pot-empty", text: "Almost nothing left", r: f.leftShare });
+  else if (f.priceChange && typeof f.priceChange.value === "number") out.push({ kind: "price", text: `Price ${changeWords(f.priceChange.value)}`, r: f.priceChange });
   return out;
 }

@@ -26,6 +26,7 @@
 import { alertHashPreimage, anchorMemo, canonicalJson, runHashPreimage } from "../../agent/act/canonical";
 import type { AlertFile, EvidenceRow, Finding, RunFile, StoredBody } from "../../agent/types";
 import { checkMemo, PUBLIC_SOLANA_RPC } from "./verify-run";
+import { utcDateTime } from "./time";
 
 export type VerifyPhase = "idle" | "fetching" | "hashing" | "comparing" | "match" | "partial" | "mismatch" | "unreachable";
 
@@ -377,7 +378,7 @@ export async function verifyAlert(base: string, alertId: string, onPhase: (p: Ve
   const anchorText = run.memoSig ? (anchorOk ? ", and the run's Solana memo" : "") : ". Not anchored on Solana yet.";
   const summary =
     outcome === "match"
-      ? `Matches: ${bodies.matched} of ${bodies.total} stored bodies, ${values.checked} values re-read from them, ${computedChecked} computations, and the decision in the hash-chained run record${anchorText}`
+      ? `Records unchanged since ${utcDateTime(alert.createdAt)}, when the alert was written. Matches: ${bodies.matched} of ${bodies.total} stored bodies, ${values.checked} values re-read from them, ${computedChecked} computations, and the decision in the hash-chained run record${anchorText}`
       : outcome === "partial"
         ? `Matches what could be checked: ${bodies.matched} bodies hash-checked, ${bodies.uncheckable} stored without raw text; values and the run record's decision agree${run.memoSig && anchorOk === null ? "; the Solana memo could not be read" : ""}`
         : `Does not match: ${checks.filter((c) => c.ok === false).map((c) => c.label.toLowerCase()).join(", ")}`;

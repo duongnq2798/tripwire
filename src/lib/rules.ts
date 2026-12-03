@@ -8,7 +8,7 @@ import type { RuleId } from "../../agent/types";
  * agent/policy/severity.ts RULE_NAME is the agent's internal upper-case label and is not shown.
  */
 export const RULE_TITLE: Readonly<Record<RuleId, string>> = {
-  V: "Checked on Solana",
+  V: "Confirmed on Solana",
   D0: "Two sources disagree",
   R1: "A large share removed",
   R2: "Most of the pool withdrawn",

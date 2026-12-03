@@ -5,6 +5,7 @@ import type { RuleId, Severity } from "../../../agent/types";
 import { Address, Hash } from "@/components/address";
 import { ArrowRight } from "@/components/icons";
 import { PolicyNum } from "@/components/policy-num";
+import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
 import { SeverityBadge, SeverityGlyph } from "@/components/severity-badge";
 import { listAlerts } from "@/lib/data";
@@ -16,7 +17,7 @@ import { countOf, plural } from "@/lib/text";
 
 export const metadata: Metadata = {
   title: `Policy ${policy.version}`,
-  description: "The published, versioned rules that turn a removal checked on Solana into an alert, with every threshold and the reason for it.",
+  description: "The published, versioned rules that turn a removal confirmed on Solana into an alert, with every threshold and the reason for it.",
 };
 
 const RULES: RuleId[] = ["V", "D0", "R1", "R2", "R3", "R4", "R5"];
@@ -56,6 +57,7 @@ export default async function PolicyPage() {
   const r1Share = pv("/rules/R1/minSharePct", "R1: minimum share of the quote vault removed", "pct");
   const r2Cum = pv("/rules/R2/cumulativeSharePct", "R2: compounded share within the window", "pct");
   const r2Single = pv("/rules/R2/singleTxSharePct", "R2: share removed in one transaction", "pct");
+  const ex = compoundExample();
 
   return (
     <main className="mx-auto w-full max-w-frame px-4 pb-16 sm:px-6">
@@ -69,7 +71,10 @@ export default async function PolicyPage() {
             The rules that turn a removal into an alert
           </h1>
           <p className="max-w-measure text-lead">
-            Tripwire decides with one published file, the same way on every run. The decision code reads no clock and no network, so any run can be replayed from its stored inputs and must give the same findings. Change a threshold and the version changes.
+            The rules look at one thing: how much of a <GlossaryTerm id="pool">pot&rsquo;s</GlossaryTerm> <GlossaryTerm id="sol-side">SOL (or USDC)</GlossaryTerm> was taken out, and by which <GlossaryTerm id="wallet">wallet</GlossaryTerm>. They are written down in advance, published, and applied the same way on every run.
+          </p>
+          <p className="max-w-measure text-small text-muted">
+            The decision code reads no clock and no network, so any run can be replayed from its stored inputs and must give the same findings. Change a threshold and the version changes.
           </p>
           <p className="human max-w-measure italic text-muted">Severity is the rule set&rsquo;s reading of a transaction. It says nothing about anyone&rsquo;s intent.</p>
         </div>
@@ -104,8 +109,38 @@ export default async function PolicyPage() {
         </aside>
       </section>
 
+      {/* What each level means, for someone who holds the coin (before any rule or formula). */}
+      <section aria-labelledby="levels-title" className="border-t border-line pt-8">
+        <h2 id="levels-title" className="face text-h2 font-bold">
+          What each level means if you hold the <GlossaryTerm id="coin">coin</GlossaryTerm>
+        </h2>
+        <p className="mt-2 max-w-measure text-small text-muted">Every alert carries one of three levels. They describe what a transfer did to the pot, never anyone&rsquo;s intent, and they are not advice.</p>
+        <div className="mt-6 overflow-hidden rounded-md border border-line-strong">
+          <div className="face hidden grid-cols-[10rem_minmax(0,1.1fr)_minmax(0,1fr)] gap-x-6 border-b border-line bg-surface-2 px-5 py-2.5 text-caption font-semibold uppercase tracking-[0.08em] text-muted md:grid" aria-hidden="true">
+            <span>Level</span>
+            <span>What it means for holders</span>
+            <span>When it is set</span>
+          </div>
+          <dl className="divide-y divide-line bg-surface">
+            <Level severity="NOTICE" means={<>A big part of the pot was taken out. Selling the coin into this pot now returns less than before.</>}>
+              At least <PolicyNum v={r1Share} /> of the pot&rsquo;s SOL or USDC, worth at least <PolicyNum v={pv("/rules/R1/minQuoteUsd", "R1: minimum quote side removed, in USD", "usd")} />, in one transfer (R1).
+            </Level>
+            <Level severity="WARNING" means={<>A big part was taken, and then the same wallet took more, or sold the coin soon after.</>}>
+              A notice raised one level: the same wallet removed again within <PolicyNum v={pv("/rules/R3/windowHours", "R3: window", "hours")} /> (R3), or sold the coin within{" "}
+              <PolicyNum v={pv("/rules/R4/windowMin", "R4: window after the removal", "minutes")} /> of the removal (R4).
+            </Level>
+            <Level severity="CRITICAL" means={<>The pot is basically empty. Selling the coin into it returns close to nothing.</>}>
+              <PolicyNum v={r2Single} /> or more taken in one transfer, or <PolicyNum v={r2Cum} /> or more by the same wallet within <PolicyNum v={pv("/rules/R2/windowHours", "R2: window for compounding", "hours")} /> (R2).
+            </Level>
+          </dl>
+        </div>
+        <p className="mt-3 max-w-measure text-small text-muted">
+          Money put back lowers the level again (R5). Other pots for the same coin, if any, are judged on their own.
+        </p>
+      </section>
+
       {/* Order of reading */}
-      <section aria-labelledby="order-title" className="border-t border-line pt-8">
+      <section aria-labelledby="order-title" className="mt-12 border-t border-line pt-8">
         <h2 id="order-title" className="face text-h2 font-bold">
           How one removal is read
         </h2>
@@ -168,7 +203,9 @@ export default async function PolicyPage() {
           </Rule>
           <Rule id="R2" effect="Trigger" severity={P.rules.R2.severity as Severity} name={RULE_TITLE.R2} fired={counts?.byRule.R2}>
             One transaction removes at least <PolicyNum v={r2Single} /> of the quote vault, or the same address&rsquo;s removals from the same pool within{" "}
-            <PolicyNum v={pv("/rules/R2/windowHours", "R2: window for compounding", "hours")} /> compound to at least <PolicyNum v={r2Cum} />. Compounded share = 100 × (1 − the product of (1 − each share)); it needs two or more removals.
+            <PolicyNum v={pv("/rules/R2/windowHours", "R2: window for compounding", "hours")} /> compound to at least <PolicyNum v={r2Cum} />. Compounding means each share is taken from what was left: <Num r={ex.first} className="font-semibold" /> taken, then{" "}
+            <Num r={ex.second} className="font-semibold" /> of what is left, is <Num r={ex.total} className="font-semibold" /> gone in total.{" "}
+            <span className="text-small text-muted">Compounded share = 100 × (1 − the product of (1 − each share)); it needs two or more removals.</span>
           </Rule>
           <Rule id="R3" effect="Raise" name={RULE_TITLE.R3} fired={counts?.byRule.R3}>
             The same address removes from the same pool at least <PolicyNum v={pv("/rules/R3/minRemovals", "R3: removals by the same address", "count")} /> times within{" "}
@@ -192,7 +229,7 @@ export default async function PolicyPage() {
           <h2 id="ladder-title" className="face text-h2 font-bold">
             Severity
           </h2>
-          <p className="mt-2 max-w-measure text-small text-muted">A flag on the kink, never the kink itself. Shape carries the level, so it reads without colour.</p>
+          <p className="mt-2 max-w-measure text-small text-muted">How each level is reached, rule by rule. Each level has its own mark (open, half-filled, filled), so it reads without colour.</p>
           <ol className="mt-5 flex flex-col gap-3">
             <Ladder severity="NOTICE">Set by R1.</Ladder>
             <Ladder severity="WARNING">R1 raised once by R3 or R4.</Ladder>
@@ -266,6 +303,41 @@ export default async function PolicyPage() {
 /* ======================================================================
  * Pieces
  * ==================================================================== */
+
+/**
+ * The worked example for compounding (two removals of half each): illustrative inputs, not observed data, and the
+ * total computed with the policy's own formula, so its receipt shows the arithmetic.
+ */
+function compoundExample(): { first: Receipt; second: Receipt; total: Receipt } {
+  const a = 50;
+  const b = 50;
+  const ex = (id: string, label: string, value: number) => computed({ id, label, value, unit: "pct", formula: "Illustrative value for the worked example (not observed data)", inputs: [] });
+  const first = ex("policy-example-first", "Worked example: first removal's share of the pot", a);
+  const second = ex("policy-example-second", "Worked example: second removal's share of what was left", b);
+  const total = computed({
+    id: "policy-example-total",
+    label: "Worked example: compounded share of the two removals",
+    value: 100 * (1 - (1 - a / 100) * (1 - b / 100)),
+    unit: "pct",
+    formula: `100 × (1 − (1 − first / 100) × (1 − second / 100)), policy ${policy.version} /rationale/R2`,
+    inputs: [first, second],
+  });
+  return { first, second, total };
+}
+
+function Level({ severity, means, children }: { severity: Severity; means: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-6 gap-y-2 px-4 py-4 sm:px-5 md:grid-cols-[10rem_minmax(0,1.1fr)_minmax(0,1fr)] md:items-baseline">
+      <dt>
+        <SeverityBadge severity={severity} />
+      </dt>
+      <dd className="face text-body font-medium md:contents">
+        <span className="block">{means}</span>
+        <span className="mt-1 block text-small font-normal text-muted md:mt-0">{children}</span>
+      </dd>
+    </div>
+  );
+}
 
 function Step({ n, kind, ids, title, children }: { n: string; kind: string; ids: string[]; title: string; children: ReactNode }) {
   return (
@@ -368,7 +440,7 @@ function ShareScale({ marks }: { marks: Array<{ v: ReturnType<typeof pv>; severi
       </div>
       <figcaption className="ledger mt-1 flex justify-between gap-4 text-[0.6875rem] text-muted">
         <span>nothing removed</span>
-        <span>the whole quote vault</span>
+        <span>the whole SOL or USDC side</span>
       </figcaption>
       <p className="mt-3 max-w-measure text-small text-muted">
         Share of the pool&rsquo;s SOL or USDC side removed, from the vault&rsquo;s balance before and after the transaction. R1 also needs enough value to leave; R3, R4 and R5 move the severity up or down afterwards.

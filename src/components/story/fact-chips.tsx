@@ -2,7 +2,7 @@ import { Num } from "@/components/receipt";
 import { factChips, type AlertFacts, type ChipKind } from "@/lib/facts";
 
 /** A glyph per chip kind, in the instrument's stroke language (1.5 px, 12 px box). Decorative: the words carry it. */
-function ChipGlyph({ kind }: { kind: ChipKind }) {
+function ChipGlyph({ kind, up }: { kind: ChipKind; up: boolean }) {
   const common = { width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": true, className: "shrink-0" } as const;
   switch (kind) {
     case "creator-removed":
@@ -22,10 +22,18 @@ function ChipGlyph({ kind }: { kind: ChipKind }) {
         </svg>
       );
     case "price":
-      // The tripline stepping down.
+      // The tripline stepping down, or up when the price rose: the glyph never contradicts the words.
       return (
         <svg {...common}>
-          <path d="M1 3.5h4.2L6.8 9H11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={up ? "M1 9h4.2L6.8 3.5H11" : "M1 3.5h4.2L6.8 9H11"} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "pot-empty":
+      // An empty pot: an open box with a hairline at the bottom.
+      return (
+        <svg {...common}>
+          <path d="M1.5 3v6.5h9V3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M3.5 8h5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" opacity="0.6" />
         </svg>
       );
   }
@@ -33,7 +41,7 @@ function ChipGlyph({ kind }: { kind: ChipKind }) {
 
 /**
  * Up to three facts that tell one alert apart from the next: "Creator took it out", "Pot was 35 min old",
- * "Price fell >99.9%". Each chip is the trigger of its receipt. Missing facts are left out; no chips, no list.
+ * "Almost nothing left" (or, when money is still in the pot, "Price fell 42%"). Each chip is the trigger of its receipt. Missing facts are left out; no chips, no list.
  */
 export function FactChips({ facts, className = "" }: { facts: AlertFacts; className?: string }) {
   const chips = factChips(facts);
@@ -42,7 +50,7 @@ export function FactChips({ facts, className = "" }: { facts: AlertFacts; classN
     <ul className={`flex flex-wrap gap-1.5 ${className}`} aria-label="Key facts">
       {chips.map((c) => (
         <li key={c.kind} className="face inline-flex items-center gap-1.5 rounded-pill border border-line-strong bg-surface px-2.5 py-1 text-small font-medium leading-none text-ink">
-          <ChipGlyph kind={c.kind} />
+          <ChipGlyph kind={c.kind} up={typeof c.r.value === "number" && c.r.value > 0} />
           <Num r={c.r} voice="ledger" className="face" label={c.text}>
             {c.text}
           </Num>

@@ -7,9 +7,9 @@ import { cleanUntrusted } from "@/lib/text";
 
 /*
  * Share card for one alert: the tripped line, the share removed (from the evidence row), the pool name as plain
- * text (cleaned, truncated), checked on Solana, and the attribution. Light palette (docs/DESIGN.md section 5).
+ * text (cleaned, truncated), confirmed on Solana, and the attribution. Light palette (docs/DESIGN.md section 5).
  */
-export const alt = "A Tripwire alert: the share of a Solana pool's quote side withdrawn in one transaction, checked on Solana";
+export const alt = "A Tripwire alert: the share of a Solana pool's quote side withdrawn in one transaction, confirmed on Solana";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -77,7 +77,7 @@ export default async function Image({ params }: { params: Promise<{ sig: string 
             <svg width="24" height="24" viewBox="0 0 14 14" style={{ marginRight: 10 }}>
               <path d="M2.5 7.5 L5.6 10.5 L11.5 3.5" fill="none" stroke={C.verified} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            Checked on Solana · every number has a receipt
+            Confirmed on Solana · every number has a receipt
           </div>
           <div style={{ display: "flex" }}>Data by CoinGecko API</div>
         </div>

@@ -40,6 +40,7 @@ export function PolicyNum({ v, className = "" }: { v: PolicyValue; className?: s
               Close
             </button>
           </span>
+          <span className="face mt-3 block text-body [text-wrap:pretty]">Where this comes from: Tripwire&rsquo;s published rule book, fixed in advance and the same for every run.</span>
           <span className="face mt-3 block text-small text-muted">{v.label}</span>
           <span className="ledger mt-1 block text-title font-medium">{v.shown}</span>
           {String(v.value) !== v.shown ? <span className="ledger mt-1 block text-caption text-muted">raw value {String(v.value)}</span> : null}

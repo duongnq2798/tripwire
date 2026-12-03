@@ -10,8 +10,10 @@ import { UntrustedText } from "@/components/untrusted-text";
 import { alertView, DEX_LABEL } from "@/lib/alert-view";
 import { getAlert, getRun, listAlerts, listRuns, type RunIndexEntry } from "@/lib/data";
 import { computed, fromEvidence, fromRecord, requestLine, type Receipt } from "@/lib/receipts";
+import { ANCHOR_DONE, ANCHOR_NOT_YET } from "@/lib/anchor-copy";
 import { ATTRIBUTION, ATTRIBUTION_URL } from "@/lib/site";
 import { utcDateTime } from "@/lib/time";
+import { GlossaryTerm } from "@/components/glossary-term";
 
 export const metadata: Metadata = {
   title: "Sources",
@@ -88,7 +90,7 @@ const RPC: Source[] = [
     key: "getTransaction",
     name: "getTransaction",
     request: "getTransaction(signature, { encoding: “jsonParsed”, commitment: “confirmed”, maxSupportedTransactionVersion: 0 })",
-    shows: ["“Checked on Solana”: no error, signer, pool program, block time", "Share of the pool removed: the vault’s balance before and after", "SOL or USDC removed"],
+    shows: ["“Confirmed on Solana”: no error, signer, pool program, block time", "Share of the pool removed: the vault’s balance before and after", "SOL or USDC removed"],
     why: "The fact itself. Every decision uses these chain amounts, not CoinGecko’s USD figure.",
     when: "Once per removal (retried while pending)",
   },
@@ -129,7 +131,7 @@ const RPC: Source[] = [
     name: "getLatestBlockhash, sendTransaction, getSignatureStatuses",
     request: "Memo-program transaction from the agent wallet: “tripwire v1|{slot}|{hash}|alerts:{n}”",
     shows: ["The run’s Solana anchor"],
-    why: "Puts each run’s hash on mainnet. A guard refuses any transaction with a program other than Memo or ComputeBudget.",
+    why: "Stamps each run’s fingerprint (its hash) on Solana’s public ledger. A guard refuses any transaction with a program other than Memo or ComputeBudget.",
     when: "Each run, once funded",
   },
 ];
@@ -226,6 +228,13 @@ export default async function SourcesPage() {
           Where every number comes from
         </h1>
         <p className="mt-4 max-w-measure text-lead">
+          This page is for people who want to audit every number. New here? Start with{" "}
+          <Link href="/how-it-works" className="link">
+            how it works
+          </Link>
+          ; every number on the site also opens its own <GlossaryTerm id="receipt">receipt</GlossaryTerm> when you tap it.
+        </p>
+        <p className="mt-4 max-w-measure text-body">
           Each element on this site is wired to one of three things: a CoinGecko API endpoint, a Solana RPC method, or a Tripwire computation over those two. Here is the wiring, then one real alert taken apart row by row.
         </p>
         <p className="mt-4 max-w-measure text-small text-muted">
@@ -381,15 +390,12 @@ function SourceBlock({ id, title, lead, sources, d, origin }: { id: string; titl
   );
 }
 
-/** The last run's anchor state, from its run record (never a fixed claim). */
+/** The last run's anchor state, from its run record (never a fixed claim), in the site's one anchor sentence. */
 function anchorState(d: Loaded | null): string {
   if (!d?.run || !d.last) return "Anchor state of the last run: could not be read.";
   const when = `the run of ${utcDateTime(`${d.last.slot}:00Z`)}`;
-  if (d.run.memoSig) return `Anchored: ${when} has its memo on Solana (open the run page to check it).`;
-  const st = d.run.anchor?.status ?? "pending";
-  if (st === "not-configured") return `Not configured yet for ${when}: the agent wallet is not funded, so no memo was sent.`;
-  if (st === "failed") return `The memo for ${when} failed; it is retried on later runs.`;
-  return `The memo for ${when} is pending; it is retried on later runs.`;
+  if (d.run.memoSig) return `${ANCHOR_DONE} Last run: ${when}; its run page shows the memo.`;
+  return `${ANCHOR_NOT_YET} Last run: ${when}, anchor ${d.run.anchor?.status ?? "pending"}; retried on later runs.`;
 }
 
 /** The connector between an element and its source: a short taut line with a post at each end. */
