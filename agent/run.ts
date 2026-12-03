@@ -150,7 +150,8 @@ export function agentCommit(): string | null {
 export function triggerFromEnv(fixtures: boolean): RunFile["trigger"] {
   if (fixtures) return "fixtures";
   if (process.env.GITHUB_EVENT_NAME === "schedule") return "schedule";
-  if (process.env.GITHUB_EVENT_NAME === "workflow_dispatch") return "dispatch";
+  // ticker.yml drives the 15-minute schedule by dispatching agent.yml with source=ticker.
+  if (process.env.GITHUB_EVENT_NAME === "workflow_dispatch") return process.env.TRIPWIRE_TRIGGER === "ticker" ? "schedule" : "dispatch";
   return "local";
 }
 

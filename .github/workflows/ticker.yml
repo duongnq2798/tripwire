@@ -1,0 +1,51 @@
+# The scheduler. GitHub's cron was not firing for this repository, so this job keeps the 15-minute schedule
+# itself: it waits for each slot (:07, :22, :37, :52 UTC), dispatches agent.yml with source=ticker, dispatches
+# the watchdog once an hour, and after about 5h20m hands over to a fresh copy of itself.
+# A workflow_dispatch sent with GITHUB_TOKEN does start a new run (GitHub's documented exception).
+# The cron below only restarts the chain if it ever breaks; the concurrency group keeps one ticker running.
+name: ticker
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "11 */3 * * *"
+
+concurrency:
+  group: ticker
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Dispatch the agent at every slot for about 5h20m, then hand over
+        run: |
+          set -u
+          end=$(( $(date +%s) + 5*3600 + 20*60 ))
+          while :; do
+            now=$(date +%s)
+            base=$(( now - now % 3600 ))
+            next=0
+            for m in 7 22 37 52 67; do
+              t=$(( base + m * 60 ))
+              if [ "$t" -gt $(( now + 5 )) ]; then next=$t; break; fi
+            done
+            if [ "$next" -ge "$end" ]; then break; fi
+            sleep $(( next - now ))
+            slot_min=$(( (next / 60) % 60 ))
+            echo "slot $(date -u -d @"$next" +%Y-%m-%dT%H:%M): dispatching agent"
+            gh workflow run agent.yml --repo "$REPO" --ref main -f source=ticker || echo "agent dispatch failed"
+            if [ "$slot_min" -eq 37 ]; then
+              gh workflow run watchdog.yml --repo "$REPO" --ref main || echo "watchdog dispatch failed"
+            fi
+          done
+          echo "handing over to a new ticker run"
+          gh workflow run ticker.yml --repo "$REPO" --ref main
