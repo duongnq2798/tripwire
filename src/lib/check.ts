@@ -30,10 +30,25 @@ export function mintProblem(mint: string): MintProblem | null {
   return null;
 }
 
+/** Technical wording, for the JSON API and the Solana Action (precise for developers and bots). */
 export const MINT_PROBLEM_TEXT: Record<MintProblem, string> = {
   invalid: "That does not look like a Solana token mint address (base58, 32 to 44 characters).",
   "quote-mint": "That is the SOL or USDC mint, the quote side of every watched pool. Paste the other token's mint instead.",
 };
+
+/** True when an input that is not a mint looks like a coin's name or ticker (letters, spaces, short). */
+export function looksLikeName(input: string): boolean {
+  const t = input.trim();
+  return t.length > 0 && t.length < 32 && /^[$\p{L}\p{N} ._-]+$/u.test(t);
+}
+
+/** Plain wording for the /check page: what is wrong, and what to do next, without developer words. */
+export function mintProblemPlain(problem: MintProblem, input: string): string {
+  if (problem === "quote-mint") return "That is the ID of SOL or USDC, the cash side of every pot. Paste the ID of the coin you hold instead.";
+  if (looksLikeName(input))
+    return "That looks like a name. Anyone can give a coin any name, so Tripwire looks coins up by their ID: a long code of letters and digits. In Phantom, tap the coin, then copy its address.";
+  return "That is not a coin ID. A coin's ID is a long code of letters and digits. In Phantom, tap the coin, then copy its address; on CoinGecko it is the coin's contract or token address.";
+}
 
 export type RemovalStatus = "verified" | "pending" | "unverified";
 

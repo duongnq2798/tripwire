@@ -45,15 +45,15 @@ async function load(): Promise<Loaded | null> {
       label: "Scheduled slots with no run",
       value: hb.counts.missed,
       unit: "count",
-      formula: `scheduled slots since the first run (${hb.firstSlot ?? "n/a"}) with no run file 30 minutes after their time, at ${utcDateTime(nowMs)}`,
+      formula: `scheduled slots since the automatic schedule started (${hb.scheduleStart ?? hb.firstSlot ?? "n/a"}) with no run file 30 minutes after their time, at ${utcDateTime(nowMs)}`,
       inputs: [],
     });
     const expected = computed({
       id: "limits-expected",
-      label: "Scheduled slots since the first run",
+      label: "Scheduled slots since the automatic schedule started",
       value: hb.expected,
       unit: "count",
-      formula: `scheduled slots (:07 :22 :37 :52 UTC) from ${hb.firstSlot ?? "n/a"} to ${utcDateTime(nowMs)}, excluding slots still due`,
+      formula: `scheduled slots (:07 :22 :37 :52 UTC) from ${hb.scheduleStart ?? hb.firstSlot ?? "n/a"} (the first run started by the schedule) to ${utcDateTime(nowMs)}, excluding slots still due`,
       inputs: [],
     });
     return { nowMs, runs: runs.items, last, lastRun, anchor: head?.anchorStatus ?? null, missed, expected };
@@ -129,7 +129,7 @@ export default async function LimitsPage() {
             GitHub Actions starts the agent {SCHEDULE_LABEL}. GitHub may start a run late or skip it, and CoinGecko needs time to index an event. The heartbeat on the home page draws every slot, missed ones included
             {d?.missed && d.expected ? (
               <>
-                : so far <Num r={d.missed} /> of <Num r={d.expected} /> scheduled slots were missed
+                : since the automatic schedule started, <Num r={d.missed} /> of <Num r={d.expected} /> scheduled slots were missed
               </>
             ) : null}
             .
@@ -181,6 +181,12 @@ export default async function LimitsPage() {
         <Limit n="09" title={d?.anchor === "anchored" ? "Stamped on Solana covers runs, not readings" : "Runs are not yet stamped on Solana"}>
           {d?.anchor === "anchored" ? null : <span className="face mb-2 block font-medium"><AnchorSentence /></span>}
           Every run is hash-chained to the one before. Each run is meant to put its hash on Solana mainnet in a Memo from the agent wallet <Address value={AGENT_WALLET} label="Agent wallet" />.{" "}
+          {d?.anchor === "anchored" ? null : (
+            <>
+              Until those memos land, the chain lives only in a git branch that the project owner controls: an edit to one past record breaks the chain and shows, but
+              rewriting the whole chain at once would show only against a copy someone saved earlier.{" "}
+            </>
+          )}
           {d?.anchor === "anchored" ? (
             <>
               The last run is anchored; its memo is on the run page. A memo proves the run hash existed by that block; it says nothing about whether what the run read was right, and an

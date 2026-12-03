@@ -54,11 +54,16 @@ async function loadExample(): Promise<Example | null> {
   }
 }
 
-async function loadUniverse(): Promise<Receipt | null> {
+async function loadUniverse(): Promise<{ busiest: Receipt; kept: Receipt | null } | null> {
   try {
     const u = await getUniverse();
     if (!u) return null;
-    return computed({ id: "hiw-universe", label: "Pools in Tripwire's watch list (the busiest, by 24-hour trading)", value: u.pools.length, unit: "count", formula: "pools in state/universe.json, written by the latest run", inputs: [] });
+    const busiest = u.pools.filter((p) => p.inclusion.some((x) => x.kind === "megafilter")).length;
+    const kept = u.pools.filter((p) => !p.inclusion.some((x) => x.kind === "megafilter") && p.inclusion.some((x) => x.kind === "open-case")).length;
+    return {
+      busiest: computed({ id: "hiw-universe", label: "Pots Tripwire watches from CoinGecko's list of the busiest pools (by 24-hour trading)", value: busiest, unit: "count", formula: 'pools in state/universe.json with an inclusion of kind "megafilter", written by the latest run', inputs: [] }),
+      kept: kept ? computed({ id: "hiw-kept", label: "Pots kept on watch only because money left them (open follow-up)", value: kept, unit: "count", formula: 'pools in state/universe.json with an "open-case" inclusion and no "megafilter" inclusion', inputs: [] }) : null,
+    };
   } catch {
     return null;
   }
@@ -102,19 +107,28 @@ export default async function HowItWorksPage() {
             CoinGecko&rsquo;s record of money put into and taken out of the{" "}
             {universe ? (
               <>
-                <Num r={universe} />{" "}
+                <Num r={universe.busiest} />{" "}
               </>
             ) : null}
-            busiest pots on two Solana <GlossaryTerm id="exchanges">exchanges</GlossaryTerm>, PumpSwap and Meteora.
+            busiest pots on two Solana <GlossaryTerm id="exchanges">exchanges</GlossaryTerm>, PumpSwap and Meteora
+            {universe?.kept ? (
+              <>
+                , plus <Num r={universe.kept} /> kept on watch after money left them
+              </>
+            ) : null}
+            .
           </Step>
           <Step n="2" verb="Checks">
             Each removal against the <GlossaryTerm id="transaction">transfer</GlossaryTerm> itself on Solana&rsquo;s public ledger. If the two do not match, there is no alert.
           </Step>
           <Step n="3" verb="Decides">
-            With <Link href="/policy" className="link">published rules</Link>, the same on every run: how much of the pot left sets the <GlossaryTerm id="levels">level</GlossaryTerm>.
+            With <Link href="/policy" className="link">published rules</Link>, the same on every run: how much of the pot left sets the <GlossaryTerm id="levels">level</GlossaryTerm>, and the
+            same wallet taking more, or selling the coin soon after, raises it.
           </Step>
           <Step n="4" verb="Posts">
-            An alert with a <GlossaryTerm id="receipt">receipt</GlossaryTerm> for every number. Tap any underlined number on this site to see where it came from.
+            An alert with a <GlossaryTerm id="receipt">receipt</GlossaryTerm> for every number. The rules decide; an <GlossaryTerm id="ai-wording">AI model</GlossaryTerm> only words
+            some alerts, and every number in its text is locked to a receipt (if it changes one, the plain template is posted instead). Tap any underlined number to see
+            where it came from.
           </Step>
         </ol>
       </section>

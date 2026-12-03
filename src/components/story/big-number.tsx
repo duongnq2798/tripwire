@@ -1,11 +1,12 @@
 import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
-import { shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
+import { shortAmount, shortUsd, unitUsd, type AlertFacts } from "@/lib/facts";
 
 const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /**
- * The headline amount, dollars first: "$16,982 taken out, basically all of it."
+ * The headline amount, dollars first: "$16,982 taken out, basically all of it." Below "most" the share is shown
+ * as a number ("$25,547 taken out, 26.6% of it."), never as a vague word next to a pot that is mostly still there.
  * Second line, small: "253.32 SOL (Solana's currency, $67 each) · >99.9% of the pot's SOL side".
  * Every value opens its receipt; the SOL amount is cut to 2 decimals here (the receipt keeps every digit).
  * With no dollar value the SOL amount leads; with neither it renders nothing.
@@ -31,13 +32,18 @@ export function BigNumber({ facts, as: Tag = "p", className = "" }: { facts: Ale
           </Num>
         )}{" "}
         <span className="face-tight font-semibold">taken out</span>
-        {words ? (
+        {words && (words === "basically all" || words === "most") ? (
           <span className="face-tight font-semibold">
             ,{" "}
             <Num r={shareWords} voice="readout" label="Share taken, in plain words">
               {words}
             </Num>{" "}
             of it.
+          </span>
+        ) : pct !== null ? (
+          // Below "most", the share itself says it better than a word ("26.6% of it", not "a lot of it").
+          <span className="face-tight font-semibold">
+            , <Num r={share} voice="readout" label={`Share of the pot's ${quoteSymbol} side taken`} /> of it.
           </span>
         ) : (
           <span className="face-tight font-semibold">.</span>
@@ -56,7 +62,7 @@ export function BigNumber({ facts, as: Tag = "p", className = "" }: { facts: Ale
                   <>
                     ,{" "}
                     <Num r={solPrice} label="SOL price used">
-                      {shortUsd(price)}
+                      {unitUsd(price)}
                     </Num>{" "}
                     each
                   </>

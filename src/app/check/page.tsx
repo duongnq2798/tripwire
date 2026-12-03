@@ -15,10 +15,10 @@ import { Tripline } from "@/components/tripline";
 import { UntrustedText } from "@/components/untrusted-text";
 import { ACTION_PATH } from "@/lib/actions";
 import { DEX_LABEL } from "@/lib/alert-view";
-import { checkMint, CHECK_WINDOW_HOURS, MINT_PROBLEM_TEXT, mintProblem, recentAlertedMints, type CheckData, type CheckRemoval } from "@/lib/check";
+import { checkMint, CHECK_WINDOW_HOURS, MINT_PROBLEM_TEXT, mintProblem, mintProblemPlain, recentAlertedMints, type CheckData, type CheckRemoval } from "@/lib/check";
 import { getAftermath, publicDataUrl, runRefFor } from "@/lib/data";
 import { alertFacts, changeWords, plainDuration, potAlmostEmpty, shareWord, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
-import { pv } from "@/lib/policy-receipt";
+import { policy, pv } from "@/lib/policy-receipt";
 import { computed, fromEvidence, fromRecord, type Receipt } from "@/lib/receipts";
 import { countOf, plural } from "@/lib/text";
 import { utcDateTime, utcTime } from "@/lib/time";
@@ -144,7 +144,7 @@ async function Examples() {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-caption text-muted">Names are typed by whoever created the coin; a famous name does not mean a famous owner.</p>
+      <p className="mt-2 text-caption text-muted">Names are typed by whoever created the coin; a famous name does not mean a famous owner. Different coins can share a name: a different ID means a different coin.</p>
     </div>
   );
 }
@@ -164,8 +164,9 @@ async function AnswerFromParams({ searchParams }: { searchParams: Search }) {
           <h2 id="answer-title" className="face text-title font-semibold text-fault">
             That is not a coin ID Tripwire can look up
           </h2>
-          <p className="mt-1 text-small">{MINT_PROBLEM_TEXT[problem]}</p>
-          <p className="mt-2 text-small text-muted">Searching by a coin&rsquo;s name or ticker is not supported yet: names are not unique, and anyone can copy one.</p>
+          <p className="mt-1 text-body">{mintProblemPlain(problem, mint)}</p>
+          {problem === "invalid" ? <p className="mt-2 text-small text-muted">Searching by a coin&rsquo;s name or ticker is not supported yet: names are not unique, and anyone can copy one.</p> : null}
+          <p className="ledger mt-2 text-caption text-muted">For developers: {MINT_PROBLEM_TEXT[problem]}</p>
         </div>
       </section>
     );
@@ -326,11 +327,20 @@ function Answer({ d, largest, facts }: { d: CheckData; largest: CheckRemoval | n
       </div>
 
       <dl className="mt-8 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-3">
-        <Stat term={`Times money was taken out, ${CHECK_WINDOW_HOURS} h`}>
+        <Stat term={`Withdrawals reported by CoinGecko, ${CHECK_WINDOW_HOURS} h`}>
           <span className="readout block text-display font-bold leading-none">
             <Num r={count} voice="readout" />
           </span>
-          <span className="mt-1 block text-small text-muted">reported by CoinGecko, confirmed or not</span>
+          <span className="mt-1 block text-small text-muted">
+            <Num r={verifiedCount} /> of them confirmed on Solana&rsquo;s public ledger
+            {pending.length ? (
+              <>
+                ,{" "}
+                <Num r={computed({ id: "check-pending", label: `Removals still being confirmed on Solana, last ${CHECK_WINDOW_HOURS} hours`, value: pending.length, unit: "count", formula: "pending checks in state/pending.json for this coin's pools, in the window", inputs: [] })} /> still
+                being confirmed
+              </>
+            ) : null}
+          </span>
         </Stat>
         <Stat term="Largest share in one go">
           {largestR ? (
@@ -344,12 +354,12 @@ function Answer({ d, largest, facts }: { d: CheckData; largest: CheckRemoval | n
             <span className="block text-small text-muted">n/a: no removal confirmed on Solana in the window</span>
           )}
         </Stat>
-        <Stat term="Still being followed">
+        <Stat term="Follow-up files still open">
           <span className="readout block text-display font-bold leading-none">
             <Num r={openCases} voice="readout" />
           </span>
           <span className="mt-1 block text-small text-muted">
-            <GlossaryTerm id="case">follow-up {plural(countOf(openCases), "file", "files")}</GlossaryTerm>: the pot and the wallet stay watched until{" "}
+            <GlossaryTerm id="case">follow-up {plural(countOf(openCases), "file", "files")}</GlossaryTerm> (one per pot and wallet): they stay watched until{" "}
             <PolicyNum v={pv("/cases/closeAfterHours", "A case with no activity closes after", "hours")} /> pass with no activity
           </span>
         </Stat>
@@ -402,8 +412,9 @@ function Answer({ d, largest, facts }: { d: CheckData; largest: CheckRemoval | n
         <a href={`/api/check/${d.mint}`} className="face link inline-flex items-center gap-1 font-semibold">
           The same answer as JSON <ArrowRight size={12} />
         </a>
-        <span className="text-muted">Shares and levels are Tripwire computations under policy {d.policyVersion}, not CoinGecko fields. Tripwire does not give financial advice.</span>
+        <span className="text-muted">Tripwire does not give financial advice.</span>
       </p>
+      <p className="mt-2 text-caption text-muted">For developers: shares and levels are Tripwire computations under policy {d.policyVersion}, not CoinGecko fields.</p>
     </section>
   );
 }
@@ -546,7 +557,7 @@ function RemovalRow({ r }: { r: CheckRemoval }) {
           <span className="text-muted">{r.note}</span>
         )}
         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
-          {r.severity ? <SeverityBadge severity={r.severity} className="text-caption!" /> : r.status === "verified" ? <span className="face">No alert: below the published rules&rsquo; lines, or in the quiet period</span> : null}
+          {r.severity ? <SeverityBadge severity={r.severity} className="text-caption!" /> : r.status === "verified" ? <NoAlertReason r={r} /> : null}
           {r.backfilled ? (
             <span className="face">
               <GlossaryTerm id="found-on-first-look">found on first look</GlossaryTerm>
@@ -572,6 +583,53 @@ function RemovalRow({ r }: { r: CheckRemoval }) {
       </div>
     </li>
   );
+}
+
+/**
+ * Why a confirmed removal did not alert, from its own evidence pack: no rule fired (and which line it stayed under,
+ * with the policy threshold's receipt), or a rule fired but the quiet period held the alert back. Without those rows,
+ * the general sentence.
+ */
+function NoAlertReason({ r }: { r: CheckRemoval }) {
+  const sevRow = fromEvidence(r.pack, "finding.severity");
+  const share = fromEvidence(r.pack, "sharePct");
+  const usd = fromEvidence(r.pack, "quoteRemovedUsd");
+  if (sevRow && typeof sevRow.value === "string" && sevRow.value) {
+    return (
+      <span className="face">
+        No alert: a rule fired (
+        <Num r={sevRow} className="face">
+          {sevRow.value}
+        </Num>
+        ), but the same level had already alerted on this pot and wallet within the quiet period
+      </span>
+    );
+  }
+  if (sevRow && sevRow.value === null) {
+    const sharePct = n(share?.value);
+    const usdN = n(usd?.value);
+    const minShare = policy.rules.R1.minSharePct;
+    const minUsd = policy.rules.R1.minQuoteUsd;
+    return (
+      <span className="face">
+        <Num r={sevRow} className="face">
+          No alert: no rule fired
+        </Num>
+        {sharePct !== null && sharePct < minShare ? (
+          <>
+            {" "}
+            (<Num r={share} /> taken is below the <PolicyNum v={pv("/rules/R1/minSharePct", "R1: minimum share of the pot's SOL side", "pct")} /> line)
+          </>
+        ) : usdN !== null && usdN < minUsd ? (
+          <>
+            {" "}
+            (<Num r={usd} label="Dollars taken out" /> is below the <PolicyNum v={pv("/rules/R1/minQuoteUsd", "R1: minimum dollars taken out", "usd")} /> line)
+          </>
+        ) : null}
+      </span>
+    );
+  }
+  return <span className="face">No alert: below the published rules&rsquo; lines, or in the quiet period</span>;
 }
 
 function Status({ r, verification }: { r: CheckRemoval; verification: ReturnType<typeof fromEvidence> }) {

@@ -10,7 +10,7 @@ import { ArrowRight, CheckMark } from "@/components/icons";
 import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
 import { NotProof } from "@/components/story";
-import { ANCHOR_NOT_YET } from "@/lib/anchor-copy";
+import { plainReason } from "@/lib/run-reasons";
 import { SeverityBadge } from "@/components/severity-badge";
 import { UntrustedText } from "@/components/untrusted-text";
 import { Empty, Fact, Section, Stat, Tag } from "@/components/runs/bits";
@@ -164,7 +164,23 @@ function RunBody({ d, dataBase }: { d: Extract<Loaded, { kind: "run" }>; dataBas
           </h1>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <RunStatusBadge status={run.status} className="text-body" />
-            {run.statusReasons.length ? <span className="ledger text-small text-muted">{run.statusReasons.join("; ")}</span> : null}
+            {run.statusReasons.length ? (
+              <span className="face text-small text-muted">
+                {run.status === "DEGRADED" ? (
+                  <>
+                    <GlossaryTerm id="degraded">finished, some work left for the next check</GlossaryTerm>:{" "}
+                  </>
+                ) : null}
+                {run.statusReasons.map((raw, i) => (
+                  <span key={i}>
+                    {i ? "; " : null}
+                    <Num r={rec(`/statusReasons/${i}`, "Status reason, as recorded", raw, "text")} className="face text-muted">
+                      {plainReason(raw)}
+                    </Num>
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </p>
           <p className="text-small text-muted">
             Started <Num r={delay} /> after its slot{late ? " (late)" : ""}, ran <Num r={duration} />.
@@ -778,11 +794,11 @@ function Chain({ run, prev, next, rec }: { run: RunFile; prev: RunIndexEntry | n
               </>
             ) : run.anchor?.status === "not-configured" ? (
               <>
-                {ANCHOR_NOT_YET} This is the memo the agent will send from <Address value={AGENT_WALLET} label="Agent wallet" />; until then, nothing about this run is on Solana.
+                Not sent yet (see above). This is the memo the agent will send from <Address value={AGENT_WALLET} label="Agent wallet" />; until then, nothing about this run is on Solana.
               </>
             ) : (
               <>
-                {ANCHOR_NOT_YET} Tried <Num r={rec("/anchor/attempts", "Memo attempts", run.anchor?.attempts ?? 0, "count")} /> {plural(run.anchor?.attempts ?? 0, "time", "times")} so far; retried on later runs while it is among the 16 newest unanchored runs.
+                Not stamped yet (see above). Tried <Num r={rec("/anchor/attempts", "Memo attempts", run.anchor?.attempts ?? 0, "count")} /> {plural(run.anchor?.attempts ?? 0, "time", "times")} so far; retried on later runs while it is among the 16 newest unanchored runs.
                 {run.anchor?.lastError ? <span className="ledger block [overflow-wrap:anywhere]">Technical: {run.anchor.lastError}</span> : null}
               </>
             )}
@@ -836,9 +852,12 @@ function Attempts({ run, rec }: { run: RunFile; rec: Rec }) {
 function NoRun({ slot, index, nowMs }: { slot: string; index: RunIndexEntry[]; nowMs: number }) {
   const t = slotMs(slot);
   const first = index[0]?.slot ?? null;
-  const state = !first || slot < first ? "before" : t > nowMs ? "future" : nowMs - t < MISSED_AFTER_MIN * 60_000 ? "due" : "missed";
+  const scheduleStart = index.find((r) => r.trigger === "schedule")?.slot ?? null;
+  const state =
+    !first || slot < first ? "before" : scheduleStart && slot < scheduleStart ? "by-hand" : t > nowMs ? "future" : nowMs - t < MISSED_AFTER_MIN * 60_000 ? "due" : "missed";
   const words = {
     before: { title: "Before launch", body: "Tripwire was not running yet at this slot, so there is no record to show." },
+    "by-hand": { title: "Before the schedule", body: "At this slot the automatic schedule was not switched on yet (the agent was started by hand), so no run was due. It is not counted as missed." },
     future: { title: "Not yet", body: "This slot is in the future. Runs are scheduled every 15 minutes, not real-time." },
     due: { title: "Due", body: `The run for this slot has not committed its record yet. A slot with no record ${MISSED_AFTER_MIN} minutes after its time is counted as missed.` },
     missed: { title: "Missed", body: "No run record exists for this slot. The heartbeat on /runs counts it as missed, and the watchdog opens an issue when runs stop." },

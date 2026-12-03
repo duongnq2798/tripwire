@@ -4,6 +4,8 @@ import { cacheLife } from "next/cache";
 import type { ReactNode } from "react";
 import type { RunFile } from "../../../agent/types";
 import { DEGRADED_STREAK_LIMIT, isHealthyRun, STALE_AFTER_MIN } from "../../../agent/watchdog";
+import { runHealth } from "@/lib/health";
+import { isBudgetReason, plainReason } from "@/lib/run-reasons";
 import { Address, Sig } from "@/components/address";
 import { HeartbeatStrip } from "@/components/heartbeat";
 import { ArrowRight } from "@/components/icons";
@@ -14,7 +16,6 @@ import { getRun, listRuns, type IndexResult, type RunIndexEntry } from "@/lib/da
 import { buildHeartbeat, LATE_AFTER_MIN, MISSED_AFTER_MIN, quantiles, type Heartbeat } from "@/lib/heartbeat";
 import { computed, fromRecord, type Receipt } from "@/lib/receipts";
 import { pointer, runHref } from "@/lib/run-slot";
-import { ANCHOR_NOT_YET } from "@/lib/anchor-copy";
 import { AGENT_WALLET, REPO_URL, SCHEDULE_LABEL } from "@/lib/site";
 import { ago, slotMs, utcDateTime, utcDay, utcTime } from "@/lib/time";
 import { countOf, plural } from "@/lib/text";
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
 /** Rows shown in full (with a receipt on every number). Older runs are listed compactly and open on /run/[slot]. */
 const FULL_ROWS = 24;
 const DAY = 86_400_000;
-const WATCHDOG_ISSUES = `${REPO_URL}/issues?q=${encodeURIComponent('is:issue "Tripwire missed" in:title')}`;
+const WATCHDOG_ISSUES = `${REPO_URL}/issues?q=${encodeURIComponent('is:issue in:title "Tripwire watchdog" OR "Tripwire missed"')}`;
 
 type Loaded =
   | { ok: true; nowMs: number; runs: IndexResult<RunIndexEntry>; hb: Heartbeat; recent: Array<{ e: RunIndexEntry; run: RunFile | null }> }
@@ -70,7 +71,11 @@ export default async function RunsPage() {
           Tripwire is a program that runs on its own every 15 minutes, not in real time. This page shows whether it really did: every check it was due to make, including the ones it missed.
         </p>
         <p className="human max-w-measure text-muted">
-          The agent keeps its own log in public: when each run was due, when it really started, what it read, what it found, and the hash that ties it to the run before. Open any run to check that hash in your browser.
+          The agent keeps its own log in public: when each run was due, when it really started, what it read, what it found, and the{" "}
+          <GlossaryTerm id="hash">fingerprint</GlossaryTerm> that ties it to the run before. Open any run to check that fingerprint in your browser.
+        </p>
+        <p className="face max-w-measure text-small text-muted">
+          Most of this page is for auditors: each row below is one check, a &ldquo;run&rdquo;. The first box answers &ldquo;is it running?&rdquo; in plain words.
         </p>
       </section>
       {d.ok ? <Body d={d} /> : <Unreachable error={d.error} />}
@@ -112,7 +117,7 @@ function Body({ d }: { d: Extract<Loaded, { ok: true }> }) {
 
 const STATUS_WORDS: Record<RunIndexEntry["status"], string> = {
   OK: "finished normally",
-  DEGRADED: "finished, with some work left for the next run (degraded)",
+  DEGRADED: "finished, with some work left for the next check (degraded)",
   FAILED: "failed",
 };
 
@@ -121,26 +126,62 @@ function StatusLine({ d }: { d: Extract<Loaded, { ok: true }> }) {
   const lastRec = (ptr: string, label: string, value: string, unit: Receipt["unit"]) => fromRecord({ ref: last.ref, pointer: ptr, label, value, unit, recordHash: last.hash });
   const finished = lastRec("/finishedAt", "Last run finished", last.finishedAt, "iso");
   const byTrigger = lastRec("/trigger", "What started the last run", last.trigger, "text");
-  const ran = d.hb.counts.ok + d.hb.counts.degraded + d.hb.counts.failed;
-  const ranR = computed({ id: "status-ran", label: "Scheduled checks that ran (OK, degraded or failed)", value: ran, unit: "count", formula: `scheduled slots since the first run (${d.hb.firstSlot ?? "n/a"}) with a run record, at ${utcDateTime(d.nowMs)}`, inputs: [] });
-  const dueR = computed({ id: "status-due", label: "Scheduled checks due since the first run", value: d.hb.expected, unit: "count", formula: "scheduled slots (:07 :22 :37 :52 UTC) from the first run to now, not counting slots still due", inputs: [] });
-  const nextR = computed({ id: "status-next", label: "Next scheduled check", value: `${d.hb.nextSlot}:00Z`, unit: "iso", formula: `first schedule slot (:07 :22 :37 :52 UTC) after ${utcDateTime(d.nowMs)}`, inputs: [] });
+  const h = runHealth(d.runs.items, d.hb, d.nowMs);
+  const scheduleStartR = h.scheduleStart ? computed({ id: "schedule-start", label: "First check started by the automatic schedule", value: `${h.scheduleStart}:00Z`, unit: "iso", formula: 'slot of the first run with trigger "schedule" in index/runs.json', inputs: [] }) : null;
   const lat = latency(d.runs.items);
   const anchored = last.anchorStatus === "anchored";
+  const falling = h.watchdog.stale && h.watchdog.why === "degraded-streak";
   return (
     <section aria-label="Is it running?" className="mt-6 rounded-md border border-line-strong bg-surface p-5 sm:p-6">
       <p className="face text-title font-semibold [text-wrap:pretty]">
         <Num r={byTrigger} className="face">
-          {last.trigger === "schedule" ? "Running on its own." : "The last run was started by hand."}
+          {last.trigger === "schedule" ? (falling ? "Running on its own, but falling behind." : "Running on its own.") : "The last run was started by hand."}
         </Num>{" "}
         The last check {STATUS_WORDS[last.status]}{" "}
         <Num r={finished} className="face">
           {ago(Date.parse(last.finishedAt), d.nowMs)}
         </Num>{" "}
-        (<Num r={finished}>{utcTime(last.finishedAt)}</Num>); the next is due at <Num r={nextR}>{utcTime(slotMs(d.hb.nextSlot))}</Num>.
+        (<Num r={finished}>{utcTime(last.finishedAt)}</Num>);{" "}
+        {h.waitingR ? (
+          <>
+            no record yet for the{" "}
+            <Num r={h.waitingR} className="face">
+              {h.waiting.map((w) => utcTime(slotMs(w))).join(" and ")}
+            </Num>{" "}
+            checks (GitHub sometimes starts them late).
+          </>
+        ) : h.inFlight ? (
+          <>
+            the <Num r={h.next}>{utcTime(slotMs(h.inFlight))}</Num> check is due now (running or about to start).
+          </>
+        ) : (
+          <>
+            the next is due at <Num r={h.next}>{utcTime(slotMs(d.hb.nextSlot))}</Num>.
+          </>
+        )}
       </p>
       <p className="mt-2 max-w-measure text-body text-muted">
-        Since the first run, <Num r={ranR} /> of <Num r={dueR} /> scheduled checks ran.{" "}
+        {scheduleStartR ? (
+          <>
+            Since the automatic schedule started at <Num r={scheduleStartR}>{utcTime(slotMs(h.scheduleStart!))}</Num>, <Num r={h.ran} /> of <Num r={h.due} /> checks ran:{" "}
+            <Num r={h.complete} /> complete, <Num r={h.leftWork} /> finished but left some work for the next check
+            {countOf(h.missed) ? (
+              <>
+                , <Num r={h.missed} /> missed
+              </>
+            ) : null}
+            .{" "}
+            {h.byHand ? (
+              <>
+                Before that, it was started by hand <Num r={h.byHand} /> {plural(countOf(h.byHand), "time")}; those slots are not counted as missed.{" "}
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            Since the first run, <Num r={h.ran} /> of <Num r={h.due} /> scheduled checks ran.{" "}
+          </>
+        )}
         {lat ? (
           <>
             Median time from a removal to its alert: <Num r={lat.median} />.{" "}
@@ -150,6 +191,18 @@ function StatusLine({ d }: { d: Extract<Loaded, { ok: true }> }) {
         )}
         <AnchorSentence done={anchored} />
       </p>
+      {falling && h.degradedStreakR ? (
+        <p className="mt-3 max-w-measure text-body">
+          <span className="face font-semibold text-warning">Falling behind:</span> the last <Num r={h.degradedStreakR} /> checks in a row each left work for the next one
+          {h.budgetInStreakR ? (
+            <>
+              ; <Num r={h.budgetInStreakR} /> of them ran out of their CoinGecko call allowance and moved pots to the next check, so those pots are read about every 30
+              minutes instead of 15
+            </>
+          ) : null}
+          . That is past the watchdog&rsquo;s limit (see below).
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -164,11 +217,18 @@ function callsLastDay(d: Extract<Loaded, { ok: true }>) {
     fromRecord({ ref: x.e.ref, pointer: "/calls/coingecko/total", label: `CoinGecko calls, run ${x.e.slot}`, value: x.run!.calls.coingecko.total, unit: "count", recordHash: x.e.hash }),
   );
   const total = inDay.reduce((s, x) => s + x.run!.calls.coingecko.total, 0);
-  const capped = inDay.filter((x) => x.run!.calls.coingecko.capped).length;
+  const budgetRuns = inDay.filter((x) => x.e.statusReasons.some(isBudgetReason));
   return {
     total: computed({ id: "cg-24h", label: "CoinGecko calls in the last 24 hours", value: total, unit: "count", formula: "sum of calls.coingecko.total over every run record scheduled in the last 24 h", inputs }),
     runs: computed({ id: "cg-24h-runs", label: "Run records in the last 24 hours", value: inDay.length, unit: "count", formula: "run records scheduled in the last 24 h", inputs: [] }),
-    capped: computed({ id: "cg-24h-capped", label: "Runs that hit the per-run call cap (last 24 h)", value: capped, unit: "count", formula: "count of runs with calls.coingecko.capped = true", inputs: [] }),
+    budget: computed({
+      id: "cg-24h-budget",
+      label: "Runs that ran out of their CoinGecko call allowance and moved pots to the next run (last 24 h)",
+      value: budgetRuns.length,
+      unit: "count",
+      formula: 'runs scheduled in the last 24 h whose statusReasons name the call budget ("budget cap": pools skipped once the calls left reach the reserve kept for evidence)',
+      inputs: budgetRuns.slice(0, 24).map((x) => fromRecord({ ref: x.e.ref, pointer: "/statusReasons", label: `Status reasons, run ${x.e.slot}`, value: x.e.statusReasons.join("; "), unit: "text", recordHash: x.e.hash })),
+    }),
   };
 }
 
@@ -214,14 +274,14 @@ function Summary({ d }: { d: Extract<Loaded, { ok: true }> }) {
           {ago(Date.parse(last.finishedAt), d.nowMs)} · <Num r={runsCount} /> {plural(countOf(runsCount), "run")} since <span className="ledger">{utcDateTime(slotMs(d.runs.items[0].slot))}</span>
         </span>
       </Stat>
-      <Stat term="Measured latency">
+      <Stat term="Catch time (measured)">
         {lat ? (
           <>
             <span className="block text-title font-medium">
               median <Num r={lat.median} />
             </span>
             <span className="mt-1 block text-small text-muted">
-              p90 <Num r={lat.p90} /> over <Num r={lat.n} /> live alerts. Alerts <GlossaryTerm id="found-on-first-look">found on first look</GlossaryTerm> (backfilled) are excluded.
+              <GlossaryTerm id="p90">9 in 10 within</GlossaryTerm> <Num r={lat.p90} />, over <Num r={lat.n} /> live alerts. Alerts <GlossaryTerm id="found-on-first-look">found on first look</GlossaryTerm> (backfilled) are excluded.
             </span>
           </>
         ) : (
@@ -233,10 +293,10 @@ function Summary({ d }: { d: Extract<Loaded, { ok: true }> }) {
           <Num r={calls.total} />
         </span>
         <span className="mt-1 block text-small text-muted">
-          over <Num r={calls.runs} /> {plural(countOf(calls.runs), "run")} · <Num r={calls.capped} /> hit the per-run cap (the rest rolls over)
+          over <Num r={calls.runs} /> {plural(countOf(calls.runs), "run")} · <Num r={calls.budget} /> of them ran out of call allowance; their skipped pots went first in the next run
         </span>
       </Stat>
-      <Stat term="Solana anchor">
+      <Stat term="Stamped on Solana">
         <AnchorMark status={anchor} className="text-small font-semibold" />
         <span className="mt-1 block text-small text-muted">
           {anchor === "anchored" && last.memoSig ? (
@@ -245,7 +305,7 @@ function Summary({ d }: { d: Extract<Loaded, { ok: true }> }) {
             </>
           ) : (
             <>
-              {ANCHOR_NOT_YET} Runs are hash-chained meanwhile; wallet <Address value={AGENT_WALLET} label="Agent wallet" />.
+              Not yet (see the box above). Runs are <GlossaryTerm id="hash">hash-chained</GlossaryTerm> meanwhile; wallet <Address value={AGENT_WALLET} label="Agent wallet" />.
             </>
           )}
         </span>
@@ -259,9 +319,7 @@ function Summary({ d }: { d: Extract<Loaded, { ok: true }> }) {
  * ==================================================================== */
 
 function HeartbeatSection({ d }: { d: Extract<Loaded, { ok: true }> }) {
-  const c = (k: keyof Heartbeat["counts"], label: string) =>
-    computed({ id: `hb-${k}`, label, value: d.hb.counts[k], unit: "count", formula: `scheduled slots since the first run (${d.hb.firstSlot ?? "n/a"}) in state "${k}", from run records and the clock at ${utcDateTime(d.nowMs)}`, inputs: [] });
-  const expected = computed({ id: "hb-expected", label: "Slots that should have run", value: d.hb.expected, unit: "count", formula: "scheduled slots from the first run to now, not counting slots still due", inputs: [] });
+  const h = runHealth(d.runs.items, d.hb, d.nowMs);
 
   // Watchdog, computed the way agent/watchdog.ts does (last completed run's age; DEGRADED streak). The site says
   // "completed (OK or Degraded)" where the agent says "healthy", so a Degraded tick is never called healthy here.
@@ -282,16 +340,23 @@ function HeartbeatSection({ d }: { d: Extract<Loaded, { ok: true }> }) {
       title="Every scheduled slot since launch"
       aside={
         <>
-          <Num r={c("ok", "Runs OK")} /> OK · <Num r={c("degraded", "Runs degraded")} /> degraded · <Num r={c("failed", "Runs failed")} /> failed · <Num r={c("missed", "Slots missed")} /> missed · <Num r={c("late", "Runs started late")} /> late, of{" "}
-          <Num r={expected} /> slots
+          {h.scheduleStart ? <>since {utcTime(slotMs(h.scheduleStart))}: </> : null}
+          <Num r={h.complete} /> OK · <Num r={h.leftWork} /> <GlossaryTerm id="degraded">degraded</GlossaryTerm> · <Num r={h.failed} /> failed · <Num r={h.missed} /> missed ·{" "}
+          <Num r={h.late} /> late, of <Num r={h.due} /> slots
+          {h.byHand ? (
+            <>
+              {" "}
+              · before that, <Num r={h.byHand} /> started by hand
+            </>
+          ) : null}
         </>
       }
-      lede="One tick per 15-minute slot. A slot with no record is drawn as missed; nothing is filled in after the fact."
+      lede="One tick per 15-minute slot. Once the automatic schedule started, a slot with no record is drawn as missed; nothing is filled in after the fact. Before that, the agent was started by hand, and the empty slots are drawn as a faint line, not as missed."
     >
       <HeartbeatStrip hb={d.hb} />
       <p className="mt-3 text-caption text-muted">
         Late = started more than {LATE_AFTER_MIN} min after its slot. Missed = no record {MISSED_AFTER_MIN} min after it.{" "}
-        {d.hb.counts.anchored === 0 ? `No tick carries a stamp cap yet. ${ANCHOR_NOT_YET}` : null}
+        {d.hb.counts.anchored === 0 ? "None of these checks is stamped on Solana yet (a stamped one gets a green cap)." : null}
       </p>
 
       <div className="mt-6 grid gap-4 rounded-md border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5">
@@ -299,6 +364,25 @@ function HeartbeatSection({ d }: { d: Extract<Loaded, { ok: true }> }) {
           <h3 className="face font-semibold">
             Watchdog: <span className={stale ? "text-fault" : "text-verified"}>{stale ? "would open an issue now" : "quiet"}</span>
           </h3>
+          {stale ? (
+            <p className="mt-1 text-body">
+              {streak >= DEGRADED_STREAK_LIMIT && h.degradedStreakR ? (
+                <>
+                  Why: <Num r={h.degradedStreakR} /> checks in a row each left work for the next one (the limit is {DEGRADED_STREAK_LIMIT})
+                  {h.budgetInStreakR ? (
+                    <>
+                      ; <Num r={h.budgetInStreakR} /> of them ran out of their CoinGecko call allowance, so pots were left unchecked until the next check
+                    </>
+                  ) : null}
+                  .
+                </>
+              ) : healthy ? (
+                <>Why: the last completed check is more than {STALE_AFTER_MIN} minutes old.</>
+              ) : (
+                <>Why: no completed check is on record.</>
+              )}
+            </p>
+          ) : null}
           <p className="mt-1 text-small text-muted">
             {healthy ? (
               <>
@@ -311,7 +395,7 @@ function HeartbeatSection({ d }: { d: Extract<Loaded, { ok: true }> }) {
             ) : (
               "No completed run on record. "
             )}
-            An hourly GitHub Action opens the issue &ldquo;Tripwire missed N runs&rdquo; when the last completed run (OK or Degraded) is more than {STALE_AFTER_MIN} minutes old or {DEGRADED_STREAK_LIMIT} runs in a row are degraded, and closes it when runs resume.
+            An hourly GitHub Action opens a public &ldquo;Tripwire watchdog&rdquo; issue, titled with its reason, when the last completed run (OK or Degraded) is more than {STALE_AFTER_MIN} minutes old or {DEGRADED_STREAK_LIMIT} runs in a row are degraded, and closes it when runs resume.
           </p>
         </div>
         <a href={WATCHDOG_ISSUES} target="_blank" rel="noopener noreferrer" className="press face inline-flex min-h-11 items-center gap-1.5 justify-self-start rounded-pill border border-line-strong px-4 text-small font-semibold hover:border-ink">
@@ -332,7 +416,7 @@ function LatencySection({ d }: { d: Extract<Loaded, { ok: true }> }) {
     <Section
       id="latency"
       title="How fast a removal shows up here"
-      lede="Measured, not claimed: from the removal's block time on CoinGecko to the moment the run committed the alert. It includes CoinGecko's indexing and the 15-minute schedule. Alerts found on first look (backfilled) are left out, since they were not caught live."
+      lede="Measured, not claimed (catch time): from the removal's block time on CoinGecko to the moment the run committed the alert. It includes CoinGecko's indexing and the 15-minute schedule. Alerts found on first look (backfilled) are left out, since they were not caught live."
     >
       {!lat ? (
         <Empty title="Nothing measured yet">n/a, not counted: no live alert has been committed yet. Backfilled alerts are never measured.</Empty>
@@ -340,19 +424,21 @@ function LatencySection({ d }: { d: Extract<Loaded, { ok: true }> }) {
         <div className="grid gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end lg:gap-12">
           <dl className="flex flex-wrap gap-x-8 gap-y-4">
             <div>
-              <dt className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">Median</dt>
+              <dt className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">Median (half are faster)</dt>
               <dd className="mt-1 whitespace-nowrap text-title font-bold">
                 <Num r={lat.median} voice="readout" />
               </dd>
             </div>
             <div>
-              <dt className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">p90</dt>
+              <dt className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">
+                <GlossaryTerm id="p90">9 in 10 within</GlossaryTerm>
+              </dt>
               <dd className="mt-1 whitespace-nowrap text-title font-bold">
                 <Num r={lat.p90} voice="readout" />
               </dd>
             </div>
             <div>
-              <dt className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">Alerts</dt>
+              <dt className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">Alerts timed</dt>
               <dd className="mt-1 whitespace-nowrap text-title font-bold">
                 <Num r={lat.n} voice="readout" />
               </dd>
@@ -361,7 +447,7 @@ function LatencySection({ d }: { d: Extract<Loaded, { ok: true }> }) {
           <figure>
             <LatencyStrip samples={lat.samples} median={lat.q.median} p90={lat.q.p90} />
             <figcaption className="ledger mt-1.5 flex justify-between text-[0.6875rem] text-muted">
-              <span>0 s</span>
+              <span>instant</span>
               <span className="face">each tick is one live alert</span>
               <span>
                 slowest <Num r={lat.max} />
@@ -387,7 +473,7 @@ function LatencyStrip({ samples, median, p90 }: { samples: number[]; median: num
         ))}
       </svg>
       <Marker at={x(median)} label="median" />
-      <Marker at={x(p90)} label="p90" />
+      <Marker at={x(p90)} label="9 in 10" />
     </div>
   );
 }
@@ -424,7 +510,7 @@ function RunTable({ d }: { d: Extract<Loaded, { ok: true }> }) {
         <span>Pools</span>
         <span>Calls</span>
         <span>Findings</span>
-        <span>Chain</span>
+        <span>Fingerprint</span>
       </div>
       <ol className="flex flex-col">
         {rows.map(({ e, run }) => (
@@ -474,7 +560,17 @@ function RunRow({ e, run }: { e: RunIndexEntry; run: RunFile | null }) {
         </div>
         <div className="text-right lg:mt-1.5 lg:text-left">
           <RunStatusBadge status={e.status} className="text-small" />
-          {e.statusReasons.length ? <span className="ledger mt-0.5 block text-caption text-muted [overflow-wrap:anywhere]">{e.statusReasons.join("; ")}</span> : null}
+          {e.statusReasons.length ? (
+            <span className="face mt-0.5 block text-caption text-muted [overflow-wrap:anywhere]">
+              {e.statusReasons.map((raw, i) => (
+                <span key={i} className="block">
+                  <Num r={rec(`/statusReasons/${i}`, "Status reason, as recorded", raw, "text")} className="face text-muted">
+                    {plainReason(raw)}
+                  </Num>
+                </span>
+              ))}
+            </span>
+          ) : null}
           {e.attempt > 1 ? <span className="mt-1 block"><Tag>re-run, attempt {e.attempt}</Tag></span> : null}
         </div>
       </div>
@@ -501,7 +597,8 @@ function RunRow({ e, run }: { e: RunIndexEntry; run: RunFile | null }) {
           <span className="block text-caption text-muted">
             {[...skipped.entries()].map(([reason, n]) => (
               <span key={reason} className="block">
-                <Num r={count(`skip-${reason}`, `Pools skipped: ${reason}`, n, `count of /pools/skipped with reason "${reason}"`)} /> skipped: <span className="ledger">{reason}</span>
+                <Num r={count(`skip-${reason}`, `Pools skipped: ${reason}`, n, `count of /pools/skipped with reason "${reason}"`)} />{" "}
+                {reason === "budget cap" ? "moved to the next run (call allowance used up)" : <>skipped: <span className="ledger">{reason}</span></>}
               </span>
             ))}
           </span>
@@ -515,12 +612,12 @@ function RunRow({ e, run }: { e: RunIndexEntry; run: RunFile | null }) {
           <>
             <span className="block text-small">
               <Num r={rec("/calls/coingecko/total", "CoinGecko API calls", run.calls.coingecko.total, "count")} /> <span className="text-muted">CoinGecko</span> ·{" "}
-              <Num r={rec("/calls/rpc/total", "Solana RPC calls", run.calls.rpc.total, "count")} /> <span className="text-muted">RPC</span>
+              <Num r={rec("/calls/rpc/total", "Solana RPC calls", run.calls.rpc.total, "count")} /> <span className="text-muted">Solana</span>
             </span>
-            {run.calls.coingecko.capped ? <span className="block text-caption text-warning">per-run cap reached; rest rolled over</span> : null}
+            {run.calls.coingecko.capped ? <span className="block text-caption text-warning">hard call limit reached; the rest moved to the next run</span> : null}
             {endpoints.length ? (
               <details className="mt-1 text-caption">
-                <summary className="face cursor-pointer font-semibold text-muted hover:text-ink">by endpoint</summary>
+                <summary className="face cursor-pointer font-semibold text-muted hover:text-ink">calls by CoinGecko address (endpoint)</summary>
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {endpoints.map(([k, v]) => (
                     <li key={k} className="flex items-baseline justify-between gap-2">
@@ -561,7 +658,7 @@ function RunRow({ e, run }: { e: RunIndexEntry; run: RunFile | null }) {
         ) : null}
       </Cell>
 
-      <Cell label="Chain" className="col-span-2 sm:col-span-1">
+      <Cell label="Fingerprint" className="col-span-2 sm:col-span-1">
         <span className="ledger block text-caption" title={e.hash}>
           {e.hash.slice(0, 12)}…
         </span>

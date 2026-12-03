@@ -1,7 +1,8 @@
 /**
  * Dead-man check (spec section 7, watchdog.yml): is the last HEALTHY run older than 45 minutes, or have the
  * last runs all been DEGRADED? Reads the data branch checkout only; no network. The workflow opens the issue
- * "Tripwire missed N runs" when stale and closes it when runs resume.
+ * "Tripwire watchdog: <reason>" when stale (titled by its reason, not by a missed-run count that can be 0) and
+ * closes it when runs resume.
  *
  * A run counts as healthy only when it actually watched something: status OK or DEGRADED, at least one pool
  * scanned (when the universe is not empty) and no CoinGecko circuit-breaker trip. A run that exits 0 while
@@ -40,6 +41,14 @@ export function isHealthyRun(r: Pick<RunFile, "status" | "pools" | "statusReason
   return true;
 }
 
+/** The likely cause of a DEGRADED streak, from the newest run's reasons, for the issue title (" (CoinGecko call budget)"). */
+function streakCause(r: RunFile | null): string {
+  const reasons = r?.statusReasons ?? [];
+  if (reasons.some((x) => /budget cap|CoinGecko call cap/.test(x))) return " (CoinGecko call budget: pools left for the next run)";
+  if (reasons.some((x) => /Solana RPC|PENDING/.test(x))) return " (Solana RPC errors)";
+  return reasons[0] ? ` (${reasons[0].slice(0, 80)})` : "";
+}
+
 export function checkWatchdog(dir: string, now: Date = new Date(), staleAfterMin = STALE_AFTER_MIN, degradedStreakLimit = DEGRADED_STREAK_LIMIT): WatchdogResult {
   const store = new DataStore(dir);
   const slots = store.listRunSlots();
@@ -67,7 +76,7 @@ export function checkWatchdog(dir: string, now: Date = new Date(), staleAfterMin
       : ageMin > staleAfterMin
         ? `last healthy run ${ageMin} min ago`
         : degradedStreak >= degradedStreakLimit
-          ? `${degradedStreak} consecutive DEGRADED runs`
+          ? `${degradedStreak} runs in a row DEGRADED${streakCause(lastRun)}`
           : null;
   return {
     stale: reason !== null,

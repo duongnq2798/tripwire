@@ -7,12 +7,12 @@ import { GlossaryTerm } from "@/components/glossary-term";
 export function AnchorSentence({ done = false }: { done?: boolean }) {
   return done ? (
     <>
-      <GlossaryTerm id="anchor">Stamped</GlossaryTerm> on Solana&rsquo;s public ledger: this run&rsquo;s fingerprint is in a memo from the agent&rsquo;s{" "}
+      Tripwire&rsquo;s own log is <GlossaryTerm id="anchor">stamped</GlossaryTerm> on Solana&rsquo;s public ledger: this run&rsquo;s fingerprint is in a memo from the agent&rsquo;s{" "}
       <GlossaryTerm id="wallet">wallet</GlossaryTerm>.
     </>
   ) : (
     <>
-      Not yet <GlossaryTerm id="anchor">stamped</GlossaryTerm> on Solana&rsquo;s public ledger: the agent&rsquo;s <GlossaryTerm id="wallet">wallet</GlossaryTerm> needs a few
+      Tripwire&rsquo;s own log is not yet <GlossaryTerm id="anchor">stamped</GlossaryTerm> on Solana&rsquo;s public ledger: the agent&rsquo;s <GlossaryTerm id="wallet">wallet</GlossaryTerm> needs a few
       cents of <GlossaryTerm id="sol">SOL</GlossaryTerm> for the fee.
     </>
   );

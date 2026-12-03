@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ATTRIBUTION, ATTRIBUTION_URL, REPO_URL } from "@/lib/site";
+import { GlossaryTerm } from "./glossary-term";
 import policy from "../../agent/policy/policy.v1.json";
 
 const SITE = [
@@ -31,7 +32,10 @@ export function SiteFooter() {
           <p className="human max-w-measure text-muted">
             Taking money out is not proof of wrongdoing. Sometimes it is routine, like moving to another exchange. We show what happened, not why. Nothing here is financial advice.
           </p>
-          <p className="face text-caption text-muted">Scheduled every 15 minutes, not real-time. No trackers, no cookies.</p>
+          <p className="face text-caption text-muted">
+            Scheduled every 15 minutes, not real-time. Clock times are in <GlossaryTerm id="utc">UTC</GlossaryTerm>, world standard time; hover a relative time such as &ldquo;… min
+            ago&rdquo; to see it in yours. No trackers, no cookies.
+          </p>
           <p className="face mt-2 flex flex-wrap gap-x-4 gap-y-1">
             <Link href="/policy" className="link">
               Policy <span className="ledger">{policy.version}</span>

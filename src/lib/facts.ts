@@ -102,6 +102,10 @@ export interface AlertFacts {
   moneyLeftUsd: Receipt | null;
   /** Where the latest reading comes from. */
   moneyLeftFrom: "alert" | "aftermath-1h" | "aftermath-24h" | null;
+  /** When that reading was taken (iso; Tripwire computation: the fetchedAt of the `moneyLeft` row). */
+  moneyLeftAt: Receipt | null;
+  /** Rules that raised the level above what the share alone sets (R3 repeat removals, R4 sold soon after). */
+  raises: Array<{ rule: "R3" | "R4"; text: string; r: Receipt }>;
   /** Share of the pot before the removal that is still there (pct, Tripwire computation). */
   leftShare: Receipt | null;
   /** SOL/USDC put back into the pool (by any address) since the removal, at the latest aftermath record. */
@@ -122,7 +126,7 @@ export function alertFacts(a: AlertFile, opts: { aftermath?: Array<AftermathFile
   const ev = (key: string) => fromEvidence(p, key);
   const cid = (name: string) => `${a.id.slice(0, 8)}:${name}`;
   const alertRef = `alerts/${a.id}.json`;
-  const rec = (pointer: string, label: string, value: string | number | boolean | null, unit: "iso" | "address" | "text") =>
+  const rec = (pointer: string, label: string, value: string | number | boolean | null, unit: "iso" | "address" | "text" | "count") =>
     fromRecord({ ref: alertRef, pointer, label, value, unit, recordHash: a.hash, at: a.createdAt, kind: "alert" });
 
   const quoteSymbol: QuoteSymbol = a.pool.quoteSymbol === "USDC" ? "USDC" : "SOL";
@@ -242,6 +246,11 @@ export function alertFacts(a: AlertFile, opts: { aftermath?: Array<AftermathFile
       });
     }
   }
+  const leftAtIso = moneyLeft?.fetchedAt && Number.isFinite(Date.parse(moneyLeft.fetchedAt)) ? moneyLeft.fetchedAt : null;
+  const moneyLeftAt =
+    moneyLeft && leftAtIso
+      ? computed({ id: cid("money-left-at"), label: "When the latest reading of the pot was taken", value: leftAtIso, unit: "iso", formula: `fetched_at of ${moneyLeft.id}`, inputs: [moneyLeft] })
+      : null;
   const leftShare =
     moneyLeft && num(potBefore)
       ? computed({
@@ -268,6 +277,21 @@ export function alertFacts(a: AlertFile, opts: { aftermath?: Array<AftermathFile
     ? computed({ id: cid("put-back"), label: "Anything put back into the pool after the removal", value: num(putBack)! > 0, unit: "bool", formula: `${putBack.id} > 0`, inputs: [putBack] })
     : null;
 
+  // Raises: R3 / R4 hits that actually raised the level, read from the alert record's hits (the inputs the agent
+  // recorded when it decided). A hit without the expected inputs is left out.
+  const raises: AlertFacts["raises"] = [];
+  (a.hits ?? []).forEach((h, i) => {
+    if (h.effect !== "raise" || (typeof h.inputs.appliedLevels === "number" && h.inputs.appliedLevels <= 0)) return;
+    if (h.rule === "R3" && typeof h.inputs.removalsInWindow === "number" && typeof h.inputs.windowHours === "number") {
+      const n = h.inputs.removalsInWindow;
+      const r = rec(`/hits/${i}/inputs/removalsInWindow`, `Removals by this wallet from this pot within ${h.inputs.windowHours} h (rule R3 raised the level)`, n, "count");
+      raises.push({ rule: "R3", text: `Same wallet: ${n} removals in ${h.inputs.windowHours} h`, r });
+    } else if (h.rule === "R4" && typeof h.inputs.windowMin === "number") {
+      const r = rec(`/hits/${i}/rule`, `Rule R4 raised the level: the wallet sold the coin within ${h.inputs.windowMin} min of the removal`, "R4", "text");
+      raises.push({ rule: "R4", text: `Wallet sold the coin within ${h.inputs.windowMin} min`, r });
+    }
+  });
+
   return {
     id: a.id,
     quoteSymbol,
@@ -292,6 +316,8 @@ export function alertFacts(a: AlertFile, opts: { aftermath?: Array<AftermathFile
     moneyLeft,
     moneyLeftUsd,
     moneyLeftFrom,
+    moneyLeftAt,
+    raises,
     leftShare,
     putBack,
     anythingPutBack,
@@ -313,20 +339,31 @@ function cut(n: number, frac: number): string {
   return groupInt(int) + (f ? `.${f}` : "");
 }
 
+/** Rounded half-up to `frac` decimals, trailing zeros dropped (the same rounding as the evidence rows' SOL amounts). */
+function round(n: number, frac: number): string {
+  const s = Math.abs(n).toFixed(frac);
+  const [int, f = ""] = s.split(".");
+  const ff = f.replace(/0+$/, "");
+  return groupInt(int) + (ff ? `.${ff}` : "");
+}
+
 /**
- * A SOL / USDC amount for headlines and story lines: 2 decimals at 1 and above ("253.32 SOL"), whole units from
- * 10,000, and 2 significant digits below 1 ("0.000000033 SOL"). Cut toward zero.
+ * A SOL / USDC amount for headlines and story lines: 2 decimals at 1 and above ("253.32 SOL", "1,572.73 SOL") and
+ * 2 significant digits below 1 ("0.000000033 SOL"). Rounded half-up, like the receipt's own value (which keeps
+ * more digits), so the same amount never reads differently on two pages.
  */
 export function shortAmount(n: number, unit: string): string {
   const a = Math.abs(n);
   if (a === 0) return `0 ${unit}`;
-  if (a >= 10_000) return `${cut(n, 0)} ${unit}`;
-  if (a >= 1) return `${cut(n, 2)} ${unit}`;
+  if (a >= 1) return `${round(n, 2)} ${unit}`;
   const digits = Math.min(12, Math.ceil(-Math.log10(a)) + 1);
-  return `${cut(n, digits)} ${unit}`;
+  return `${round(n, digits)} ${unit}`;
 }
 
-/** Dollars for story lines: whole dollars from $10 ("$16,982", "$67"), cents below, 2 significant digits under $1. */
+/**
+ * Dollar totals for story lines: whole dollars from $10 ("$16,982"), cents below, 2 significant digits under $1.
+ * Cut toward zero, like the receipt: a total never reads as crossing a policy line (R1's $5,000) it did not reach.
+ */
 export function shortUsd(n: number): string {
   const a = Math.abs(n);
   const sign = n < 0 ? "-" : "";
@@ -337,16 +374,53 @@ export function shortUsd(n: number): string {
   return `${sign}$${cut(a, digits)}`;
 }
 
-/** A price change in words a newcomer reads at once: "fell >99.9%", "fell 42%", "rose 7%", "unchanged". */
+/** A price per unit (SOL in dollars): always with cents ("$63.86"), cut like its receipt, so "400 SOL, $63.86 each" checks out. */
+export function unitUsd(n: number): string {
+  const a = Math.abs(n);
+  if (a < 1) return shortUsd(n);
+  const s = cut(a, 2);
+  const [i, f = ""] = s.split(".");
+  return `${n < 0 ? "-" : ""}$${i}.${f.padEnd(2, "0")}`;
+}
+
+/** `sig` significant digits, cut toward zero (like the receipt), trailing zeros kept so two prices line up. */
+function sigCut(a: number, sig: number): string {
+  if (a >= 1) {
+    const intDigits = Math.floor(Math.log10(a)) + 1;
+    const frac = Math.max(2, sig - intDigits);
+    const wide = a.toFixed(Math.min(20, frac + 8));
+    const dot = wide.indexOf(".");
+    return `${groupInt(wide.slice(0, dot))}.${wide.slice(dot + 1, dot + 1 + frac)}`;
+  }
+  const frac = Math.min(18, Math.ceil(-Math.log10(a)) + sig - 1);
+  const wide = a.toFixed(Math.min(20, frac + 8));
+  const dot = wide.indexOf(".");
+  return `0.${wide.slice(dot + 1, dot + 1 + frac)}`;
+}
+
+/**
+ * A coin's price before and after, with enough digits that two different prices never print the same
+ * ("$0.000200 → $0.000208", never "$0.0002 → $0.0002" beside "rose 4.3%"): 3 significant digits, widened up to 8
+ * until the two differ. Cut toward zero like the receipts. Equal prices print equal.
+ */
+export function pricePair(before: number, after: number): [string, string] {
+  const one = (x: number, sig: number) => (x === 0 ? "$0" : `${x < 0 ? "-" : ""}$${sigCut(Math.abs(x), sig)}`);
+  let sig = 3;
+  while (sig < 8 && before !== after && one(before, sig) === one(after, sig)) sig++;
+  return [one(before, sig), one(after, sig)];
+}
+
+/** A price change in words a newcomer reads at once: "fell >99.9%", "fell 42%", "rose 7%", "rose <0.1%", "unchanged". */
 export function changeWords(pct: number): string {
   if (!Number.isFinite(pct)) return "n/a";
   if (pct <= -99.9) return "fell >99.9%";
-  if (pct < 0) return `fell ${cut(-pct, Math.abs(pct) < 10 ? 1 : 0)}%`;
   if (pct === 0) return "unchanged";
+  if (Math.abs(pct) < 0.1) return pct < 0 ? "fell <0.1%" : "rose <0.1%";
+  if (pct < 0) return `fell ${cut(-pct, Math.abs(pct) < 10 ? 1 : 0)}%`;
   return `rose ${cut(pct, pct < 10 ? 1 : 0)}%`;
 }
 
-export type ChipKind = "creator-removed" | "other-remover" | "pot-age" | "price" | "pot-empty";
+export type ChipKind = "creator-removed" | "other-remover" | "pot-age" | "price" | "pot-empty" | "raised";
 
 /** Below this share of the pot left (pct), the pot "holds almost nothing": selling into it returns close to nothing. */
 export const ALMOST_NOTHING_LEFT_PCT = 1;
@@ -368,11 +442,15 @@ export interface FactChip {
  * Up to three chips that tell alerts apart: who took the money out (creator or not), how old the pot was, and
  * either that almost nothing is left in the pot or, when money is still there, what the price did. A quoted price
  * means little once the pot is empty (a withdrawal takes both halves, so the quote barely moves, yet nothing can be
- * sold at it), so for an emptied pot the chip names what is left instead. A chip whose fact is missing is left out.
+ * sold at it), so for an emptied pot the chip names what is left instead. When R3 or R4 raised the level, a first
+ * chip says why (e.g. "Same wallet: 2 removals in 24 h"). A chip whose fact is missing is left out.
  * Pages can group a feed by `kind`.
  */
 export function factChips(f: AlertFacts): FactChip[] {
   const out: FactChip[] = [];
+  // Why the level is above what the share alone sets (WARNING after R3 or R4): first, so a raised card says why.
+  const raise = f.raises[0];
+  if (raise) out.push({ kind: "raised", text: raise.text, r: raise.r });
   if (f.creatorIsRemover?.value === true) out.push({ kind: "creator-removed", text: "Creator took it out", r: f.creatorIsRemover });
   else if (f.creatorIsRemover?.value === false) out.push({ kind: "other-remover", text: "Not the pot's creator", r: f.creatorIsRemover });
   if (f.potLifetime && typeof f.potLifetime.value === "number") out.push({ kind: "pot-age", text: `Pot was ${plainDuration(f.potLifetime.value)} old`, r: f.potLifetime });

@@ -16,12 +16,13 @@ import { UntrustedText } from "@/components/untrusted-text";
 import { VerifyTripline } from "@/components/verify-tripline";
 import { alertView, DEX_LABEL, type AlertView } from "@/lib/alert-view";
 import { getAftermath, getAlert, getRun, getUniverse, listAlerts, listRuns, publicDataBase, type AlertIndexEntry, type RunIndexEntry } from "@/lib/data";
-import { alertFacts, plainDuration, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
+import { alertFacts, plainDuration, potAlmostEmpty, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
 import { buildHeartbeat, quantiles, type Heartbeat } from "@/lib/heartbeat";
-import { computed, fromRecord, type Receipt } from "@/lib/receipts";
+import { computed, formatDuration, fromRecord, type Receipt } from "@/lib/receipts";
+import { runHealth } from "@/lib/health";
+import { plainReason } from "@/lib/run-reasons";
 import { utcDateTime, utcTime } from "@/lib/time";
 import { runHref } from "@/lib/run-slot";
-import { ANCHOR_NOT_YET } from "@/lib/anchor-copy";
 import { countOf, plural } from "@/lib/text";
 import { AnchorSentence } from "@/components/anchor-sentence";
 
@@ -61,6 +62,11 @@ type Loaded =
       pots: PotLine[];
       armedAtMs: number | null;
       armed: Receipt | null;
+      /** Watch list makeup (state/universe.json): pools from CoinGecko's busiest list, and pools kept only for an open follow-up. */
+      busiest: Set<string>;
+      keptOnly: number;
+      /** True when the hero is the newest alert whose pot was emptied rather than the newest alert. */
+      heroIsNewestEmptied: boolean;
     }
   | { ok: false; nowMs: number; error: string };
 
@@ -78,14 +84,20 @@ async function load(): Promise<Loaded> {
     const window24 = alerts.items.filter(inWindow);
     const feedScope: "24h" | "newest" = window24.length >= FEED_MIN ? "24h" : "newest";
     const feedEntries = (feedScope === "24h" ? window24 : alerts.items.slice(0, FEED_MIN)).slice(0, LOAD_CAP);
-    const heroEntry = alerts.items.find((a) => !a.backfilled) ?? alerts.items[0] ?? null;
+    const byEvent = [...alerts.items].sort((a, b) => Date.parse(b.eventAt) - Date.parse(a.eventAt));
+    const newestLive = byEvent.find((a) => !a.backfilled) ?? byEvent[0] ?? null;
 
     const want = new Map<string, AlertIndexEntry>();
     for (const e of feedEntries) want.set(e.id, e);
-    if (heroEntry) want.set(heroEntry.id, heroEntry);
+    if (newestLive) want.set(newestLive.id, newestLive);
     const files = await Promise.all([...want.values()].map(async (e) => ({ e, file: await getAlert(e.id) })));
     const loaded = new Map<string, Item>();
     for (const { e, file } of files) if (file) loaded.set(e.id, { entry: e, file, facts: alertFacts(file) });
+    // The hero tells the story the headline tells: the newest live alert whose pot was left almost empty (by the
+    // alert's own reading). Without one, the newest live alert, told as it is (StoryStrip says how much is left).
+    const emptiedLive = byEvent.find((a) => !a.backfilled && loaded.has(a.id) && potAlmostEmpty(loaded.get(a.id)!.facts) === true) ?? null;
+    const heroEntry = emptiedLive ?? newestLive;
+    const heroIsNewestEmptied = !!emptiedLive && !!newestLive && emptiedLive.id !== newestLive.id;
 
     let hero: Extract<Loaded, { ok: true }>["hero"] = null;
     const heroItem = heroEntry ? loaded.get(heroEntry.id) : undefined;
@@ -116,7 +128,9 @@ async function load(): Promise<Loaded> {
     const first = runs.items[0] ?? null;
     const armedAtMs = first?.startedAt ? Date.parse(first.startedAt) : null;
     const armed = first?.startedAt ? fromRecord({ ref: first.ref, pointer: "/startedAt", label: "Tripwire's first check started at", value: first.startedAt, unit: "iso", recordHash: first.hash }) : null;
-    return { ok: true, nowMs, hb, runs: runs.items, lastRun, totalAlerts: alerts.items.length, hero, feed, feedScope, window24, loaded, pots, armedAtMs, armed };
+    const busiest = new Set((universe?.pools ?? []).filter((p) => p.inclusion.some((x) => x.kind === "megafilter")).map((p) => p.address));
+    const keptOnly = (universe?.pools ?? []).filter((p) => !p.inclusion.some((x) => x.kind === "megafilter") && p.inclusion.some((x) => x.kind === "open-case")).length;
+    return { ok: true, nowMs, hb, runs: runs.items, lastRun, totalAlerts: alerts.items.length, hero, feed, feedScope, window24, loaded, pots, armedAtMs, armed, busiest, keptOnly, heroIsNewestEmptied };
   } catch (e) {
     return { ok: false, nowMs, error: e instanceof Error ? e.message.replace(/https?:\/\/\S+/g, "<url>") : "unknown error" };
   }
@@ -139,6 +153,12 @@ export default async function Home() {
     d.ok && d.lastRun && d.hb.lastRun
       ? fromRecord({ ref: d.hb.lastRun.ref, pointer: "/pools/universeSize", label: "Pots watched in the last check", value: d.lastRun.pools.universeSize, unit: "count", recordHash: d.lastRun.hash })
       : null;
+  const scannedR =
+    d.ok && d.lastRun && d.hb.lastRun && d.lastRun.pools.scanned < d.lastRun.pools.universeSize
+      ? fromRecord({ ref: d.hb.lastRun.ref, pointer: "/pools/scanned", label: "Pots read in the last check", value: d.lastRun.pools.scanned, unit: "count", recordHash: d.lastRun.hash })
+      : null;
+  const busiestR = d.ok && d.busiest.size ? computed({ id: "watch-busiest", label: "Pots Tripwire watches from CoinGecko's list of the busiest pools", value: d.busiest.size, unit: "count", formula: 'pools in state/universe.json with an inclusion of kind "megafilter" (CoinGecko\'s busiest PumpSwap and Meteora DAMM v2 pools by 24 h volume)', inputs: [] }) : null;
+  const keptR = d.ok && d.keptOnly ? computed({ id: "watch-kept", label: "Pots kept on watch only because money left them (open follow-up)", value: d.keptOnly, unit: "count", formula: 'pools in state/universe.json with an "open-case" inclusion and no "megafilter" inclusion', inputs: [] }) : null;
 
   return (
     <main className="mx-auto w-full max-w-frame px-4 pb-16 sm:px-6">
@@ -149,12 +169,27 @@ export default async function Home() {
             When the money behind a new <GlossaryTerm id="coin">coin</GlossaryTerm> is pulled out, people holding it are left with almost nothing to sell into.
           </h1>
           <p className="face max-w-measure text-lead [text-wrap:pretty]">
-            Tripwire checks {potsWatched ? <><Num r={potsWatched} /> of the</> : "the"} busiest Solana trading{" "}
-            <GlossaryTerm id="pool">pots</GlossaryTerm> every 15&nbsp;minutes (not real-time), catches each withdrawal, and shows the proof.
+            Tripwire watches {busiestR ? <><Num r={busiestR} /> of the</> : "the"} busiest Solana trading <GlossaryTerm id="pool">pots</GlossaryTerm>
+            {keptR ? (
+              <>
+                , plus <Num r={keptR} /> kept on watch after money left them
+              </>
+            ) : null}
+            . Every 15&nbsp;minutes (not real-time) it checks them for withdrawals and shows the proof.
+            {scannedR && potsWatched ? (
+              <>
+                {" "}
+                <span className="text-muted">
+                  The last check read <Num r={scannedR} /> of the <Num r={potsWatched} /> within its CoinGecko call allowance; the rest go first in the next one.
+                </span>
+              </>
+            ) : null}
           </p>
           <p className="face max-w-measure text-small text-muted [text-wrap:pretty]">
             A <GlossaryTerm id="agent">program that runs on its own</GlossaryTerm>, with no one pressing a button. It watches pots on two Solana{" "}
-            <GlossaryTerm id="exchanges">exchanges</GlossaryTerm> (PumpSwap, Meteora), using CoinGecko data.{" "}
+            <GlossaryTerm id="exchanges">exchanges</GlossaryTerm> (PumpSwap, Meteora), using CoinGecko data. Fixed public rules decide every alert; an{" "}
+            <GlossaryTerm id="ai-wording">AI model</GlossaryTerm> only words some of them, and every number in its text is locked to a receipt (if it changes one, the plain
+            template is posted instead).{" "}
             <span className="text-ink">For experts:</span> when liquidity leaves a new Solana token&rsquo;s pool, this line trips.
           </p>
         </div>
@@ -162,7 +197,7 @@ export default async function Home() {
         {d.ok && d.hero ? (
           <div className="lg:col-start-1 lg:row-start-2">
             <h2 className="face text-small font-semibold uppercase tracking-[0.08em] text-muted">
-              {d.hero.v.alert.backfilled ? "The newest removal on record" : "The newest catch"}, step by step
+              {d.hero.v.alert.backfilled ? "The newest removal on record" : d.heroIsNewestEmptied ? "The newest catch that emptied a pot" : "The newest catch"}, step by step
             </h2>
             <StoryStrip alert={d.hero.v.alert} facts={d.hero.facts} className="mt-4" />
           </div>
@@ -170,7 +205,7 @@ export default async function Home() {
 
         {d.ok ? (
           <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">
-            <LatestTrip hero={d.hero} nowMs={d.nowMs} dataBase={dataBase} />
+            <LatestTrip hero={d.hero} nowMs={d.nowMs} dataBase={dataBase} emptiedLabel={d.heroIsNewestEmptied} />
             {d.hero ? <NotProof className="text-small" /> : null}
           </div>
         ) : null}
@@ -202,7 +237,7 @@ export default async function Home() {
  * Hero: the newest catch, dollars first, with Verify
  * ==================================================================== */
 
-function LatestTrip({ hero, nowMs, dataBase }: { hero: Extract<Loaded, { ok: true }>["hero"]; nowMs: number; dataBase: string }) {
+function LatestTrip({ hero, nowMs, dataBase, emptiedLabel }: { hero: Extract<Loaded, { ok: true }>["hero"]; nowMs: number; dataBase: string; emptiedLabel: boolean }) {
   if (!hero) {
     return (
       <div className="flex flex-col justify-center rounded-md border border-dashed border-line-strong bg-surface p-6">
@@ -222,11 +257,11 @@ function LatestTrip({ hero, nowMs, dataBase }: { hero: Extract<Loaded, { ok: tru
     <Tripline events={[v.event]} window={w} height={88} stroke={stroke} weight={stroke === "solid" ? 2.5 : 2} className="sm:h-[112px]!" />
   );
   return (
-    <article aria-label={v.alert.backfilled ? "Newest removal on record" : "Newest catch"} className="rounded-md border border-line-strong bg-surface p-5 sm:p-6">
+    <article aria-label={v.alert.backfilled ? "Newest removal on record" : emptiedLabel ? "Newest emptied pot" : "Newest catch"} className="rounded-md border border-line-strong bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SeverityBadge severity={v.alert.severity} />
         <span className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">
-          {v.alert.backfilled ? <GlossaryTerm id="found-on-first-look">Found on first look</GlossaryTerm> : "Newest catch"} ·{" "}
+          {v.alert.backfilled ? <GlossaryTerm id="found-on-first-look">Found on first look</GlossaryTerm> : emptiedLabel ? "Newest emptied pot" : "Newest catch"} ·{" "}
           <RelativeTime r={f.removedAt} nowMs={nowMs} label="Removal time" className="normal-case tracking-normal" />
         </span>
       </div>
@@ -264,8 +299,9 @@ function LatestTrip({ hero, nowMs, dataBase }: { hero: Extract<Loaded, { ok: tru
       <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 text-small">
         <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-verified">
           <CheckMark />
+          <span className="face">This withdrawal is</span>
           <Num r={v.verification} className="face text-verified">
-            Confirmed
+            confirmed
           </Num>
           <span className="face">on Solana&rsquo;s public ledger</span>
           <span className="text-muted">
@@ -327,6 +363,8 @@ function HowCommon({ d }: { d: Extract<Loaded, { ok: true }> }) {
   const trippedPools = new Set(d.window24.map((a) => a.pool));
   const emptiedEntries = d.window24.filter((a) => (a.sharePct ?? 0) >= EMPTIED_PCT);
   const emptiedPools = new Set(emptiedEntries.map((a) => a.pool));
+  const emptiedBusiest = [...emptiedPools].filter((p) => d.busiest.has(p));
+  const emptiedElsewhere = emptiedPools.size - emptiedBusiest.length;
   const shareInputs = emptiedEntries
     .map((a) => d.loaded.get(a.id)?.facts.share ?? null)
     .filter((r): r is Receipt => !!r)
@@ -346,6 +384,30 @@ function HowCommon({ d }: { d: Extract<Loaded, { ok: true }> }) {
     unit: "count",
     formula: "count of pools with at least one alert whose CoinGecko block_timestamp is in the last 24 h (index/alerts.json)",
     inputs: [],
+  });
+  const busiestEmptiedR = computed({
+    id: "pots-emptied-24h-busiest",
+    label: "Of the pots now on CoinGecko's busiest list, emptied in the last 24 hours",
+    value: emptiedBusiest.length,
+    unit: "count",
+    formula: `${emptiedR.id}, counting only pools that have a "megafilter" inclusion in state/universe.json now`,
+    inputs: [emptiedR],
+  });
+  const busiestR = computed({
+    id: "pots-busiest",
+    label: "Pots on CoinGecko's busiest list that Tripwire watches now",
+    value: d.busiest.size,
+    unit: "count",
+    formula: 'pools in state/universe.json with an inclusion of kind "megafilter"; pots kept on watch only because money left them (open follow-up) are not counted, so the fraction is not inflated by them',
+    inputs: [],
+  });
+  const elsewhereR = computed({
+    id: "pots-emptied-24h-other",
+    label: "Pots emptied in the last 24 hours that are not on CoinGecko's busiest list now",
+    value: emptiedElsewhere,
+    unit: "count",
+    formula: `${emptiedR.id} − ${busiestEmptiedR.id}`,
+    inputs: [emptiedR, busiestEmptiedR],
   });
   const linesR = computed({
     id: "pots-drawn",
@@ -396,18 +458,30 @@ function HowCommon({ d }: { d: Extract<Loaded, { ok: true }> }) {
         {trippedPools.size === 0 ? (
           <>No pot Tripwire watches lost money in the last 24&nbsp;hours.</>
         ) : (
-          <>
-            In the last 24&nbsp;hours, <Num r={emptiedR} voice="readout" /> of the <Num r={linesR} voice="readout" /> pots Tripwire watches were emptied.
-          </>
+          d.busiest.size ? (
+            <>
+              In the last 24&nbsp;hours, <Num r={busiestEmptiedR} voice="readout" /> of the <Num r={busiestR} voice="readout" /> busiest pots Tripwire watches were emptied.
+            </>
+          ) : (
+            <>
+              In the last 24&nbsp;hours, <Num r={emptiedR} voice="readout" /> {plural(countOf(emptiedR), "pot")} Tripwire watches {countOf(emptiedR) === 1 ? "was" : "were"} emptied.
+            </>
+          )
         )}
       </h2>
       <p className="face mt-3 max-w-measure text-body text-muted">
+        {d.busiest.size ? <>&ldquo;Busiest&rdquo; means on CoinGecko&rsquo;s list of the busiest pots by 24-hour trading right now. </> : null}
+        {d.busiest.size && emptiedElsewhere > 0 ? (
+          <>
+            <Num r={elsewhereR} /> more emptied {plural(emptiedElsewhere, "pot")} {emptiedElsewhere === 1 ? "is" : "are"} not on that list now.{" "}
+          </>
+        ) : null}
         {emptiedPools.size < trippedPools.size ? (
           <>
             Money was taken out of <Num r={trippedR} /> {plural(countOf(trippedR), "pot")} in all.{" "}
           </>
         ) : null}
-        Each line is one pot. A step down = money taken out; the deeper, the more. It never springs back here: an orange line is a pot after it was emptied.
+        Each line is one pot Tripwire watches (all <Num r={linesR} />, including pots kept on watch after money left them). A step down = money taken out; the deeper, the more. It never springs back here: an orange line is a pot after it was emptied.
       </p>
       <figure className="mt-6">
         <PotsChart
@@ -482,11 +556,12 @@ function Feed({ d }: { d: Extract<Loaded, { ok: true }> }) {
           {heading}
         </h2>
         <p className="face text-small text-muted">
-          <Num r={feedR} /> listed · <Num r={total} /> on record
+          <Num r={feedR} /> listed · <Num r={total} /> on record since Tripwire started (older ones are on each check&rsquo;s page)
         </p>
       </div>
       <p className="face mt-2 max-w-measure text-small text-muted">
-        Coin names are typed by whoever creates the coin: a coin named after a company or a famous person has nothing to do with them. Tap any number for where it comes from.
+        Coin names are typed by whoever creates the coin: a coin named after a company or a famous person has nothing to do with them, and different coins can share a name.
+        The short code under each name is the coin&rsquo;s <GlossaryTerm id="mint">ID</GlossaryTerm>: a different ID means a different coin. Tap any number for where it comes from.
       </p>
       {groups.length === 0 ? (
         <div className="mt-6 rounded-md border border-dashed border-line-strong p-6">
@@ -556,6 +631,11 @@ function FeedRow({ it, nowMs }: { it: Item; nowMs: number }) {
           <UntrustedText value={coinName(a)} max={40} />
         </p>
         <p className="face mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
+          <span className="ledger" title={`Coin ID ${a.pool.baseMint}`}>
+            <span className="sr-only-text">Coin ID </span>
+            {a.pool.baseMint.slice(0, 4)}…{a.pool.baseMint.slice(-4)}
+          </span>
+          <span aria-hidden="true">·</span>
           <span>{DEX_LABEL[a.pool.dex]}</span>
           <span aria-hidden="true">·</span>
           <RelativeTime r={f.removedAt} nowMs={nowMs} label="Removal time" />
@@ -620,7 +700,10 @@ function SmallRow({ it }: { it: Item }) {
   return (
     <li className="flex items-baseline justify-between gap-x-4 border-b border-line py-2.5 text-small">
       <span className="min-w-0 truncate">
-        <UntrustedText value={coinName(a)} max={32} />
+        <UntrustedText value={coinName(a)} max={32} />{" "}
+        <span className="ledger text-caption text-muted" title={`Coin ID ${a.pool.baseMint}`}>
+          {a.pool.baseMint.slice(0, 4)}…{a.pool.baseMint.slice(-4)}
+        </span>
       </span>
       <span className="flex shrink-0 items-baseline gap-3">
         {usd !== null ? (
@@ -669,46 +752,23 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
   }
   const q = quantiles(samples);
   const median = q ? computed({ id: "latency-median", label: "Median catch time (removal on Solana to the alert being written)", value: q.median, unit: "seconds", formula: "median of run.latency[].seconds over every recorded run", inputs }) : null;
-  const p90 = q ? computed({ id: "latency-p90", label: "90th percentile catch time", value: q.p90, unit: "seconds", formula: "nearest-rank 90th percentile of run.latency[].seconds over every recorded run", inputs }) : null;
+  const p90 = q ? computed({ id: "latency-p90", label: "90th percentile catch time: 9 in 10 alerts were written within this", value: q.p90, unit: "seconds", formula: "nearest-rank 90th percentile of run.latency[].seconds over every recorded run", inputs }) : null;
   const n = q ? computed({ id: "latency-n", label: "Catch-time samples (alerts caught live, not found on first look)", value: q.n, unit: "count", formula: "count of run.latency[] entries over every recorded run", inputs }) : null;
 
-  const hbCount = (k: keyof Heartbeat["counts"], label: string) =>
-    computed({ id: `hb-${k}`, label, value: d.hb.counts[k], unit: "count", formula: `count of scheduled slots since the first run (${d.hb.firstSlot ?? "n/a"}) in state "${k}", from run records and the clock at ${utcDateTime(d.nowMs)}`, inputs: [] });
-
-  // Since the automatic schedule started: the first run started by the scheduler.
-  const ticker = d.runs.find((r) => r.trigger === "schedule") ?? null;
-  const since = ticker ? d.hb.days.flatMap((day) => day.slots).filter((s) => s.slot >= ticker.slot && (s.state === "ok" || s.state === "degraded" || s.state === "failed" || s.state === "missed")) : [];
-  const onTime = since.filter((s) => s.run && s.run.trigger === "schedule" && !s.late);
-  const sinceR = ticker
-    ? computed({
-        id: "hb-since-ticker",
-        label: "Scheduled checks since the automatic schedule started",
-        value: since.length,
-        unit: "count",
-        formula: `scheduled 15-minute slots from ${ticker.slot} (the first run started by the schedule) to now, excluding a slot still due, from run records and the clock at ${utcDateTime(d.nowMs)}`,
-        inputs: [],
-      })
-    : null;
-  const onTimeR = ticker
-    ? computed({
-        id: "hb-on-time",
-        label: "Of those, checks started by the schedule on time",
-        value: onTime.length,
-        unit: "count",
-        formula: `slots counted in calc:hb-since-ticker whose run has trigger "schedule" and started within 15 min of its slot`,
-        inputs: [],
-      })
-    : null;
-  const lastSlotMissed = since.length > 0 && since[since.length - 1].state === "missed";
+  // One window and one set of words, shared with /runs (src/lib/health.ts).
+  const h = runHealth(d.runs, d.hb, d.nowMs);
+  const lastSlotMissed = d.hb.counts.missed > 0 && (() => {
+    const slots = d.hb.days.flatMap((day) => day.slots).filter((s) => s.state !== "future" && s.state !== "due");
+    return slots.length > 0 && slots[slots.length - 1].state === "missed";
+  })();
   const onItsOwn = !!last && last.trigger === "schedule" && !lastSlotMissed;
+  const falling = h.watchdog.stale && h.watchdog.why === "degraded-streak";
+  const limitR = computed({ id: "watchdog-limit", label: "Degraded checks in a row before the watchdog raises a public alarm", value: h.watchdog.streakLimit, unit: "count", formula: "DEGRADED_STREAK_LIMIT in agent/watchdog.ts", inputs: [] });
 
-  const skipped = last && run && last.poolsSkipped > 0 ? computed({ id: "last-skipped", label: "Pots left for the next check (budget)", value: last.poolsSkipped, unit: "count", formula: `entries in /pools/skipped of ${last.ref}`, inputs: [] }) : null;
-  const retry = last && run && last.pending > 0 ? computed({ id: "last-pending", label: "Lookups to retry next check", value: last.pending, unit: "count", formula: `entries in /pending of ${last.ref}`, inputs: [] }) : null;
   const anchored = last?.anchorStatus === "anchored" && !!last.memoSig;
-  const nextR = computed({ id: "home-next", label: "Next scheduled check", value: `${d.hb.nextSlot}:00Z`, unit: "iso", formula: `first schedule slot (:07 :22 :37 :52 UTC) after ${utcDateTime(d.nowMs)}`, inputs: [] });
-  const missedR = since.length
-    ? computed({ id: "home-missed", label: "Scheduled check with no run record", value: `${since[since.length - 1].slot}:00Z`, unit: "iso", formula: "the newest schedule slot (:07 :22 :37 :52 UTC) more than 30 min old with no run file on the data branch", inputs: [] })
-    : null;
+  const startedR = rec("/startedAt", "Last check started at", run?.startedAt ?? null, "iso");
+  const scheduleStartR = h.scheduleStart ? computed({ id: "schedule-start", label: "First check started by the automatic schedule", value: `${h.scheduleStart}:00Z`, unit: "iso", formula: 'slot of the first run with trigger "schedule" in index/runs.json', inputs: [] }) : null;
+  const firstReason = last && run && last.statusReasons.length ? rec("/statusReasons/0", "Why the last check is degraded (as recorded)", last.statusReasons[0], "text") : null;
 
   return (
     <section aria-labelledby="status-title" className="mt-14 border-t border-line pt-8">
@@ -717,36 +777,51 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
       </h2>
       {last && run ? (
         <p className="face mt-3 max-w-[62ch] text-lead [text-wrap:pretty]">
-          {onItsOwn ? <strong className="font-semibold">Running on its own.</strong> : <strong className="font-semibold">{lastSlotMissed ? <>The check due at <Num r={missedR}>{utcTime(`${since[since.length - 1].slot}:00Z`)}</Num> did not run.</> : "The last check was started by hand, not by the schedule."}</strong>} Last check{" "}
-          <Num r={rec("/startedAt", "Last check started at", run.startedAt, "iso")}>{utcTime(run.startedAt)}</Num> (<RelativeTime r={rec("/startedAt", "Last check started at", run.startedAt, "iso")} nowMs={d.nowMs} />
-          {retry || skipped ? (
+          <strong className="font-semibold">
+            {onItsOwn ? (falling ? "Running on its own, but falling behind." : "Running on its own.") : lastSlotMissed ? "A scheduled check did not run." : "The last check was started by hand, not by the schedule."}
+          </strong>{" "}
+          Last check <Num r={startedR}>{utcTime(run.startedAt)}</Num> (<RelativeTime r={startedR} nowMs={d.nowMs} />
+          {h.lastBudgetSkipped ? (
             <>
-              ;{" "}
-              {retry ? (
-                <>
-                  <Num r={retry} /> {plural(countOf(retry), "lookup")} to retry
-                </>
-              ) : null}
-              {retry && skipped ? ", " : null}
-              {skipped ? (
-                <>
-                  <Num r={skipped} /> {plural(countOf(skipped), "pot")} left for the next check
-                </>
-              ) : null}
+              ; <Num r={h.lastBudgetSkipped} /> {plural(countOf(h.lastBudgetSkipped), "pot")} moved to the next check
+            </>
+          ) : last.pending > 0 ? (
+            <>
+              ; <Num r={computed({ id: "last-pending", label: "Lookups to retry next check", value: last.pending, unit: "count", formula: `entries in /pending of ${last.ref}`, inputs: [] })} />{" "}
+              {plural(last.pending, "lookup")} to retry
             </>
           ) : null}
-          ), next at <Num r={nextR}>{utcTime(`${d.hb.nextSlot}:00Z`)}</Num>.{" "}
-          {sinceR && onTimeR ? (
+          ),{" "}
+          {h.waitingR ? (
             <>
-              <Num r={onTimeR} /> of the <Num r={sinceR} /> {plural(countOf(sinceR), "check")} since the automatic schedule started ran on time
-              {median ? (
+              no record yet for the{" "}
+              <Num r={h.waitingR} className="face">
+                {h.waiting.map((w) => utcTime(`${w}:00Z`)).join(" and ")}
+              </Num>{" "}
+              checks (GitHub sometimes starts them late).
+            </>
+          ) : h.inFlight ? (
+            <>
+              the <Num r={h.next}>{utcTime(`${h.inFlight}:00Z`)}</Num> check is due now (running or about to start).
+            </>
+          ) : (
+            <>
+              next at <Num r={h.next}>{utcTime(`${d.hb.nextSlot}:00Z`)}</Num>.
+            </>
+          )}{" "}
+          {scheduleStartR ? (
+            <>
+              Since the automatic schedule started at <Num r={scheduleStartR}>{utcTime(`${h.scheduleStart}:00Z`)}</Num>, <Num r={h.ran} /> of <Num r={h.due} />{" "}
+              {plural(countOf(h.due), "check")} ran: <Num r={h.complete} /> complete, <Num r={h.leftWork} /> finished but left some work for the next check
+              {countOf(h.missed) ? (
                 <>
-                  ; median catch time <Num r={median}>{plainDuration(q!.median)}</Num>
+                  , <Num r={h.missed} /> missed
                 </>
               ) : null}
               .{" "}
             </>
-          ) : median ? (
+          ) : null}
+          {median ? (
             <>
               Median catch time <Num r={median}>{plainDuration(q!.median)}</Num>.{" "}
             </>
@@ -757,6 +832,23 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
         <p className="face mt-3 text-lead">No check has been recorded yet. The first one runs at <span className="ledger">{d.hb.nextSlot.slice(11)} UTC</span>.</p>
       )}
 
+      {falling && h.degradedStreakR ? (
+        <p className="face mt-3 max-w-[62ch] rounded-md border border-warning bg-surface px-4 py-3 text-body [text-wrap:pretty]">
+          <span className="font-semibold text-warning">Falling behind:</span> the last <Num r={h.degradedStreakR} /> checks in a row each left work for the next one
+          {h.budgetInStreakR ? (
+            <>
+              {" "}
+              (<Num r={h.budgetInStreakR} /> of them ran out of their CoinGecko call allowance and moved pots to the next check, so those pots are read about every 30 minutes, not 15)
+            </>
+          ) : null}
+          . The watchdog raises a public alarm after <Num r={limitR} /> in a row.{" "}
+          <Link href="/runs#heartbeat" className="link font-semibold">
+            Details on the Runs page
+          </Link>
+          .
+        </p>
+      ) : null}
+
       <dl className="mt-6 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
         <Stat term="Last check">
           {last && run ? (
@@ -766,18 +858,29 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
               </Link>
               <span className="mt-1 block text-small text-muted">
                 <RunStatusLabel status={last.status} />, started <Num r={rec("/startedAt", "Actual start", run.startedAt, "iso")}>{Math.max(0, Math.round((Date.parse(last.startedAt) - Date.parse(last.scheduledAt)) / 60_000))} min</Num> after its slot ·{" "}
-                <Num r={rec("/pools/scanned", "Pots scanned", run.pools.scanned, "count")} /> of <Num r={rec("/pools/universeSize", "Pots watched", run.pools.universeSize, "count")} /> pots scanned
+                <Num r={rec("/pools/scanned", "Pots scanned", run.pools.scanned, "count")} /> of <Num r={rec("/pools/universeSize", "Pots watched", run.pools.universeSize, "count")} /> pots read
               </span>
+              {last.status === "DEGRADED" && firstReason ? (
+                <span className="mt-1 block text-small text-muted">
+                  <GlossaryTerm id="degraded">Finished, some work left</GlossaryTerm>:{" "}
+                  <Num r={firstReason} className="face">
+                    {plainReason(last.statusReasons[0])}
+                  </Num>
+                  .
+                </span>
+              ) : null}
             </>
           ) : (
             <span className="text-small text-muted">No check recorded yet.</span>
           )}
         </Stat>
-        <Stat term="Next check">
+        <Stat term={h.inFlight ? "Due now" : "Next check"}>
           <span className="block text-title font-medium">
-            <Num r={nextR}>{utcTime(`${d.hb.nextSlot}:00Z`)}</Num>
+            <Num r={h.next}>{utcTime(`${h.inFlight ?? d.hb.nextSlot}:00Z`)}</Num>
           </span>
-          <span className="mt-1 block text-small text-muted">Every 15 minutes, not real-time. GitHub may start it a few minutes late.</span>
+          <span className="mt-1 block text-small text-muted">
+            {h.inFlight ? "Running or about to start. " : null}Every 15 minutes, not real-time. GitHub may start it a few minutes late.
+          </span>
         </Stat>
         <Stat term="Catch time">
           {q ? (
@@ -786,7 +889,7 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
                 median <Num r={median}>{plainDuration(q.median)}</Num>
               </span>
               <span className="mt-1 block text-small text-muted">
-                9 in 10 within <Num r={p90}>{plainDuration(q.p90)}</Num>, over <Num r={n} /> {plural(countOf(n), "alert")}: from the withdrawal on Solana to the alert. Withdrawals found on first look are not counted.
+                9 in 10 within <Num r={p90}>{formatDuration(q.p90)}</Num>, over <Num r={n} /> {plural(countOf(n), "alert")}: from the withdrawal on Solana to the alert. Withdrawals found on first look are not counted.
               </span>
             </>
           ) : (
@@ -809,7 +912,7 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
           ) : (
             <>
               <span className="block text-title font-medium">Not yet</span>
-              <span className="mt-1 block text-small text-muted">{ANCHOR_NOT_YET} Every check is already chained to the one before it.</span>
+              <span className="mt-1 block text-small text-muted">See the sentence above. Every check is already chained to the one before it, so an edit to a past check shows.</span>
             </>
           )}
         </Stat>
@@ -817,11 +920,19 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
 
       <div className="mt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="face text-title font-semibold">Every scheduled slot since launch</h3>
-          <p className="text-small text-muted">
-            <Num r={hbCount("ok", "Checks OK")} /> OK · <Num r={hbCount("degraded", "Checks degraded")} /> degraded · <Num r={hbCount("failed", "Checks failed")} /> failed ·{" "}
-            <Num r={hbCount("missed", "Slots missed")} /> missed · <Num r={hbCount("late", "Checks started late")} /> late
-          </p>
+          <h3 className="face text-title font-semibold">Every scheduled check</h3>
+          {scheduleStartR ? (
+            <p className="text-small text-muted">
+              Since <Num r={scheduleStartR}>{utcTime(`${h.scheduleStart}:00Z`)}</Num>: <Num r={h.complete} /> OK · <Num r={h.leftWork} /> degraded · <Num r={h.failed} /> failed ·{" "}
+              <Num r={h.missed} /> missed · <Num r={h.late} /> late
+              {h.byHand ? (
+                <>
+                  {" "}
+                  · before that, <Num r={h.byHand} /> started by hand
+                </>
+              ) : null}
+            </p>
+          ) : null}
         </div>
         <HeartbeatStrip hb={d.hb} className="mt-4" />
         <p className="mt-3 text-small">

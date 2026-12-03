@@ -6,7 +6,11 @@ import type { AnchorStatus, SlotId } from "../../agent/types";
 import type { RunIndexEntry } from "../../agent/act/index";
 import { SCHEDULE_MINUTES } from "../../agent/schedule";
 
-export type SlotState = "ok" | "degraded" | "failed" | "missed" | "due" | "before-launch" | "future";
+/**
+ * "before-schedule": a slot after the first run but before the first run started by the schedule (the agent was
+ * started by hand then); it has no run file and is not counted as missed, since nothing was due yet.
+ */
+export type SlotState = "ok" | "degraded" | "failed" | "missed" | "due" | "before-launch" | "before-schedule" | "future";
 
 export interface HeartbeatSlot {
   slot: SlotId;
@@ -28,10 +32,18 @@ export interface HeartbeatDay {
 
 export interface Heartbeat {
   days: HeartbeatDay[];
+  /**
+   * Slot counts since the automatic schedule started (the first run with trigger "schedule"); when no run was ever
+   * started by the schedule, since the first run. Runs started by hand before that are in `byHand`.
+   */
   counts: Record<"ok" | "degraded" | "failed" | "missed" | "due" | "late" | "anchored", number>;
-  /** Slots that should have run (since launch, up to now, excluding "due"). */
+  /** Slots that should have run in that window (up to now, excluding "due"). */
   expected: number;
   firstSlot: SlotId | null;
+  /** The first run started by the schedule (the window's start), or null when none was. */
+  scheduleStart: SlotId | null;
+  /** Runs started by hand before the schedule started (not counted in `counts`). */
+  byHand: RunIndexEntry[];
   lastRun: RunIndexEntry | null;
   /** The next scheduled slot after now. */
   nextSlot: SlotId;
@@ -50,6 +62,9 @@ export function buildHeartbeat(runs: RunIndexEntry[], nowMs: number, maxDays = 1
   const bySlot = new Map(runs.map((r) => [r.slot, r]));
   const sorted = [...runs].sort((a, b) => (a.slot < b.slot ? -1 : 1));
   const firstSlot = sorted[0]?.slot ?? null;
+  const scheduleStart = sorted.find((r) => r.trigger === "schedule")?.slot ?? null;
+  const windowStart = scheduleStart ?? firstSlot;
+  const byHand = scheduleStart ? sorted.filter((r) => r.slot < scheduleStart) : [];
   const lastRun = sorted[sorted.length - 1] ?? null;
   const counts: Heartbeat["counts"] = { ok: 0, degraded: 0, failed: 0, missed: 0, due: 0, late: 0, anchored: 0 };
   let expected = 0;
@@ -70,17 +85,19 @@ export function buildHeartbeat(runs: RunIndexEntry[], nowMs: number, maxDays = 1
           let state: SlotState;
           if (run) state = run.status === "OK" ? "ok" : run.status === "DEGRADED" ? "degraded" : "failed";
           else if (slot < firstSlot) state = "before-launch";
+          else if (scheduleStart && slot < scheduleStart) state = "before-schedule";
           else if (t > nowMs) state = "future";
           else if (nowMs - t < MISSED_AFTER_MIN * 60_000) state = "due";
           else state = "missed";
           const startDelayMin = run ? Math.max(0, Math.round((Date.parse(run.startedAt) - t) / 60_000)) : null;
           const late = startDelayMin !== null && startDelayMin > LATE_AFTER_MIN;
-          if (state === "ok" || state === "degraded" || state === "failed" || state === "missed") {
+          const inWindow = windowStart !== null && slot >= windowStart;
+          if (inWindow && (state === "ok" || state === "degraded" || state === "failed" || state === "missed")) {
             counts[state]++;
             expected++;
           }
           if (state === "due") counts.due++;
-          if (late) counts.late++;
+          if (inWindow && late) counts.late++;
           if (run?.anchorStatus === "anchored") counts.anchored++;
           slots.push({ slot, state, startDelayMin, late, anchor: run?.anchorStatus ?? null, memoSig: run?.memoSig ?? null, attempt: run?.attempt ?? 0, run });
         }
@@ -104,7 +121,7 @@ export function buildHeartbeat(runs: RunIndexEntry[], nowMs: number, maxDays = 1
       }
     }
   }
-  return { days, counts, expected, firstSlot, lastRun, nextSlot: next ?? slotOf(now.toISOString().slice(0, 10), 0, SCHEDULE_MINUTES[0]) };
+  return { days, counts, expected, firstSlot, scheduleStart, byHand, lastRun, nextSlot: next ?? slotOf(now.toISOString().slice(0, 10), 0, SCHEDULE_MINUTES[0]) };
 }
 
 /** Median and 90th percentile (nearest-rank) of a sample; null when empty. */

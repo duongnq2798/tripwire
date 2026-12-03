@@ -8,6 +8,7 @@ import type { Heartbeat, HeartbeatSlot } from "@/lib/heartbeat";
 import { LATE_AFTER_MIN, MISSED_AFTER_MIN } from "@/lib/heartbeat";
 import type { ReactNode } from "react";
 import { utcDay } from "@/lib/time";
+import { plainReason } from "@/lib/run-reasons";
 
 const W = 96;
 const H = 30;
@@ -18,6 +19,8 @@ function slotTitle(s: HeartbeatSlot): string {
   switch (s.state) {
     case "before-launch":
       return `${t}: before launch`;
+    case "before-schedule":
+      return `${t}: before the automatic schedule was switched on (the agent was started by hand then)`;
     case "future":
       return `${t}: not yet`;
     case "due":
@@ -26,7 +29,7 @@ function slotTitle(s: HeartbeatSlot): string {
       return `${t}: missed (no run file)`;
     default: {
       const st = s.state === "ok" ? "OK" : s.state === "degraded" ? "Degraded" : "Failed";
-      const reasons = s.run?.statusReasons?.length ? `: ${s.run.statusReasons.join("; ")}` : "";
+      const reasons = s.run?.statusReasons?.length ? `: ${s.run.statusReasons.map(plainReason).join("; ")}` : "";
       const late = s.late ? `, late by ${s.startDelayMin} min` : "";
       const rerun = s.attempt > 1 ? `, re-run (attempt ${s.attempt})` : "";
       const anchor =
@@ -45,6 +48,14 @@ function Tick({ s, i }: { s: HeartbeatSlot; i: number }) {
     case "before-launch":
     case "future":
       return null;
+    case "before-schedule":
+      // Neutral: nothing was due yet. A faint floor mark, so the stretch reads as "not switched on", not as missed.
+      return (
+        <g>
+          {title}
+          <rect x={x} y={floor - 1.5} width={w} height={1.5} fill="var(--c-line-strong)" />
+        </g>
+      );
     case "due":
       return (
         <g>
@@ -124,9 +135,10 @@ export function HeartbeatStrip({ hb, className = "" }: { hb: Heartbeat; classNam
       </ol>
       <ul className="face mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-caption text-muted" aria-label="Legend">
         <Legend swatch={<rect x="3" y="1" width="4" height="12" fill="var(--c-ink)" />}>OK</Legend>
-        <Legend swatch={<><rect x="3" y="1" width="4" height="5" fill="var(--c-warning)" /><rect x="3" y="8" width="4" height="5" fill="var(--c-warning)" /></>}>Degraded</Legend>
+        <Legend swatch={<><rect x="3" y="1" width="4" height="5" fill="var(--c-warning)" /><rect x="3" y="8" width="4" height="5" fill="var(--c-warning)" /></>}>Degraded (finished, some work left for the next check)</Legend>
         <Legend swatch={<rect x="3" y="9" width="4" height="4" fill="var(--c-fault)" />}>Failed</Legend>
         <Legend swatch={<rect x="3.5" y="1.5" width="3" height="11" fill="none" stroke="var(--c-fault)" strokeDasharray="2 2" />}>Missed (no run {MISSED_AFTER_MIN} min after its slot)</Legend>
+        {hb.byHand.length ? <Legend swatch={<rect x="3" y="11.5" width="4" height="1.5" fill="var(--c-line-strong)" />}>Before the automatic schedule was switched on</Legend> : null}
         <Legend swatch={<><rect x="3" y="1" width="4" height="12" fill="var(--c-ink)" /><rect x="3" y="1" width="4" height="4" fill="var(--c-muted)" /></>}>Late (started &gt; {LATE_AFTER_MIN} min after its slot)</Legend>
         <Legend swatch={<><rect x="3" y="0" width="4" height="2" fill="var(--c-verified)" /><rect x="3" y="4" width="4" height="9" fill="var(--c-ink)" /></>}>Anchored on Solana</Legend>
       </ul>

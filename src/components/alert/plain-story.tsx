@@ -4,7 +4,8 @@ import { Address } from "@/components/address";
 import { GlossaryTerm } from "@/components/glossary-term";
 import { UntrustedText } from "@/components/untrusted-text";
 import { coinName } from "@/components/story";
-import { changeWords, plainDuration, potAlmostEmpty, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
+import { changeWords, plainDuration, potAlmostEmpty, pricePair, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
+import { RelativeTimeText } from "@/components/story/relative-time-text";
 import type { Receipt } from "@/lib/receipts";
 import { utcDateTime } from "@/lib/time";
 import { Rc as Num } from "./rc";
@@ -49,7 +50,7 @@ function Cite({ rs }: { rs: Array<Receipt | null | undefined> }) {
  * that wallet created the pot); what the price and the pot did after. A fact the evidence does not support is left
  * out of its sentence; a sentence with no facts is not written. Server component (receipts).
  */
-export function PlainStory({ alert, facts: f }: { alert: AlertFile; facts: AlertFacts }) {
+export function PlainStory({ alert, facts: f, nowMs }: { alert: AlertFile; facts: AlertFacts; nowMs?: number }) {
   const q = f.quoteSymbol;
   const name = coinName(alert);
   const usd = n(f.dollarsOut?.value);
@@ -62,6 +63,7 @@ export function PlainStory({ alert, facts: f }: { alert: AlertFile; facts: Alert
   const left = n(f.moneyLeft?.value);
   const removed = typeof f.removedAt?.value === "string" ? f.removedAt.value : null;
   const remover = typeof f.remover?.value === "string" ? f.remover.value : null;
+  const prices = pb !== null && pa !== null ? pricePair(pb, pa) : null;
 
   const sentences: ReactNode[] = [];
 
@@ -69,13 +71,22 @@ export function PlainStory({ alert, facts: f }: { alert: AlertFile; facts: Alert
   sentences.push(
     <>
       {removed ? (
-        <>
-          On{" "}
-          <Num r={f.removedAt} label="Removal time" className="face">
-            {utcDateTime(removed)}
-          </Num>
-          ,{" "}
-        </>
+        nowMs !== undefined ? (
+          <>
+            <Num r={f.removedAt} label="Removal time" className="face">
+              <RelativeTimeText iso={removed} nowMs={nowMs} />
+            </Num>{" "}
+            <span className="text-muted">({utcDateTime(removed)})</span>,{" "}
+          </>
+        ) : (
+          <>
+            On{" "}
+            <Num r={f.removedAt} label="Removal time" className="face">
+              {utcDateTime(removed)}
+            </Num>
+            ,{" "}
+          </>
+        )
       ) : null}
       {remover ? (
         <>
@@ -102,13 +113,17 @@ export function PlainStory({ alert, facts: f }: { alert: AlertFile; facts: Alert
       ) : null}
       {usd === null && amt === null ? "money" : null} out of <UntrustedText value={name} max={24} />
       &rsquo;s trading <GlossaryTerm id="pool">pot</GlossaryTerm> in one <GlossaryTerm id="transaction">transaction</GlossaryTerm>
-      {words ? (
+      {words === "basically all" || words === "most" ? (
         <>
           :{" "}
           <Num r={f.shareWords} label="Share taken, in plain words" className="face">
             {words}
           </Num>{" "}
           of the {q} it held
+        </>
+      ) : f.share ? (
+        <>
+          : <Num r={f.share} label={`Share of the pot's ${q} side taken`} /> of the {q} it held
         </>
       ) : null}
       .<Cite rs={[f.removedAt, f.remover, f.dollarsOut, f.amountOut, f.share]} />
@@ -182,12 +197,12 @@ export function PlainStory({ alert, facts: f }: { alert: AlertFile; facts: Alert
         <span className="whitespace-nowrap">
           (
           <Num r={f.priceBefore} label="Price before the removal">
-            {shortUsd(pb)}
+            {prices![0]}
           </Num>
         </span>{" "}
         →{" "}
         <Num r={f.priceAfter} label={f.priceAfterKind === "reported" ? "CoinGecko's price when the alert was written" : "Price after the removal"}>
-          {shortUsd(pa)}
+          {prices![1]}
         </Num>
         )
       </>
@@ -224,11 +239,11 @@ export function PlainStory({ alert, facts: f }: { alert: AlertFile; facts: Alert
         <>
           Its quoted price went from{" "}
           <Num r={f.priceBefore} label="Price before the removal">
-            {shortUsd(pb)}
+            {prices![0]}
           </Num>{" "}
           to{" "}
           <Num r={f.priceAfter} label={f.priceAfterKind === "reported" ? "CoinGecko's price when the alert was written" : "Price after the removal"}>
-            {shortUsd(pa)}
+            {prices![1]}
           </Num>{" "}
           (
           <Num r={f.priceChange} label="Price change" className="face">

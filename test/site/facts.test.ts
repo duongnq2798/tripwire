@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { AftermathFile, AlertFile } from "../../agent/types";
-import { alertFacts, changeWords, factChips, plainDuration, shareWord, shortAmount, shortUsd, SHARE_WORD_THRESHOLDS } from "../../src/lib/facts";
+import { alertFacts, changeWords, factChips, plainDuration, pricePair, shareWord, shortAmount, shortUsd, SHARE_WORD_THRESHOLDS, unitUsd } from "../../src/lib/facts";
 import { display } from "../../src/lib/receipts";
 import pqcJson from "./fixtures/facts/pqc-alert.json";
 import pqcAfJson from "./fixtures/facts/pqc-aftermath-1h.json";
@@ -149,20 +149,32 @@ describe("alertFacts omits what the evidence does not support", () => {
 });
 
 describe("short display strings", () => {
-  it("never shows more than the value", () => {
+  it("rounds SOL amounts like the evidence rows, and never lets a dollar total cross a line it did not reach", () => {
     expect(shortAmount(253.322825877, "SOL")).toBe("253.32 SOL");
-    expect(shortAmount(1140.22596066, "SOL")).toBe("1,140.22 SOL");
-    expect(shortAmount(25000.9, "SOL")).toBe("25,000 SOL");
+    expect(shortAmount(1572.7293, "SOL")).toBe("1,572.73 SOL");
+    expect(shortAmount(777.498, "SOL")).toBe("777.5 SOL");
     expect(shortAmount(3.3e-8, "SOL")).toBe("0.000000033 SOL");
     expect(shortAmount(0, "SOL")).toBe("0 SOL");
     expect(shortUsd(16982.508)).toBe("$16,982");
+    expect(shortUsd(4999.6)).toBe("$4,999");
     expect(shortUsd(67.0389)).toBe("$67");
     expect(shortUsd(4.567)).toBe("$4.56");
     expect(shortUsd(0.0000455)).toBe("$0.000045");
+    expect(unitUsd(63.867)).toBe("$63.86");
+    expect(unitUsd(67)).toBe("$67.00");
     expect(changeWords(-99.9994)).toBe("fell >99.9%");
     expect(changeWords(-42.7)).toBe("fell 42%");
     expect(changeWords(7.09)).toBe("rose 7%");
     expect(changeWords(-3.25)).toBe("fell 3.2%");
+    expect(changeWords(0.04)).toBe("rose <0.1%");
+  });
+  it("never prints two different prices the same (live 5xr3…: $0.0002 → $0.0002 beside 'rose 4.3%')", () => {
+    expect(pricePair(0.00020015, 0.00020889)).toEqual(["$0.000200", "$0.000208"]);
+    expect(pricePair(0.00017578, 0.00017754)).toEqual(["$0.000175", "$0.000177"]);
+    const [a, b] = pricePair(0.0000050001, 0.0000050002);
+    expect(a).not.toBe(b);
+    expect(pricePair(1.5, 1.5)).toEqual(["$1.50", "$1.50"]);
+    expect(pricePair(0.0000455, 2.7e-10)).toEqual(["$0.0000455", "$0.000000000270"]);
   });
 });
 
@@ -179,6 +191,26 @@ describe("factChips", () => {
     const chips = factChips(alertFacts(beast));
     expect(chips.find((c) => c.kind === "pot-empty")).toBeUndefined();
     expect(chips.find((c) => c.kind === "price")?.text).toBe("Price rose 7%");
+  });
+  it("says why a level was raised (R3), on the alert record's own rule inputs", () => {
+    const hits = [
+      ...pqc.hits,
+      { rule: "R3", effect: "raise", evidenceIds: [], inputs: { appliedLevels: 1, minRemovals: 2, removalsInWindow: 2, windowHours: 24, raiseLevels: 1 } },
+    ] as AlertFile["hits"];
+    const f = alertFacts({ ...pqc, hits });
+    expect(f.raises.map((r) => r.text)).toEqual(["Same wallet: 2 removals in 24 h"]);
+    expect(f.raises[0].r.jsonPointer).toBe(`/hits/${hits.length - 1}/inputs/removalsInWindow`);
+    expect(f.raises[0].r.recordKind).toBe("alert");
+    expect(factChips(f)[0].kind).toBe("raised");
+    // A raise that did not apply (appliedLevels 0) is not a reason.
+    const none = alertFacts({ ...pqc, hits: [...pqc.hits, { ...hits[hits.length - 1], inputs: { ...hits[hits.length - 1].inputs, appliedLevels: 0 } }] as AlertFile["hits"] });
+    expect(none.raises).toEqual([]);
+  });
+  it("dates the latest reading of the pot by its own receipt, not by the page clock", () => {
+    const f = alertFacts(pqc, { aftermath: [pqcAf] });
+    expect(f.moneyLeftAt?.origin).toBe("computation");
+    expect(f.moneyLeftAt?.value).toBe(f.moneyLeft?.fetchedAt);
+    expect(f.moneyLeftAt?.inputs[0]).toBe(f.moneyLeft);
   });
 });
 

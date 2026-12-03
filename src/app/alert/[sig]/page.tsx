@@ -34,7 +34,7 @@ import { alertFacts, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts"
 import { policy, pv } from "@/lib/policy-receipt";
 import { fromEvidence, fromRecord, type Receipt } from "@/lib/receipts";
 import { cleanUntrusted } from "@/lib/text";
-import { utcDateTime, utcTime } from "@/lib/time";
+import { slotMs, utcDateTime, utcDay, utcTime } from "@/lib/time";
 import { runHref } from "@/lib/run-slot";
 import { AnchorSentence as AnchorWords } from "@/components/anchor-sentence";
 
@@ -262,9 +262,13 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
             <SeverityBadge severity={a.severity} />
             <span className="inline-flex items-center gap-1.5 text-small text-verified">
               <CheckMark size={13} />
-              <Num r={v.verification} className="face text-verified" label="Checked against the Solana transaction">
-                Confirmed on Solana&rsquo;s public ledger
-              </Num>
+              <span className="face">
+                This withdrawal is{" "}
+                <Num r={v.verification} className="face text-verified" label="Checked against the Solana transaction">
+                  confirmed
+                </Num>{" "}
+                on Solana&rsquo;s public ledger
+              </span>
             </span>
             {a.backfilled ? (
               <Tag>
@@ -285,7 +289,15 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
             Tripwire checks every 15 minutes, not in real time.{" "}
             {a.backfilled
               ? "It found this removal on its first look at the pot, which also reads the pot’s recent history, so no catch time is measured."
-              : "It found this removal on a scheduled check of the pot."}
+              : "It found this removal on a scheduled check of the pot."}{" "}
+            {narrated ? (
+              <>
+                Fixed public rules decided this alert. An <GlossaryTerm id="ai-wording">AI model</GlossaryTerm> only worded its text, and every number in it is locked to a
+                receipt (compare both versions in <a href="#technical" className="link">the proof</a>).
+              </>
+            ) : (
+              <>Fixed public rules decided this alert, and its text comes from a fixed template.</>
+            )}
           </p>
         </div>
 
@@ -300,7 +312,7 @@ function AlertRecord({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; d
             What happened
           </h2>
           <div className="mt-4">
-            <PlainStory alert={a} facts={f} />
+            <PlainStory alert={a} facts={f} nowMs={nowMs} />
           </div>
         </div>
         <MoneyLeftBar facts={f} className="lg:mt-14 lg:self-start" />
@@ -635,7 +647,8 @@ function CliffCard({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; dat
 
       <div className="mt-4 flex flex-col gap-2 border-t border-line pt-3 text-small text-muted">
         <p>
-          The line is the pot&rsquo;s {q}: full at the start, stepping down by the share that left in each removal
+          The line is a share, not a history: 100% is the pot&rsquo;s {q} just before its first recorded removal, and it steps down by the share that left in each
+          removal. Trades in between are not drawn, and how much the pot held when it was created is not recorded
           {others ? " (the small flags and ticks are the pot’s other recorded removals and adds; the whole pot page lists them)" : ""}. Dashed is Tripwire&rsquo;s
           record; it turns solid only if every stored record still matches.
         </p>
@@ -661,38 +674,38 @@ function CliffCard({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; dat
   );
 }
 
-/** Words for the folded stretch of the axis (page clock, not data: shown as plain text). */
+/**
+ * The IDs behind this alert, in plain words (each expert term one tap away in the glossary), and "Report a mistake".
+ * One time only: the check that found it, by its slot (the run's start is in the proof, "Technical version").
+ */
 function RecordFooter({ a }: { a: AlertFile }) {
   return (
     <section aria-label="This record" className="grid gap-6 rounded-md border border-line bg-surface-2 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
       <dl className="grid gap-x-8 gap-y-3 text-small sm:grid-cols-2 lg:grid-cols-4">
-        <Fact term="Alert hash">
-          <Hash value={a.hash} label="Alert hash" />
+        <Fact term={<>Coin ID (<GlossaryTerm id="mint">mint</GlossaryTerm>)</>}>
+          <Address value={a.pool.baseMint} label="Coin ID (token mint)" />
         </Fact>
-        <Fact term="Run started">
-          <Num r={alertRec(a, "/createdAt", "Start of the run that wrote this alert (alert createdAt; the run reads pools after it starts)", a.createdAt, "iso")} />
+        <Fact term={<><GlossaryTerm id="pool">Pot</GlossaryTerm> ID</>}>
+          <Address value={a.pool.address} label="Pot (pool) address" />
         </Fact>
-        <Fact term="Run">
-          <Link href={runHref(a.slot)} className="ledger link">
-            {a.slot}
+        <Fact term={<><GlossaryTerm id="wallet">Wallet</GlossaryTerm> that took it out</>}>
+          <Address value={a.remover} label="Wallet that took the money out (remover)" />
+        </Fact>
+        <Fact term={<>Withdrawal ID (<GlossaryTerm id="transaction">transaction</GlossaryTerm>)</>}>
+          <Sig value={a.id} label="Removal transaction" />
+        </Fact>
+        <Fact term="The check that found it">
+          <Link href={runHref(a.slot)} className="link">
+            the <span className="ledger">{utcTime(slotMs(a.slot))}</span> check, {utcDay(slotMs(a.slot))}
           </Link>
         </Fact>
-        <Fact term="Policy">
+        <Fact term="Rules version">
           <Link href="/policy" className="ledger link">
             {a.policyVersion}
           </Link>
         </Fact>
-        <Fact term="Transaction">
-          <Sig value={a.id} label="Removal transaction" />
-        </Fact>
-        <Fact term="Pool">
-          <Address value={a.pool.address} label="Pool" />
-        </Fact>
-        <Fact term="Token mint">
-          <Address value={a.pool.baseMint} label="Token mint" />
-        </Fact>
-        <Fact term="Remover">
-          <Address value={a.remover} label="Remover" />
+        <Fact term={<><GlossaryTerm id="hash">Fingerprint</GlossaryTerm> of this alert</>}>
+          <Hash value={a.hash} label="Alert hash" />
         </Fact>
       </dl>
       <a
@@ -707,7 +720,7 @@ function RecordFooter({ a }: { a: AlertFile }) {
   );
 }
 
-function Fact({ term, children }: { term: string; children: ReactNode }) {
+function Fact({ term, children }: { term: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt>
@@ -718,11 +731,18 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-/** What Double-check does about Solana, from the anchor state of the alert's run (never a fixed claim). */
+/**
+ * About Tripwire's own log of the check that wrote this alert (not the withdrawal, which is confirmed above), from
+ * the anchor state of the alert's run (never a fixed claim), and what "Double-check it yourself" can compare.
+ */
 function AnchorSentence({ anchor }: { anchor: Extract<Loaded, { kind: "alert" }>["anchor"] }) {
-  if (!anchor) return <>The run&rsquo;s Solana stamp could not be read; Double-check reports it.</>;
-  if (anchor.memoSig) return <><AnchorWords done /> Double-check also compares that memo with the run.</>;
-  return <><AnchorWords /> Double-check says so rather than checking it.</>;
+  if (!anchor) return <>Whether Tripwire&rsquo;s own log of this check is stamped on Solana could not be read; the Double-check button reports it.</>;
+  if (anchor.memoSig) return <><AnchorWords done /> The Double-check button also compares that stamp with the log.</>;
+  return (
+    <>
+      <AnchorWords /> So the Double-check button compares this page with Tripwire&rsquo;s stored records, but there is no stamp on Solana to compare them with yet.
+    </>
+  );
 }
 
 /* ======================================================================

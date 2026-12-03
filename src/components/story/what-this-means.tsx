@@ -31,10 +31,10 @@ export function WhatThisMeans({ facts, title = "What this means if you hold this
   if (left !== null && now !== null && left < ALMOST_NOTHING_LEFT_PCT) {
     first = (
       <>
-        This <GlossaryTerm id="pool">pot</GlossaryTerm> now holds almost no {q}{" "}
+        At the latest reading this <GlossaryTerm id="pool">pot</GlossaryTerm> holds almost no {q}{" "}
         <span className="whitespace-nowrap">
           (
-          <Num r={facts.moneyLeft} label={`${q} in the pot now`}>
+          <Num r={facts.moneyLeft} label={`${q} in the pot at the latest reading`}>
             {shortAmount(now, q)}
           </Num>
           ,
@@ -45,12 +45,16 @@ export function WhatThisMeans({ facts, title = "What this means if you hold this
   } else if (left !== null && now !== null) {
     first = (
       <>
-        This <GlossaryTerm id="pool">pot</GlossaryTerm> now holds{" "}
-        <Num r={facts.leftShare} label="Share of the pot still there" /> of the {q} it held before the removal (
-        <Num r={facts.moneyLeft} label={`${q} in the pot now`}>
-          {shortAmount(now, q)}
-        </Num>
-        ), so selling the coin here returns less than it did before.
+        At the latest reading this <GlossaryTerm id="pool">pot</GlossaryTerm> holds{" "}
+        <Num r={facts.leftShare} label="Share of the pot still there" /> of the {q} it held before the removal{" "}
+        <span className="whitespace-nowrap">
+          (
+          <Num r={facts.moneyLeft} label={`${q} in the pot at the latest reading`}>
+            {shortAmount(now, q)}
+          </Num>
+          ),
+        </span>{" "}
+        so selling the coin here returns less than it did before.
       </>
     );
   } else {
@@ -73,6 +77,10 @@ export function WhatThisMeans({ facts, title = "What this means if you hold this
         </p>
       ) : null}
       {children}
+      <p className="face mt-2 max-w-measure text-body">
+        Who is affected: people still holding the coin, because this pot is where they sell it. What Tripwire cannot know: how much of the pot&rsquo;s {q} was the
+        creator&rsquo;s own money and how much came in from buyers. The amount put in when the pot was created is not in Tripwire&rsquo;s records.
+      </p>
       <p className="face mt-2 max-w-measure text-body">
         Other pools for this coin, if any, are not covered here. Tripwire does not give financial advice.
       </p>

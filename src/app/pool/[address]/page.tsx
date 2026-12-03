@@ -329,7 +329,7 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
   registerReceipts(shared);
   const countR = (id: string, label: string, value: number, formula: string) => computed({ id, label, value, unit: "count", formula, inputs: [] });
   const removalsR = countR("pool-removals", "Removals recorded for this pool", removals.length, "count of distinct removal transactions in state/cases.json and alerts for this pool");
-  const addsR = countR("pool-adds", "Adds recorded for this pool", adds.length, "count of distinct add transactions recorded in this pool's cases");
+  const addsR = countR("pool-adds", "Times money was put back, recorded in this pool's follow-up files", adds.length, "count of distinct add transactions recorded in this pool's cases");
   const watchedR = countR("pool-watched", "Pools Tripwire watches from CoinGecko's busiest list", d.watchedCount, "count of pools in state/universe.json with a megafilter inclusion");
 
   // Creation: the story alert's copy (hashed with the alert), else the watch list's.
@@ -371,12 +371,17 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
       <section className="pt-6 pb-10 lg:pt-10">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Eyebrow>{m ? <GlossaryTerm id="exchanges">{DEX_LABEL[m.dex]}</GlossaryTerm> : "Pool"}</Eyebrow>
-          {d.universePool ? <Tag tone="verified">watched</Tag> : <Tag>not in the watch list now</Tag>}
-          {d.cases.some((c) => c.state === "open" || c.state === "escalated") ? <Tag tone="warning">being followed up</Tag> : null}
+          {d.universePool ? <Tag tone="verified">watched by Tripwire now</Tag> : <Tag>not in the watch list now</Tag>}
+          {d.cases.some((c) => c.state === "open" || c.state === "escalated") ? (
+            <Tag tone="warning">
+              <GlossaryTerm id="case">follow-up</GlossaryTerm> open
+            </Tag>
+          ) : null}
         </div>
         <p className="mt-3 text-h2 leading-tight">
           <UntrustedText value={name} max={40} className="font-medium" />
         </p>
+        <p className="face mt-1 text-small text-muted">The name as its creator typed it: the coin on the left, traded for {q} on the right.</p>
         <h1 id="pool-title" className="face mt-2 text-title font-semibold">
           Money in and out of this <GlossaryTerm id="coin">coin</GlossaryTerm>&rsquo;s trading <GlossaryTerm id="pool">pot</GlossaryTerm>, as Tripwire recorded it
         </h1>
@@ -433,7 +438,8 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
             </li>
           ) : null}
           <li>
-            <Num r={removalsR} /> {plural(removals.length, "removal")} · <Num r={addsR} /> {plural(adds.length, "add")} recorded
+            <Num r={removalsR} /> {plural(removals.length, "removal")} · money put back <Num r={addsR} /> {plural(adds.length, "time", "times")} (recorded in its
+            follow-up files). How much the creator put in when the pot was created is not in Tripwire&rsquo;s records.
           </li>
         </ul>
         {story ? <FactChips facts={story.f} className="mt-4" /> : null}
@@ -672,7 +678,7 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
             </Fact>
             <Fact term="Exchange">{m ? DEX_LABEL[m.dex] : <span className="text-muted">unknown</span>}</Fact>
             <Fact term={<><GlossaryTerm id="mint">Coin ID</GlossaryTerm> (mint)</>}>{m ? <Address value={m.baseMint} label="Token mint" /> : <span className="text-muted">unknown</span>}</Fact>
-            <Fact term={`${q} ID (quote mint)`}>{m ? <Address value={m.quoteMint} label="Quote mint" /> : <span className="text-muted">unknown</span>}</Fact>
+            <Fact term={`For developers: ${q}'s ID (quote mint)`}>{m ? <Address value={m.quoteMint} label="Quote mint" /> : <span className="text-muted">unknown</span>}</Fact>
             <Fact term="Created (CoinGecko)">
               {d.universePool?.poolCreatedAt ? (
                 <Num r={uRef("/poolCreatedAt", "Pool created at (CoinGecko pool_created_at)", d.universePool.poolCreatedAt, "iso")} />
@@ -686,11 +692,11 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
               {m?.origin ? (
                 <span>
                   {m.origin.kind === "pumpswap-user"
-                    ? "PumpSwap pot created by a wallet (the creator holds the LP)"
+                    ? "PumpSwap pot created by a wallet, which holds the pot's ownership share (LP tokens)"
                     : m.origin.kind === "pumpfun-canonical"
                       ? "pump.fun migration (migration LP is burned)"
                       : m.origin.kind === "damm-v2"
-                        ? "Meteora DAMM v2 pot (liquidity in position NFTs)"
+                        ? "Meteora DAMM v2 pot (each depositor's share is held as a position token, an NFT)"
                         : "unknown"}
                   {m.origin.creator ? (
                     <span className="block text-muted">

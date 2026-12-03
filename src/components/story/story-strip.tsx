@@ -4,7 +4,7 @@ import { Address } from "@/components/address";
 import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
 import { UntrustedText } from "@/components/untrusted-text";
-import { ALMOST_NOTHING_LEFT_PCT, changeWords, plainDuration, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
+import { ALMOST_NOTHING_LEFT_PCT, changeWords, plainDuration, pricePair, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
 import { findRow } from "@/lib/receipts";
 import { utcTime } from "@/lib/time";
 
@@ -68,6 +68,12 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
   // With almost nothing left, a quoted price says little (a withdrawal takes both halves, so it barely moves, and
   // nothing can be sold at it): the After cell names what is left first and qualifies the price.
   const emptied = now !== null && left !== null && left < ALMOST_NOTHING_LEFT_PCT;
+  const prices = pb !== null && pa !== null ? pricePair(pb, pa) : null;
+  // When the "After" reading was taken: the alert's own reading, or a later one (with how long after the removal).
+  const readAt = typeof f.moneyLeftAt?.value === "string" ? f.moneyLeftAt.value : null;
+  const sinceRemoval = readAt && removed ? (Date.parse(readAt) - Date.parse(removed)) / 1000 : null;
+  const readWhen =
+    f.moneyLeftFrom === "alert" ? "when the alert was written" : sinceRemoval !== null && sinceRemoval >= 0 ? `${plainDuration(sinceRemoval)} after the removal` : "a later reading";
 
   return (
     <section aria-label={title ?? "What happened, step by step"} className={className}>
@@ -79,9 +85,12 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
           label="Before"
           when={
             created ? (
-              <Num r={f.poolCreatedAt} label="Pool created at">
-                {utcTime(created)}
-              </Num>
+              <>
+                created{" "}
+                <Num r={f.poolCreatedAt} label="Pool created at">
+                  {utcTime(created)}
+                </Num>
+              </>
             ) : undefined
           }
         >
@@ -118,7 +127,8 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
                   )
                 </>
               ) : null}
-              .
+              .{" "}
+              <span className="text-muted">How much of it was the creator&rsquo;s own money and how much came from buyers is not recorded.</span>
             </>
           ) : null}
         </Cell>
@@ -196,23 +206,41 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
           in one <GlossaryTerm id="transaction">transaction</GlossaryTerm>.
         </Cell>
 
-        <Cell step="Step 3:" tone="after" label="After">
+        <Cell
+          step="Step 3:"
+          tone="after"
+          label="After"
+          when={
+            readAt ? (
+              <>
+                <Num r={f.moneyLeftAt} label="When the latest reading of the pot was taken">
+                  {utcTime(readAt)}
+                </Num>
+                , {readWhen}
+              </>
+            ) : undefined
+          }
+        >
           {now !== null && left !== null ? (
             left < ALMOST_NOTHING_LEFT_PCT ? (
               <>
                 Almost nothing left in this pot to sell into:{" "}
-                <Num r={f.moneyLeft} label={`${q} in the pot now`}>
+                <Num r={f.moneyLeft} label={`${q} in the pot at the latest reading`}>
                   {shortAmount(now, q)}
                 </Num>
                 .
               </>
             ) : (
               <>
-                <Num r={f.leftShare} label="Share of the pot still there" /> of the pot&rsquo;s {q} is still there (
-                <Num r={f.moneyLeft} label={`${q} in the pot now`}>
-                  {shortAmount(now, q)}
-                </Num>
-                ).
+                {left >= 50 ? <>Part of the pot was taken; most is still there: </> : null}
+                <Num r={f.leftShare} label="Share of the pot still there" /> of {left >= 50 ? "its" : "the pot\u2019s"} {q}{left >= 50 ? null : " is still there"}{" "}
+                <span className="whitespace-nowrap">
+                  (
+                  <Num r={f.moneyLeft} label={`${q} in the pot at the latest reading`}>
+                    {shortAmount(now, q)}
+                  </Num>
+                  ).
+                </span>
               </>
             )
           ) : null}
@@ -221,11 +249,11 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
               {now !== null && left !== null ? " " : null}
               {emptied ? "Quoted price" : "Price"}{" "}
               <Num r={f.priceBefore} label="Price before the removal">
-                {shortUsd(pb)}
+                {prices![0]}
               </Num>{" "}
               →{" "}
               <Num r={f.priceAfter} label={f.priceAfterKind === "reported" ? "CoinGecko's price when the alert was written" : "Price after the removal"}>
-                {shortUsd(pa)}
+                {prices![1]}
               </Num>
               {pc !== null ? (
                 <>
@@ -240,6 +268,12 @@ export function StoryStrip({ alert, facts, className = "", title }: { alert: Ale
                 </>
               ) : null}
               {emptied ? ", which means little with an empty pot." : "."}
+              {!emptied ? (
+                <span className="text-muted">
+                  {" "}
+                  Taking money out removes both halves of the pot in step, so on its own it does not move the price; trading does.
+                </span>
+              ) : null}
             </>
           ) : null}
           {(now === null || left === null) && (pb === null || pa === null) ? <>No later reading of this pot is on record.</> : null}

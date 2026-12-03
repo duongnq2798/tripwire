@@ -28,6 +28,13 @@ function ChipGlyph({ kind, up }: { kind: ChipKind; up: boolean }) {
           <path d={up ? "M1 9h4.2L6.8 3.5H11" : "M1 3.5h4.2L6.8 9H11"} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
+    case "raised":
+      // Two steps up: the level went up a notch for this reason.
+      return (
+        <svg {...common}>
+          <path d="M1.5 10h3V6.5h3V3h3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     case "pot-empty":
       // An empty pot: an open box with a hairline at the bottom.
       return (
@@ -51,6 +58,7 @@ export function FactChips({ facts, className = "" }: { facts: AlertFacts; classN
       {chips.map((c) => (
         <li key={c.kind} className="face inline-flex items-center gap-1.5 rounded-pill border border-line-strong bg-surface px-2.5 py-1 text-small font-medium leading-none text-ink">
           <ChipGlyph kind={c.kind} up={typeof c.r.value === "number" && c.r.value > 0} />
+          {c.kind === "raised" ? <span className="sr-only-text">Why the level was raised: </span> : null}
           <Num r={c.r} voice="ledger" className="face" label={c.text}>
             {c.text}
           </Num>

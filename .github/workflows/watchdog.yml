@@ -1,5 +1,5 @@
-# Dead-man watchdog: if the last healthy run is more than 45 minutes old (or the last 8 runs were DEGRADED), open "Tripwire missed N runs";
-# close it when runs resume.
+# Dead-man watchdog: if the last healthy run is more than 45 minutes old (or the last 8 runs were DEGRADED), open
+# "Tripwire watchdog: <reason>" (title and body refreshed on every stale check); close it when runs resume.
 name: watchdog
 
 on:
@@ -53,13 +53,19 @@ jobs:
           AGE_MIN: ${{ steps.wd.outputs.age_min }}
           REASON: ${{ steps.wd.outputs.reason }}
         run: |
-          existing=$(gh issue list --state open --search "Tripwire missed in:title" --json number --jq '.[0].number // empty')
+          # Titled by its reason (a degraded streak has 0 missed runs, so "missed N runs" would read like a bug).
+          # Older issues were titled "Tripwire missed N runs": both titles are found, so one issue stays open at a time.
+          existing=$(gh issue list --state open --search "Tripwire watchdog in:title" --json number --jq '.[0].number // empty')
+          if [ -z "$existing" ]; then
+            existing=$(gh issue list --state open --search "Tripwire missed in:title" --json number --jq '.[0].number // empty')
+          fi
+          title="Tripwire watchdog: ${REASON}"
           if [ "$STALE" = "true" ]; then
-            body="Reason: ${REASON}. The last healthy run (scanned pools, no circuit breaker) was slot ${LAST_SLOT} (${AGE_MIN} min ago). Scheduled slots missed since: ${MISSED}. Opened automatically by watchdog.yml."
+            body="Reason: ${REASON}. The last healthy run (scanned pools, no circuit breaker) was slot ${LAST_SLOT} (${AGE_MIN} min ago). Scheduled slots missed since: ${MISSED}. Updated automatically by watchdog.yml on every stale check."
             if [ -z "$existing" ]; then
-              gh issue create --title "Tripwire missed ${MISSED} runs" --body "$body"
+              gh issue create --title "$title" --body "$body"
             else
-              gh issue edit "$existing" --title "Tripwire missed ${MISSED} runs"
+              gh issue edit "$existing" --title "$title" --body "$body"
             fi
           elif [ -n "$existing" ]; then
             gh issue close "$existing" --comment "Runs resumed: last successful slot ${LAST_SLOT}. Closed automatically by watchdog.yml."

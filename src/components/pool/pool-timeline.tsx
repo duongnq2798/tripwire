@@ -104,7 +104,7 @@ export function PoolTimelineLegend({ showArming = true }: { showArming?: boolean
   return (
     <ul className="face flex flex-wrap gap-x-5 gap-y-1.5 text-caption text-muted">
       <li className="inline-flex items-center gap-1.5">
-        <SeverityGlyph severity="CRITICAL" size={10} /> removal that alerted (flag = severity)
+        <SeverityGlyph severity="CRITICAL" size={10} /> removal that alerted (the flag&rsquo;s shape shows its level)
       </li>
       <li className="inline-flex items-center gap-1.5">
         <span className="inline-block h-2 w-px bg-muted" aria-hidden="true" /> removal recorded, no alert
