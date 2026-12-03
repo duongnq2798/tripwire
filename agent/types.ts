@@ -326,6 +326,10 @@ export interface VaultDelta {
   eventAmount: number;
   /** |removed - eventAmount| / eventAmount. Must be ≤ policy.verification.vaultDeltaTolerance. */
   relDiff: number;
+  /** (added by sources) Pointer into the getTransaction StoredBody to the pre amount (raw string); null = no pre entry (treated as 0). */
+  prePointer?: string | null;
+  /** (added by sources) Same for the post amount; null = no post entry (account closed, treated as 0). */
+  postPointer?: string | null;
 }
 
 export interface LpContext {
@@ -383,6 +387,8 @@ export interface VerifiedRemoval {
   /** Error message for PENDING (RPC failure / tx not yet available). */
   rpcError: string | null;
   verifiedAt: Iso;
+  /** (added by sources) JSON pointers into the getTransaction StoredBody for evidence rows; null when absent. */
+  pointers?: TxPointers | null;
 }
 
 /* ======================================================================
@@ -423,6 +429,8 @@ export interface RemovalObservation {
   backfilled: boolean;
   /** Evidence for this removal (ids referenced by findings). Null when not VERIFIED (no evidence pass). */
   evidence: EvidencePack | null;
+  /** Pool/remover context (Day-1 classification). Context only; decide() reads it solely for policy exclusions. */
+  context?: RemovalContext;
 }
 
 export interface PoolObservation {
@@ -488,6 +496,8 @@ export interface Policy {
     R5: { refillSharePct: number; lowerLevels: number };
   };
   exclusions: PolicyExclusion[];
+  /** Plain-text reasons for thresholds and exclusions, keyed by rule id / topic (shown on /policy). */
+  rationale?: Record<string, string>;
   cases: {
     /** No re-alert at the same severity within this many hours. */
     realertCooldownHours: number;
@@ -540,6 +550,14 @@ export interface Finding {
   /** Union of all hits' evidence ids. */
   evidenceIds: string[];
   policyVersion: string;
+  /**
+   * Rows decide() derived itself ("Tripwire computation", ids "d1", "d2", ...; or observed rows rebuilt from an
+   * AddEvent's provenance). ACT appends them to this finding's EvidencePack. `derivedFrom` may reference rows of
+   * earlier packs as "{packId}#{rowId}".
+   */
+  computedEvidence?: EvidenceRow[];
+  /** Rules that could not be evaluated ("n/a, not counted"), with why. Never treated as "did not happen". */
+  notEvaluated?: NotEvaluated[];
 }
 
 export type CaseState = "open" | "escalated" | "refilled" | "closed";
@@ -552,12 +570,16 @@ export interface CaseRemoval {
   sharePct: number | null;
   /** Pre-event quote vault (for cumulative share). */
   quoteVaultPre: number;
+  /** Evidence key → "{packId}#{rowId}" for this removal's rows (lets later findings cite them). */
+  evidenceRefs?: Record<string, string>;
 }
 
 export interface CaseRefill {
   txSig: Base58;
   at: Iso;
   quoteAdded: number;
+  /** Observed row (CoinGecko add event quote amount) kept so later R5 findings can re-cite it. */
+  evidence?: EvidenceRow | null;
 }
 
 export interface Case {
@@ -578,6 +600,8 @@ export interface Case {
   removals: CaseRemoval[];
   refills: CaseRefill[];
   history: Array<{ at: Iso; from: CaseState | null; to: CaseState; reason: string; findingId: string }>;
+  /** Event time of the first removal of the current episode (R5 compares adds after it with removals since it). */
+  episodeStartAt?: Iso | null;
 }
 
 /* ======================================================================
@@ -587,6 +611,8 @@ export interface Case {
 /** The part of State that decide() reads and returns. Cursors/outbox/chain are owned by ACT, not decide(). */
 export interface DecideState {
   cases: Record<string, Case>;
+  /** Tx signatures decided without a case (UNVERIFIED, excluded): keeps decide() idempotent. ACT persists it. */
+  seen?: Record<Base58, SeenTx>;
 }
 
 export interface DecideResult {
@@ -610,6 +636,12 @@ export interface RenderedText {
   narrator: "template" | "deepseek";
   /** When the narrator was tried and rejected, why (e.g. "number-lock: stray digit"). */
   narratorRejected?: string | null;
+  /** Evidence ids filled into `text`, in first-use order (added by render; optional for older files). */
+  evidenceIds?: string[];
+  /** EvidencePack.id the slots refer to. */
+  packId?: string;
+  /** Model used when the narrator was tried (e.g. "deepseek-flash"); null/absent when not tried. */
+  model?: string | null;
 }
 
 /* ======================================================================
@@ -674,6 +706,20 @@ export interface RunFile {
     lastError: string | null;
   };
   attribution: typeof ATTRIBUTION_TEXT;
+  /** (added by the runner) 1 for the first run of a slot; 2, 3, ... for re-runs of the same slot. */
+  attempt?: number;
+  /** (added by the runner) Earlier attempts of this slot, archived unchanged (their hashes stay valid). */
+  rerunOf?: RunAttemptRef[];
+  /** (added by the runner) sha256(canonicalJson(decide().stateNext)): replay checks the next state too. */
+  decideStateNextSha256?: Sha256Hex;
+  /** (added by the runner) Aftermath files written by this run. */
+  aftermath?: string[];
+  /** (added by the runner) Daily digest written by this run (once per UTC day). */
+  digestRef?: string | null;
+  /** (added by the runner) Counts for /runs. */
+  stats?: RunStats;
+  /** (added by the runner) Informational notes that do not change the status (e.g. fixtures-mode skips). */
+  notes?: string[];
 }
 
 /** alerts/{sig}.json — written once, never edited. */
@@ -697,7 +743,12 @@ export interface AlertFile {
   /** Reported (CoinGecko) vs onchain now, both with evidence ids. */
   poolNow: { reportedReserveUsdEvidenceId: string | null; quoteVaultNowEvidenceId: string | null; baseVaultNowEvidenceId: string | null };
   evidence: EvidencePack;
-  text: { headline: RenderedText; body: RenderedText };
+  text: {
+    headline: RenderedText;
+    body: RenderedText;
+    /** (added by the runner) The template body when `body` was narrated (both pass the number lock). */
+    bodyTemplate?: RenderedText;
+  };
   policyVersion: string;
   /** Hash of this file's canonical JSON without `hash` (anchored via the run memo). */
   hash: Sha256Hex;
@@ -753,6 +804,8 @@ export interface PoolCursor {
   lastAddAt: Iso | null;
   /** First time this pool was scanned (its first scan backfills policy.scope.backfillHours). */
   firstScannedAt: Iso;
+  /** (added by the runner) Last run that read this pool's add events (R5); least recent is read first. */
+  lastAddCheckedAt?: Iso;
 }
 
 export interface PendingVerification {
@@ -764,6 +817,10 @@ export interface PendingVerification {
   lastError: string;
   /** The event, kept so the retry needs no CoinGecko call. */
   event: RemovalEvent;
+  /** (added by the runner) The event was found by a first-sight backfill. */
+  backfilled?: boolean;
+  /** (added by the runner) Pool metadata, so the retry works after the pool leaves the universe. */
+  poolMeta?: Pick<Pool, "address" | "dex" | "name" | "baseMint" | "quoteMint" | "quoteSymbol" | "poolCreatedAt">;
 }
 
 export interface ChainHead {
@@ -781,6 +838,8 @@ export interface State {
   /** Keyed by pool address. Advanced only after the run's commit. */
   cursors: Record<Base58, PoolCursor>;
   cases: Record<string, Case>;
+  /** decide()'s ledger of caseless tx signatures (DecideResult.stateNext.seen). Persist it with `cases`. */
+  seen?: Record<Base58, SeenTx>;
   outbox: OutboxItem[];
   pending: PendingVerification[];
   /** Run slots whose memo is still to be sent. */
@@ -801,5 +860,99 @@ export interface CheckResponse {
   policyVersion: string;
   evidenceUrls: string[];
   asOfSlot: SlotId | null;
+  attribution: typeof ATTRIBUTION_TEXT;
+}
+
+/* ======================================================================
+ * decide() additions (policy module)
+ * ==================================================================== */
+
+/** Context facts about a removal (Day-1 classification). Recorded as evidence; only policy exclusions read them. */
+export interface RemovalContext {
+  poolOrigin: PoolOrigin;
+  poolCreator: Base58 | null;
+  /** null when the pool creator is unknown. */
+  removerIsPoolCreator: boolean | null;
+}
+
+/** A rule that could not be evaluated for a finding ("n/a, not counted"). */
+export interface NotEvaluated {
+  rule: RuleId;
+  reason: string;
+}
+
+/** One caseless tx signature decide() has already produced a finding for (see DecideState.seen). */
+export interface SeenTx {
+  /** Observations.now of the run that first decided it (retention is measured from here). */
+  at: Iso;
+  outcome: "unverified" | "excluded";
+  pool: Base58;
+  findingId: string;
+}
+
+/* ======================================================================
+ * Sources additions (sources module)
+ * ==================================================================== */
+
+/** JSON pointers into a getTransaction StoredBody (RPC envelope, so they start "/result/..."). */
+export interface TxPointers {
+  slot: string;
+  blockTime: string;
+  /** accountKeys entry of the signer that matched tx_from_address (…/pubkey); null when none matched. */
+  signer: string | null;
+  /** First instruction (top-level or inner) invoking the pool program (…/programId); null when not invoked. */
+  program: string | null;
+  metaErr: string;
+}
+
+/* ======================================================================
+ * Runner additions (integration)
+ * ==================================================================== */
+
+/** An earlier attempt of a slot, archived at `ref` (runs/YYYY-MM-DD/HHMM.r{attempt}.json). */
+export interface RunAttemptRef {
+  attempt: number;
+  ref: string;
+  hash: Sha256Hex;
+  startedAt: Iso;
+  alerts: Base58[];
+  memoSig: Base58 | null;
+}
+
+/** Per-run counts (RunFile.stats). */
+export interface RunStats {
+  /** liquidity_events rows (kind=remove) newer than the cursors. */
+  removalEventsSeen: number;
+  /** Distinct removal transactions among them. */
+  removalTxs: number;
+  /** Removal transactions already decided earlier (in a case, the seen ledger, or pending). */
+  alreadyKnown: number;
+  /** PENDING verifications retried from earlier runs. */
+  pendingRetried: number;
+  verified: number;
+  unverified: number;
+  pending: number;
+  addsSeen: number;
+  findings: number;
+  findingsBySeverity: Record<Severity | "none", number>;
+  alerts: number;
+  alertsNew: number;
+  narrated: number;
+  outboxEnqueued: number;
+}
+
+/** digests/YYYY-MM-DD.json: the daily digest (once per UTC day), template and narrated text. */
+export interface DigestFile {
+  schema: "tripwire.digest.v1";
+  day: string;
+  createdAt: Iso;
+  slot: SlotId;
+  windowStart: Iso;
+  windowEnd: Iso;
+  evidence: EvidencePack;
+  /** The published text (narrated when the narrator passed the number lock, else the template). */
+  text: RenderedText;
+  /** The template text (always present). */
+  template: RenderedText;
   attribution: typeof ATTRIBUTION_TEXT;
 }

@@ -1,0 +1,90 @@
+# Tripwire agent: one cycle every 15 minutes (scheduled, not real-time), off the top of the hour.
+# Phase 1 writes the run, alerts, evidence and state into the `data` branch and commits them.
+# Phase 2 (after that commit) regenerates the feeds, flushes the outbox and sends the Memo anchor, then commits again.
+name: agent
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: tripwire
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env:
+      DATA_DIR: ${{ github.workspace }}/../tripwire-data
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check out the data branch into DATA_DIR (orphan branch on first run)
+        run: |
+          git config --global user.name "tripwire-agent"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=50 origin data:refs/remotes/origin/data
+            git worktree add -B data "$DATA_DIR" origin/data
+          else
+            git worktree add --orphan -b data "$DATA_DIR"
+          fi
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Run one cycle (phase 1)
+        id: once
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          COINGECKO_API_TIER: pro
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: pnpm agent:once --no-publish
+
+      - name: Commit run files to data
+        if: always()
+        working-directory: ${{ env.DATA_DIR }}
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -q -m "run ${{ steps.once.outputs.slot || 'unknown' }} (${{ steps.once.outputs.status || 'no status' }})"
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then git pull --rebase -q origin data; fi
+          git push -q origin HEAD:data
+
+      - name: Publish (phase 2) - feeds, outbox, Memo anchor
+        if: steps.once.outcome == 'success'
+        id: publish
+        env:
+          AGENT_KEYPAIR: ${{ secrets.AGENT_KEYPAIR }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: pnpm agent:publish
+
+      - name: Commit anchor and outbox to data
+        if: always() && steps.once.outcome == 'success'
+        working-directory: ${{ env.DATA_DIR }}
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -q -m "publish ${{ steps.once.outputs.slot }} (anchor ${{ steps.publish.outputs.anchor || 'n/a' }})"
+          git pull --rebase -q origin data
+          git push -q origin HEAD:data

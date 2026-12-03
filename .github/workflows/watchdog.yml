@@ -1,0 +1,65 @@
+# Dead-man watchdog: if the last successful run is more than 45 minutes old, open "Tripwire missed N runs";
+# close it when runs resume.
+name: watchdog
+
+on:
+  schedule:
+    - cron: "45 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DATA_DIR: ${{ github.workspace }}/../tripwire-data
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check out the data branch (if it exists)
+        run: |
+          mkdir -p "$DATA_DIR"
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data:refs/remotes/origin/data
+            rmdir "$DATA_DIR"
+            git worktree add --detach "$DATA_DIR" origin/data
+          fi
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the last successful run
+        id: wd
+        run: pnpm watchdog
+
+      - name: Open or close the watchdog issue
+        env:
+          STALE: ${{ steps.wd.outputs.stale }}
+          MISSED: ${{ steps.wd.outputs.missed }}
+          LAST_SLOT: ${{ steps.wd.outputs.last_slot }}
+          AGE_MIN: ${{ steps.wd.outputs.age_min }}
+        run: |
+          existing=$(gh issue list --state open --search "Tripwire missed in:title" --json number --jq '.[0].number // empty')
+          if [ "$STALE" = "true" ]; then
+            body="The last successful run was slot ${LAST_SLOT} (${AGE_MIN} min ago). Scheduled slots missed since: ${MISSED}. Opened automatically by watchdog.yml."
+            if [ -z "$existing" ]; then
+              gh issue create --title "Tripwire missed ${MISSED} runs" --body "$body"
+            else
+              gh issue edit "$existing" --title "Tripwire missed ${MISSED} runs"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Runs resumed: last successful slot ${LAST_SLOT}. Closed automatically by watchdog.yml."
+          fi

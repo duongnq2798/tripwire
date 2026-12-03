@@ -1,0 +1,62 @@
+{
+  "version": "v1",
+  "publishedAt": "2026-12-03T00:00:00Z",
+  "description": "Tripwire policy v1: when a verified liquidity removal from a PumpSwap or Meteora DAMM v2 pool becomes a finding, and how severe it is. Amounts are chain-derived quote-side values (SOL or USDC leaving the pool's quote vault in the removal transaction), converted to USD with the event's own quote_token_price_in_usd. Severity, rules, shares and DISPUTED are Tripwire computations, not CoinGecko fields. A removal is not proof of wrongdoing.",
+  "scope": {
+    "dexes": ["pumpswap", "meteora-damm-v2"],
+    "quoteMints": {
+      "SOL": "So11111111111111111111111111111111111111112",
+      "USDC": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    },
+    "universe": {
+      "reserveUsdMin": 25000,
+      "volume24hUsdMin": 50000,
+      "pages": 5,
+      "sort": "h24_volume_usd_desc",
+      "refreshMinutes": 60
+    },
+    "minEventVolumeUsd": 2000,
+    "backfillHours": 24,
+    "openCaseWatchHours": 72
+  },
+  "verification": {
+    "programs": {
+      "pumpswap": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+      "meteora-damm-v2": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG"
+    },
+    "vaultDeltaTolerance": 0.005,
+    "blockTimeToleranceSec": 120,
+    "maxPendingRuns": 8
+  },
+  "rules": {
+    "D0": { "ratio": 3 },
+    "R1": { "minQuoteUsd": 5000, "minSharePct": 25, "severity": "NOTICE" },
+    "R2": { "singleTxSharePct": 90, "cumulativeSharePct": 75, "windowHours": 24, "severity": "CRITICAL" },
+    "R3": { "minRemovals": 2, "windowHours": 24, "minTotalQuoteUsd": 10000, "raiseLevels": 1 },
+    "R4": { "windowMin": 60, "raiseLevels": 1 },
+    "R5": { "refillSharePct": 50, "lowerLevels": 1 }
+  },
+  "exclusions": [],
+  "rationale": {
+    "V": "Only removals whose Solana transaction confirms the CoinGecko event (no error, signer equals tx_from_address, pool program invoked, both pool vaults decreased by the event amounts within vaultDeltaTolerance, blockTime within blockTimeToleranceSec) reach the rules. PENDING (RPC error) is retried next run and makes no finding. UNVERIFIED is logged as a finding with alert=false and never alerts.",
+    "D0": "Flag only. Fires when CoinGecko volume_in_usd differs from twice the chain quote-side USD by more than the ratio in either direction. Both values are shown; every rule decides on the chain values.",
+    "R1": "Quote side removed (chain, USD) at least minQuoteUsd and at least minSharePct of the pre-event quote vault, where share = 100 * (1 - quoteVault.post / quoteVault.pre) from the same transaction's token balances.",
+    "R2": "Either one transaction removes at least singleTxSharePct of the pre-event quote vault, or the same address's removals from the same pool within windowHours compound to at least cumulativeSharePct. Compounded share = 100 * (1 - product over removals of (1 - share_i / 100)); the cumulative branch needs two or more removals (a single removal is judged by the single-transaction threshold).",
+    "R3": "The same address removes from the same pool at least minRemovals times within windowHours (earlier removals that fired no rule count too) with a chain quote-side total of at least minTotalQuoteUsd. Raises severity by raiseLevels; it never creates an alert on its own.",
+    "R4": "The remover sold the base token within windowMin minutes after the removal. Raises severity by raiseLevels when a trigger fired. When no source covers the window the result is n/a and is never counted as not sold.",
+    "R5": "Adds to the pool after the first removal of the current case episode restore at least refillSharePct of the quote side removed in that episode (CoinGecko add-event quote amounts against chain removal amounts). The case moves to refilled and its severity is lowered by lowerLevels (floor NOTICE). One refill finding per episode.",
+    "cases": "One case per (pool, remover), id = first 16 hex of sha256(pool:remover). Removals that fire no trigger are still recorded in a closed, severity-less case so R2 cumulative and R3 can count them later. A qualifying removal opens (or reopens) the case; a higher severity escalates it in place and always alerts; the same or lower severity alerts again only after realertCooldownHours. Cases with no removal or add for closeAfterHours close. The same transaction signature never produces a second finding.",
+    "exclusions": "None in v1. The Day 1 classification of the most recent large removals (docs/DAY1_FINDINGS.md, section 7) found every one made by the pool's creator on a wallet-created pool, and no removable migration liquidity in canonical pump.fun pools (their creator is a PDA); the removals seen there are small third-party LP exits that stay below R1's share threshold. No routine protocol mechanic produces removals that would fire R1 or R2, so nothing is excluded. Pool origin and whether the remover created the pool are recorded as context evidence only.",
+    "thresholds": "Initial values from the spec, checked against the Day 1 sample. They are re-tuned at most once from banked events before the policy is frozen; any change bumps the version, and old runs replay against their own version."
+  },
+  "cases": {
+    "realertCooldownHours": 12,
+    "closeAfterHours": 72
+  },
+  "budget": {
+    "maxCoinGeckoCallsPerRun": 150,
+    "coingeckoPerSecond": 3.5,
+    "rpcPerSecond": 4,
+    "circuitBreakerErrorRate": 0.3
+  }
+}

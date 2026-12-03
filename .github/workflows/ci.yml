@@ -1,0 +1,62 @@
+# CI: typecheck, lint, tests (including the number-lock tests), an offline fixtures run, build, and a replay of
+# the last 24 runs from the data branch (fails if decide() would change a historical finding).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Tests
+        run: pnpm test
+
+      - name: Number lock (templates rendered against every fixture; a literal number must fail)
+        run: pnpm vitest run test/render/templates.test.ts test/render/narrator.test.ts
+
+      - name: Offline run from fixtures (no keys)
+        run: |
+          pnpm agent:once --fixtures
+          pnpm verify-chain --fixtures
+          pnpm replay-last 24 --fixtures
+
+      - name: Replay the last 24 runs of the data branch
+        env:
+          DATA_DIR: ${{ github.workspace }}/../tripwire-data
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data:refs/remotes/origin/data
+            git worktree add --detach "$DATA_DIR" origin/data
+            pnpm replay-last 24
+            pnpm verify-chain
+          else
+            echo "no data branch yet: nothing to replay"
+          fi
+
+      - name: Build
+        run: pnpm build
