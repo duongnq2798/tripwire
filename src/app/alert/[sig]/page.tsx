@@ -457,7 +457,7 @@ function AnchorSentence({ anchor }: { anchor: Extract<Loaded, { kind: "alert" }>
   if (!anchor) return <>The run&rsquo;s Solana anchor state could not be read; Verify reports it.</>;
   if (anchor.memoSig) return <>It also reads the run&rsquo;s memo from Solana and compares it with the run hash.</>;
   if (anchor.status === "not-configured") return <>The run is not anchored on Solana yet: the agent wallet is not funded, so no memo has been sent. Verify says so.</>;
-  if (anchor.status === "failed") return <>The run&rsquo;s Solana memo failed and is retried on the next run; Verify says so rather than checking it.</>;
+  if (anchor.status === "failed") return <>The run&rsquo;s Solana memo failed and is retried on later runs; Verify says so rather than checking it.</>;
   return <>The run&rsquo;s Solana memo is pending; Verify says so rather than checking it.</>;
 }
 

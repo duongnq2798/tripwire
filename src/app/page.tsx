@@ -56,6 +56,11 @@ async function load(): Promise<Loaded> {
   }
 }
 
+// Navigations into this page wait for the server. Its cached render has a 60 s stale time, which Next keeps
+// out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
+// in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
+export const instant = false;
+
 export default async function Home() {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
@@ -282,6 +287,11 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
                 Last run&rsquo;s hash is in memo <Sig value={last.memoSig} label="Memo transaction" />.
               </span>
             </>
+          ) : !last ? (
+            <>
+              <span className="block text-title font-medium">n/a</span>
+              <span className="mt-1 block text-small text-muted">No run recorded yet, so there is no run hash to anchor.</span>
+            </>
           ) : anchor === "not-configured" ? (
             <>
               <span className="block text-title font-medium">Not configured yet</span>
@@ -293,7 +303,7 @@ function StatusBand({ d }: { d: Extract<Loaded, { ok: true }> }) {
             <>
               <span className="block text-title font-medium">Pending</span>
               <span className="mt-1 block text-small text-muted">
-                The memo for the last run has not landed yet; it is retried next run. Wallet <Address value={AGENT_WALLET} label="Agent wallet" />.
+                The memo for the last run has not landed yet; it is retried on later runs. Wallet <Address value={AGENT_WALLET} label="Agent wallet" />.
               </span>
             </>
           )}

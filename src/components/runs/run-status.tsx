@@ -38,7 +38,7 @@ export function RunStatusBadge({ status, className = "" }: { status: RunStatus; 
 export const ANCHOR_WORDS: Record<AnchorStatus, string> = {
   anchored: "Anchored",
   pending: "Anchor pending",
-  failed: "Anchor failed, retried next run",
+  failed: "Anchor failed, retried on later runs",
   "not-configured": "Not anchored: anchoring not configured",
 };
 

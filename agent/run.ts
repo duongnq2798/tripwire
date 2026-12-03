@@ -24,7 +24,7 @@ import { decide } from "./policy/decide";
 import { narrate } from "./render/narrator";
 import { renderAlert } from "./render/templates";
 import { DataStore, hashCanonical, sealAlert, sealRun } from "./act/store";
-import { enqueueAlert, enabledChannels, flushOutbox, makeSenders, type OutboxConfig } from "./act/outbox";
+import { enqueueAlert, enabledChannels, flushOutbox, makeSenders, outboxSummary, type OutboxConfig } from "./act/outbox";
 import { resolveSiteUrl, writeFeeds } from "./act/feeds";
 import { writeIndex } from "./act/index";
 import { anchorStoredRun, nextAnchorPending, type AnchorRpc } from "./act/anchor";
@@ -1106,7 +1106,7 @@ export async function publish(p: PublishOptions): Promise<PublishResult> {
   const flushed = await flushOutbox(state.outbox, makeSenders(p.outbox, { feedCovered: feeds.covered, fetchImpl: p.fetchImpl }), {
     persist: (o) => store.writeOutbox(o),
   });
-  log(`publish: feed ${feeds.included.size} items; outbox sent ${flushed.sent.length}, retrying ${flushed.retrying.length}, failed ${flushed.failed.length}`);
+  log(`publish: feed ${feeds.included.size} items; ${outboxSummary(flushed, p.outbox)}`);
 
   // Anchor: the head run, then older pending slots (oldest first).
   const anchors: PublishResult["anchor"] = [];

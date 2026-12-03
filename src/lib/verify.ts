@@ -366,8 +366,8 @@ export async function verifyAlert(base: string, alertId: string, onPhase: (p: Ve
         st === "not-configured"
           ? "not anchored yet: anchoring is not configured (the agent wallet is not funded yet)"
           : st === "failed"
-            ? `not anchored: the memo failed${run.anchor?.lastError ? ` (${run.anchor.lastError})` : ""}; it is retried next run`
-            : "anchor pending: the memo has not landed yet; it is retried next run",
+            ? `not anchored: the memo failed${run.anchor?.lastError ? ` (${run.anchor.lastError})` : ""}; it is retried on later runs`
+            : "anchor pending: the memo has not landed yet; it is retried on later runs",
     });
   }
 

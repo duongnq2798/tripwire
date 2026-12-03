@@ -196,6 +196,11 @@ function groupKey(row: EvidenceRow, poolAddr: string): string {
   return `CoinGecko API · ${(row.request.path ?? "").split(poolAddr).join("{pool}")}`;
 }
 
+// Navigations into this page wait for the server. Its cached render has a 60 s stale time, which Next keeps
+// out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
+// in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
+export const instant = false;
+
 export default async function SourcesPage() {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
@@ -383,8 +388,8 @@ function anchorState(d: Loaded | null): string {
   if (d.run.memoSig) return `Anchored: ${when} has its memo on Solana (open the run page to check it).`;
   const st = d.run.anchor?.status ?? "pending";
   if (st === "not-configured") return `Not configured yet for ${when}: the agent wallet is not funded, so no memo was sent.`;
-  if (st === "failed") return `The memo for ${when} failed; it is retried on the next run.`;
-  return `The memo for ${when} is pending; it is retried on the next run.`;
+  if (st === "failed") return `The memo for ${when} failed; it is retried on later runs.`;
+  return `The memo for ${when} is pending; it is retried on later runs.`;
 }
 
 /** The connector between an element and its source: a short taut line with a post at each end. */

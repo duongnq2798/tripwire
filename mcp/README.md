@@ -126,29 +126,34 @@ pnpm exec tsx mcp/smoke.ts --local    # the agent's local output (.data or TRIPW
 pnpm exec tsx mcp/smoke.ts --print    # also print every result in full
 ```
 
-Here is a trimmed run against the live data branch from 3 Dec 2026:
+Here is a trimmed run against the live data branch on 3 Dec 2026 at 09:35 UTC (long signatures shortened):
 
 ```text
 tools: tripwire_feed, tripwire_check, tripwire_alert, tripwire_verify
 === tripwire_feed {"limit":3}
-  summary: 3 newest alert(s) returned; 43 newest alerts listed in feed.json (index/alerts.json not published yet). Latest run slot: 2026-12-03T04:52. Data by CoinGecko API.
-  - CRITICAL | 巴菲特 / SOL | >99.9% [e22: 100 * (1 - e20 / e19)] | 685.9871 SOL [e21] | $49,701 | event 2026-12-02 06:09 UTC [e6 …/evidence/24J3…/events-remove.json]
-=== tripwire_alert {"sig":"24J3sB3d…"}
-  hash recomputes: true (13bb3ed08c4494b5…); rows 21/62
-  sample receipt e1 Pool address = 64N1…VXMq: GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/pools/64N1… /data/attributes/address sha256 86380a22901ebf1b...
+  summary: 3 newest alert(s) returned; 70 alerts on record. Latest run slot: 2026-12-03T09:07. Data by CoinGecko API.
+  - CRITICAL | QOOMER / SOL | >99.9% [e22: 100 * (1 - e20 / e19)] | 163.4735 SOL [e21] | $10,897 | event 2026-12-03 09:06 UTC [e6 …/evidence/2qb1…jypJ/events-remove.json]
+=== tripwire_alert {"sig":"2qb1nj3g…"}
+  hash recomputes: true (844e14b51e68d710…); rows 20/62
+  sample receipt e1 Pool address = 5M7p…vMhQ: GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/pools/5M7p… /data/attributes/address sha256 0d214729cdde6026...
+=== tripwire_check {"mint":"BXLPGo32629VMMocUNjdEEF3Ui4eVumdMbKiQnvvRdo1"}
+  summary: 1 watched pool(s) for this mint; 1 alert(s) with a removal in the last 24 h, 1 on record; 1 open case(s); 0 pending check(s). Latest run slot 2026-12-03T09:07. Data by CoinGecko API.
 === tripwire_verify {"slot":"latest","depth":8}
-  [ok] run-hash: sha256 recomputed: b136295fb4222eab…
-  [ok] memo-text: memo text is "tripwire v1|2026-12-03T04:52|b136295f…|alerts:43"
-  [n/a] solana-anchor: anchoring not configured (the agent wallet is not funded yet): no memo signature for this run yet
-  [ok] alert-hashes: 43 of 43 listed alert files recompute to their hash
-  [ok] chain-head: this run is the chain head
+  [ok] run-hash: sha256 recomputed: 86cad7900acdd3e3…
+  [ok] memo-text: memo text is "tripwire v1|2026-12-03T09:07|86cad790…|alerts:5"
+  [n/a] solana-anchor: anchor pending: no memo signature for this run yet
+  [ok] alert-hashes: 5 of 5 listed alert files recompute to their hash
+  [ok] link-2026-12-03T09:07: 2026-12-03T09:07.prevHash = 2026-12-03T08:52.hash, which recomputes
+  ...
+  outcome: match; chain: "reached the first run of the chain (2026-12-03T04:52, prevHash null)"
 all smoke checks passed
 ```
 
 `tripwire_verify` reports the record checks (`outcome`: match, partial or mismatch) separately from the
 Solana anchor (`anchored`). The agent wallet `9XgKnggGTLT6hySFdJk9ZW9aHdbaQd9PNWevL75nBMEK` is not funded yet,
-so runs show "anchoring not configured". Once memos are sent, the server reads the memo transaction from Solana
-and checks the memo text and the signer.
+so runs since 07:37 UTC show "anchor pending" (the first run, 04:52, shows "anchoring not configured": the key
+was not set yet). Once memos land, the server reads the memo transaction from Solana and checks the memo text
+and the signer.
 
 ## Files
 

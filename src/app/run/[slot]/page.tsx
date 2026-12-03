@@ -242,7 +242,7 @@ function RunBody({ d, dataBase }: { d: Extract<Loaded, { kind: "run" }>; dataBas
                     The run is hash-chained, but the agent wallet <Address value={AGENT_WALLET} label="Agent wallet" /> is not funded yet, so no memo was sent.
                   </>
                 ) : (
-                  <>The memo has not landed yet; it is retried next run.</>
+                  <>The memo has not landed yet; it is retried on later runs.</>
                 )}
               </span>
             </Stat>
@@ -266,7 +266,7 @@ function RunBody({ d, dataBase }: { d: Extract<Loaded, { kind: "run" }>; dataBas
 type Rec = (ptr: string, label: string, value: number | string | boolean | null, unit: Receipt["unit"]) => Receipt;
 
 const TRIGGER: Record<RunFile["trigger"], string> = {
-  schedule: "Started by the 15-minute schedule (GitHub Actions cron).",
+  schedule: "Started by the 15-minute schedule (dispatched by the ticker workflow on GitHub Actions).",
   dispatch: "Started by hand on GitHub Actions (workflow dispatch).",
   local: "Started by hand on the builder's machine, not by the schedule.",
   fixtures: "Offline run over recorded responses (fixtures), not live data.",
@@ -729,7 +729,7 @@ function Chain({ run, prev, next, rec }: { run: RunFile; prev: RunIndexEntry | n
               </>
             ) : (
               <>
-                Not sent yet (<Num r={rec("/anchor/attempts", "Memo attempts", run.anchor?.attempts ?? 0, "count")} /> attempts so far); retried next run.
+                Not sent yet (<Num r={rec("/anchor/attempts", "Memo attempts", run.anchor?.attempts ?? 0, "count")} /> attempts so far); retried on later runs while it is among the 16 newest unanchored runs.
                 {run.anchor?.lastError ? <span className="ledger block [overflow-wrap:anywhere]">{run.anchor.lastError}</span> : null}
               </>
             )}

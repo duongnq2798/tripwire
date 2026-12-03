@@ -212,6 +212,25 @@ export function makeSenders(cfg: OutboxConfig, opts: { feedCovered: Set<string>;
   return s;
 }
 
+/**
+ * One log line for a flush, counted per channel. The feed channel counts as delivered once the alert is in
+ * feed.json/feed.xml, so the line names it and says which push channels are not configured: "delivered 5
+ * (feed 5)" must not read as five posts to Discord or Telegram.
+ */
+export function outboxSummary(r: Pick<FlushResult, "sent" | "retrying" | "failed">, cfg: OutboxConfig): string {
+  const by = new Map<string, number>();
+  for (const id of r.sent) {
+    const ch = id.slice(0, id.indexOf(":"));
+    by.set(ch, (by.get(ch) ?? 0) + 1);
+  }
+  const perChannel = [...by].map(([ch, n]) => `${ch} ${n}`).join(", ");
+  const off = [cfg.discordWebhookUrl ? null : "discord", cfg.telegram.botToken && cfg.telegram.chatId ? null : "telegram"].filter((c): c is string => c !== null);
+  return (
+    `outbox delivered ${r.sent.length}${perChannel ? ` (${perChannel})` : ""}, retrying ${r.retrying.length}, failed ${r.failed.length}` +
+    (off.length ? `; not configured: ${off.join(", ")}` : "")
+  );
+}
+
 /* ======================================================================
  * Flush
  * ==================================================================== */

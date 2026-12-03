@@ -187,8 +187,8 @@ export async function verifyRun(o: VerifyRunOptions): Promise<RunVerifySnapshot>
       st === "not-configured"
         ? "not anchored yet: anchoring is not configured (the agent wallet is not funded yet). The run file and the chain are still checked."
         : st === "failed"
-          ? `not anchored: the memo failed${run.anchor?.lastError ? ` (${run.anchor.lastError})` : ""}; it is retried next run`
-          : "anchor pending: the memo has not landed yet; it is retried next run";
+          ? `not anchored: the memo failed${run.anchor?.lastError ? ` (${run.anchor.lastError})` : ""}; it is retried on later runs`
+          : "anchor pending: the memo has not landed yet; it is retried on later runs";
     emit("memo", "No Solana memo to compare yet");
   } else {
     emit("memo", "Fetching the memo transaction from Solana");

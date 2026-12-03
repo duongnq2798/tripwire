@@ -13,7 +13,7 @@ export const DATA_BRANCH = "data";
 /** Public address of the fee-only wallet that signs one Memo per run (not funded yet on 3 Dec). */
 export const AGENT_WALLET = "9XgKnggGTLT6hySFdJk9ZW9aHdbaQd9PNWevL75nBMEK";
 
-/** Cron of agent.yml: scheduled every 15 minutes at these minutes past the hour (UTC). */
+/** The 15-minute schedule: ticker.yml dispatches agent.yml at these minutes past the hour (UTC). */
 export const SCHEDULE_LABEL = "every 15 minutes (:07, :22, :37, :52 UTC)";
 
 export const solscanTx = (sig: string) => `https://solscan.io/tx/${encodeURIComponent(sig)}`;

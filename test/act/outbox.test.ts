@@ -11,6 +11,7 @@ import {
   feedSender,
   flushOutbox,
   makeSenders,
+  outboxSummary,
   telegramSender,
   type Sender,
 } from "../../agent/act/outbox";
@@ -30,6 +31,19 @@ describe("channels", () => {
     expect(enabledChannels({ discordWebhookUrl: null, telegram: { botToken: null, chatId: null } })).toEqual(["feed"]);
     expect(enabledChannels({ discordWebhookUrl: FAKE_HOOK, telegram: { botToken: FAKE_BOT, chatId: null } })).toEqual(["feed", "discord"]);
     expect(enabledChannels({ discordWebhookUrl: FAKE_HOOK, telegram: { botToken: FAKE_BOT, chatId: FAKE_CHAT } })).toEqual(["feed", "discord", "telegram"]);
+  });
+});
+
+describe("summary line", () => {
+  it("counts per channel and names the push channels that are not configured", () => {
+    const off = { discordWebhookUrl: null, telegram: { botToken: null, chatId: null } };
+    const r = { sent: ["feed:a", "feed:b"], retrying: [], failed: [] };
+    expect(outboxSummary(r, off)).toBe("outbox delivered 2 (feed 2), retrying 0, failed 0; not configured: discord, telegram");
+    const on = { discordWebhookUrl: FAKE_HOOK, telegram: { botToken: FAKE_BOT, chatId: FAKE_CHAT } };
+    const line = outboxSummary({ sent: ["feed:a", "discord:a"], retrying: ["telegram:a"], failed: [] }, on);
+    expect(line).toBe("outbox delivered 2 (feed 1, discord 1), retrying 1, failed 0");
+    expect(line).not.toContain(FAKE_HOOK);
+    expect(outboxSummary({ sent: [], retrying: [], failed: [] }, off)).toBe("outbox delivered 0, retrying 0, failed 0; not configured: discord, telegram");
   });
 });
 

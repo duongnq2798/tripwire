@@ -14,33 +14,44 @@ AI Agents track, Long Tail (CoinGecko API x Superteam). Built from 3 Dec 2026. D
 | What | Link |
 |---|---|
 | Site | https://tripwire-sol.vercel.app |
-| A real alert (EPEPE / SOL, >99.9% of the SOL side removed in one tx) | [/alert/3ERLjBb9...](https://tripwire-sol.vercel.app/alert/3ERLjBb9gSutBYShb81k3gm7RvrgPXBa6rHwtZXj6Fej9124FCpM7i1E9CA3rUoJswLH6vxd8fsHGb63qzs12WL5) |
+| A live alert (QOOMER / SOL, >99.9% of the SOL side removed in one tx, alert committed 68 s after the block) | [/alert/2qb1nj3g...](https://tripwire-sol.vercel.app/alert/2qb1nj3gtD8qmMA3kA1gZo9KhhJtv1bLYj44NYGoSL9BW1XCnuhZXffA6XMbqdWpqWkA7LwbE5YQ82feBkkMjypJ) |
 | Every scheduled slot, missed ones included | https://tripwire-sol.vercel.app/runs |
 | The agent's output (runs, alerts, evidence, state) | [`data` branch](https://github.com/duongnq2798/tripwire/tree/data) |
 | Agent wallet (signs the Memo anchors) | [9XgK...MEK on Solscan](https://solscan.io/account/9XgKnggGTLT6hySFdJk9ZW9aHdbaQd9PNWevL75nBMEK) |
 | Feeds | [/feed.json](https://tripwire-sol.vercel.app/feed.json) (JSON Feed), [/feed.xml](https://tripwire-sol.vercel.app/feed.xml) (RSS) |
 
-Status on 3 Dec 2026, 08:10 UTC: the data branch holds 3 runs. 04:52 and 07:37 UTC were started by hand;
-08:07 was the first run dispatched by the ticker that keeps the 15-minute schedule. There are 61 alerts, 55 of
-them backfilled from the 24 hours before a pool was first scanned. The agent wallet is not funded yet, so each
-run's Memo anchor is "pending" (the send fails simulation and is retried next run); the run files and the hash
-chain can be checked without it.
+Status on 3 Dec 2026, 09:45 UTC (a snapshot; `/runs` is current):
+
+- The data branch holds 9 runs. 04:52 and 07:37 UTC were started by hand. Every slot from 08:07 to 09:37 was
+  dispatched by the ticker workflow that keeps the 15-minute schedule (see Schedule below).
+- Of the 20 scheduled slots from 04:52 to 09:37, 11 were missed: 05:07 to 07:22, before the ticker existed,
+  and 07:52, the slot that passed while it was starting. None has been missed since 08:07.
+- 7 runs are OK and 2 DEGRADED: 07:37 (3 verifications PENDING after Solana RPC 429s) and 08:52 (3 pools
+  skipped at the call cap and rolled over to the next run).
+- 76 alerts. 56 are backfilled (the removal happened in the 24 hours before its pool was first scanned); the
+  other 20 were caught live, committed 68 to 968 seconds after the removal's block time.
+- The agent wallet is not funded yet, so no Memo anchor has landed. Runs from 07:37 on read "anchor pending"
+  (the send fails simulation); 04:52 reads "not configured" (the key was not set yet). The run files and the
+  hash chain can be checked without the anchor.
 
 | Home | Alert, receipt open |
 |---|---|
 | ![Home page: the newest removal, its tripline and the Verify button](docs/readme/home.png) | ![Alert page with the receipt for the share removed: formula and the two Solana token balances it uses](docs/readme/alert-receipt.png) |
 | **Run record after Verify** | **Check a token** |
-| ![Run page after Verify: hash recomputed in the browser, chain walked back, anchor pending](docs/readme/run-verify.png) | ![Check page answer for one mint: removals in the last 24 hours, largest share, open cases](docs/readme/check-answer.png) |
+| ![Run page after Verify: hash recomputed in the browser, chain walked back six runs, anchor pending](docs/readme/run-verify.png) | ![Check page answer for one mint: removals in the last 24 hours, largest share, open cases](docs/readme/check-answer.png) |
+
+Screenshots: a production build of this commit reading the live data branch, 3 Dec 2026, 09:40 to 10:00 UTC.
 
 ## How it works
 
-One cycle (`agent/run.ts`), run by GitHub Actions at :07, :22, :37 and :52 UTC:
+One cycle (`agent/run.ts`), dispatched at :07, :22, :37 and :52 UTC:
 
 1. **Universe.** Hourly, CoinGecko's megafilter lists Solana pools on `pumpswap` and `meteora-damm-v2` with at
-   least $25,000 reserve and $50,000 24h volume, by volume, up to 5 pages (107 pools in the last run). Only SOL
-   and USDC quote sides are in scope.
-2. **Observe.** For each pool, `liquidity_events` (kind remove) back to the stored cursor. A pool seen for the
-   first time is backfilled 24 hours; those alerts are labelled "backfilled".
+   least $25,000 reserve and $50,000 24h volume, by volume, 5 pages of 20. Only SOL and USDC quote sides are in
+   scope (97 of 100 rows at 08:52 UTC). A pool with an open case stays in the universe after it leaves the
+   megafilter (21 such pools at 08:52), so the universe has held 118 pools since then.
+2. **Observe.** For each pool, `liquidity_events` (kind remove, above $2,000 `volume_in_usd`) back to the
+   stored cursor. A pool seen for the first time is backfilled 24 hours; those alerts are labelled "backfilled".
 3. **Verify.** Every new removal is checked against `getTransaction` (see "How Solana is used"). Only VERIFIED
    removals go on.
 4. **Evidence.** The pool now (CoinGecko), vault balances and LP supply now (Solana), 5-minute OHLCV, and
@@ -53,46 +64,64 @@ One cycle (`agent/run.ts`), run by GitHub Actions at :07, :22, :37 and :52 UTC:
    write-once record.
 7. **Act.** Write evidence packs, alert files, the run file (hash-chained) and state, then commit to the
    `data` branch. A second phase writes the feeds, flushes the outbox (feed always; Discord and Telegram when
-   configured, which the live deployment is not) and sends the Memo anchor.
+   configured, which the live deployment is not) and tries the Memo anchor.
 
-**Schedule.** `.github/workflows/agent.yml` runs one cycle. GitHub's own cron did not fire for this repo, so
-`.github/workflows/ticker.yml` keeps the schedule: it waits for each slot, dispatches `agent.yml`, dispatches the
-watchdog hourly, and after about 5h20m starts a fresh copy of itself. A cron every 3 hours restarts the ticker if
-the chain ever breaks. `watchdog.yml` opens a GitHub issue when the last good run is older than 45 minutes or
-8 runs in a row are DEGRADED.
+**Schedule.** `.github/workflows/agent.yml` runs one cycle. GitHub's own cron did not fire for this repo (no
+scheduled event has started any of its workflows), so `.github/workflows/ticker.yml` keeps the schedule: one
+long-running job waits for each slot, dispatches `agent.yml`, dispatches `watchdog.yml` at :37, and after about
+5h20m dispatches a fresh copy of itself (up to 5 attempts). What this does not cover, stated plainly:
 
-**Budget.** At most 150 CoinGecko calls per run, paced under 4 per second; work that does not fit rolls over to
-the next run and the run file says so. The 07:37 and 08:07 runs each used all 150.
+- The first handover is due around 13:12 UTC on 3 Dec and had not happened at the time of this snapshot.
+- The backups that would restart a broken chain also depend on GitHub cron: `ticker.yml` has a 3-hourly cron
+  and `watchdog.yml` an hourly one, and neither has fired so far. The watchdog has run only when the ticker
+  dispatched it. So if the ticker stops, nothing restarts it and no watchdog issue opens until someone runs
+  `gh workflow run ticker.yml`. The site still shows every missed slot on `/runs`.
+- `watchdog.yml` opens a GitHub issue when the last healthy run is older than 45 minutes or 8 runs in a row are
+  DEGRADED, and closes it when runs resume.
+
+**Budget.** At most 150 CoinGecko calls per run, paced at 3.5 per second. The 07:37 and 08:07 runs used all
+150; the runs from 08:22 to 09:37 used 130 to 141. When the budget runs out, the run file says what was skipped:
+
+- pools not scanned roll over to the next run and are read first (3 pools at 08:52, all read at 09:07);
+- add-event checks for pools with an open case (rule R5, refill) are deferred and checked first next run, but
+  that backlog has grown every run, from 34 pools at 07:37 to 68 at 09:37, so R5 lags;
+- CoinGecko context rows (pool now, OHLCV, trades) that do not fit are dropped, not deferred: those evidence rows
+  are absent (86 calls at 04:52, 5 at 07:37). Decisions use the Solana transaction values, which this budget does
+  not limit;
+- aftermath records are deferred to the next run.
 
 ## Why you can trust its answers
 
 - **Two sources for the core fact.** A removal must appear in CoinGecko's `liquidity_events` and be confirmed
   by its Solana transaction. Rules decide on the chain values. When CoinGecko's `volume_in_usd` differs from
   twice the chain quote-side USD by more than 3x either way, the alert is flagged DISPUTED and both are shown.
-- **Receipts.** Every number on the site, in the feeds, the API and the MCP server links to its evidence row:
-  the request (never with a key), the JSON pointer, `fetchedAt`, the sha256 of the stored response body, or for
-  a Tripwire computation, the formula and its input rows.
+- **Receipts.** On the site, every number opens its evidence row: the request (never with a key), the JSON
+  pointer, `fetchedAt`, the sha256 of the stored response body, or for a Tripwire computation, the formula and
+  its input rows. The MCP server returns each number with the same receipt. `/api/check` names the evidence row
+  for the five core fields of each removal (share, amount, USD, event time, verification status). Feed items are
+  plain text and link to the alert page, where each number has its receipt.
 - **Number lock for the narrator.** DeepSeek (`deepseek-flash`) only phrases the alert. It sees placeholders,
   never numbers; code fills the slots, and any digit, %, currency, address or intent word the model writes
   itself discards its text in favour of the template (`agent/render/numberlock.ts`). Decisions never depend on
   the model. CI renders every template against every fixture through the lock.
 - **Replay.** Each run stores its decide() inputs with their hashes. `pnpm replay <slot>` re-runs the rules on
   them and diffs the findings; CI replays the last 24 runs of the data branch.
-- **Hash chain and Memo.** Each run file carries `prevHash` and its own sha256 over canonical JSON. Each run's
-  hash is written to Solana as `tripwire v1|{slot}|{hash}|alerts:{n}` once the wallet is funded.
-  "Verify" on the site recomputes the hashes in your browser against the raw files on GitHub.
-- **Honest states.** PENDING (RPC error, retried), UNVERIFIED (never alerts), n/a with the reason (never
-  counted as "not sold"), DEGRADED runs, missed slots, "backfilled", and "anchor pending" are all shown as such.
+- **Hash chain and Memo.** Each run file carries `prevHash` and its own sha256 over canonical JSON. Once the
+  wallet is funded, each run's hash is written to Solana as `tripwire v1|{slot}|{hash}|alerts:{n}`. "Verify" on
+  the site recomputes the hashes in your browser against the raw files on GitHub.
+- **Honest states.** PENDING (RPC error, retried next run), UNVERIFIED (never alerts), n/a with the reason
+  (never counted as "not sold"), DEGRADED runs, missed slots, "backfilled", and "anchor pending" are all shown as
+  such.
 
 ## How CoinGecko API is used
 
-All calls are made by the agent with the Pro API key in a header (`agent/lib/coingecko.ts`,
+All calls are made by the agent with the API key in a header (`agent/lib/coingecko.ts`,
 `agent/sources/coingecko.ts`). The site, the API route and the MCP server never call CoinGecko; they read the
 committed data.
 
 | Endpoint | Purpose | Where it shows |
 |---|---|---|
-| `GET /onchain/pools/megafilter` | Hourly universe: PumpSwap and DAMM v2 pools by reserve and 24h volume | Home ("107 busy pools"), the 24 h field, `/sources` |
+| `GET /onchain/pools/megafilter` | Hourly universe: PumpSwap and DAMM v2 pools by reserve and 24h volume | Home (pool count, which also includes pools kept for open cases), the 24 h field, `/sources` |
 | `GET /onchain/networks/solana/pools/{pool}/liquidity_events` | The removal events (and adds for open cases, rule R5), paged with `next_cursor` | Every alert; "CoinGecko and the chain, side by side" |
 | `GET /onchain/networks/solana/pools/{pool}` | Reported reserve and price now | Alert brief ("CoinGecko's pool endpoint reports a reserve of ...") |
 | `GET /onchain/networks/solana/pools/multi/{pools}` | Up to 30 pools per call: pinned or open-case pools missing from the megafilter pages, and reserve now for aftermath | "After the removal" |
@@ -107,11 +136,15 @@ committed data.
   the event's amounts within 0.5%; `blockTime` is within 120 s of the event. The share removed is computed from
   that transaction's own pre and post token balances.
 - **Context reads:** `getTokenAccountBalance` for the vaults now, `getTokenSupply` for the PumpSwap LP mint,
-  `getAccountInfo` for the pool's creator, and `getSignaturesForAddress` plus up to 20 of the remover's later
-  transactions when CoinGecko trades do not cover the 60-minute window.
-- **Memo anchor every run** (`agent/act/anchor.ts`): one transaction with the run hash. The only signing path
+  `getAccountInfo` on the pool (its origin and creator), and `getSignaturesForAddress` plus up to 20 of the
+  remover's later transactions when CoinGecko trades do not cover the 60-minute window.
+- **Memo anchor** (`agent/act/anchor.ts`): one transaction per run with the run hash. The only signing path
   refuses any transaction that invokes a program other than Memo or ComputeBudget, or whose fee payer is not the
-  agent key. Before sending, the wallet's recent memos are checked so a run is never anchored twice.
+  agent key. Before sending, the wallet's recent memos are checked so a run is never anchored twice. A memo that
+  does not land is queued: each run tries its own memo plus up to 3 older ones, and the queue keeps the 16 newest
+  unanchored runs (about 4 hours). A run that leaves the queue unanchored gets no memo of its own; it is covered
+  only through the `prevHash` chain of a later anchored run. Until the wallet is funded, that is what happens to
+  every run older than about 4 hours.
 - **Read-only Solana Action** (`/actions.json`, `/api/actions/tripwire`): a Blink that takes a mint and answers
   with the last 24 hours of removals. It never returns a transaction.
 - **Browser Verify:** on `/run/[slot]` and alert pages, when a run has a memo signature, the page reads that
@@ -119,20 +152,23 @@ committed data.
 
 ## For other agents
 
-**HTTP**, CORS open, no key, answered from committed data only:
+**HTTP**, CORS open, no key, answered from committed data only. Output on 3 Dec 2026 at 09:35 UTC, trimmed.
+The window is the 24 hours before the request, so this removal leaves `removals24h` after 4 Dec 09:06:57 UTC;
+pick a mint from the newest alert on the home page to see a non-empty answer later.
 
 ```console
-$ curl https://tripwire-sol.vercel.app/api/check/BvtSU3qn8SGDbNF2Wtiz2PAwWZWrHWCRJTmcTMD7BYaC
-{"mint":"BvtSU3qn8SGDbNF2Wtiz2PAwWZWrHWCRJTmcTMD7BYaC","watched":true,
- "window":{"hours":24,"from":"2026-12-02T07:58:07.446Z","to":"2026-12-03T07:58:07.446Z","on":"CoinGecko block_timestamp"},
- "pools":["4SAGmnYC2HZqGM69akSVWmhT2FU4RU1HjRCy6JXLArXb"],
- "removals24h":[{"sig":"3ERLjBb9...2WL5","sharePct":99.99999970821611,"quoteRemoved":333.123254582,
-   "quoteSymbol":"SOL","verified":true,"severity":"CRITICAL","at":"2026-12-02T09:49:35Z",
-   "quoteRemovedUsd":24112.05297608161,"backfilled":true,"disputed":false,
-   "evidence":{"pack":"https://raw.githubusercontent.com/duongnq2798/tripwire/data/evidence/3ERLjBb9.../pack.json",
-     "rows":{"sharePct":"e22","quoteRemoved":"e21","quoteRemovedUsd":"e31"}}, ...}],
- "openCases":[{"id":"d330bc69e1f1329f","state":"open","severity":"CRITICAL", ...}],
- "policyVersion":"v1","asOfSlot":"2026-12-03T07:37","attribution":"Data by CoinGecko API", ...}
+$ curl https://tripwire-sol.vercel.app/api/check/BXLPGo32629VMMocUNjdEEF3Ui4eVumdMbKiQnvvRdo1
+{"mint":"BXLPGo32629VMMocUNjdEEF3Ui4eVumdMbKiQnvvRdo1","watched":true,
+ "window":{"hours":24,"from":"2026-12-02T09:35:11.310Z","to":"2026-12-03T09:35:11.310Z","on":"CoinGecko block_timestamp"},
+ "pools":["5M7pwK2GYSYzyxvm1Yf46rPPSCbfjbdG4g193cMqvMhQ"], ...
+ "removals24h":[{"sig":"2qb1nj3g...jypJ","pool":"5M7pwK2GYSYzyxvm1Yf46rPPSCbfjbdG4g193cMqvMhQ",
+   "sharePct":99.99999999755312,"quoteRemoved":163.473489829,"quoteSymbol":"SOL","verified":true,
+   "severity":"CRITICAL","status":"verified","at":"2026-12-03T09:06:57Z","atKind":"event",
+   "quoteRemovedUsd":10897.642086935535,"alerted":true,"backfilled":false,"disputed":false,
+   "evidence":{"pack":"https://raw.githubusercontent.com/duongnq2798/tripwire/data/evidence/2qb1nj3g...jypJ/pack.json",
+     "rows":{"sharePct":"e22","quoteRemoved":"e21","quoteRemovedUsd":"e31","event.blockTimestamp":"e6","verification.status":"e30"}}, ...}],
+ "openCases":[{"id":"79ed6a839b2da052","pool":"5M7pwK2GYSYzyxvm1Yf46rPPSCbfjbdG4g193cMqvMhQ","state":"open","severity":"CRITICAL"}],
+ "policyVersion":"v1","asOfSlot":"2026-12-03T09:22","attribution":"Data by CoinGecko API", ...}
 ```
 
 **MCP server** (stdio, read-only, no key; tools `tripwire_feed`, `tripwire_check`, `tripwire_alert`,
@@ -156,11 +192,13 @@ Cursor (`~/.cursor/mcp.json`):
 
 ## Run it yourself
 
-Prerequisites: Node 22 (what CI uses), pnpm 10, git.
+Prerequisites: Node 22 or newer (CI uses 22; also tested on 24), pnpm 10, git. The commands below use a POSIX
+shell (bash or zsh; on Windows, Git Bash or WSL). In PowerShell, set a variable first instead of the
+`VAR=value cmd` prefix, for example `$env:DATA_DIR='../tripwire-data'; pnpm replay 2026-12-03T07:37`.
 
 ```bash
 git clone https://github.com/duongnq2798/tripwire && cd tripwire
-pnpm i
+pnpm i                           # about 500 packages; takes a minute or two
 
 # 1. Offline, no keys: one full cycle from recorded responses in test/fixtures
 pnpm agent:once --fixtures       # writes .data/fixtures-run; 5 pools, 6 removals verified, 5 alerts
@@ -171,17 +209,42 @@ pnpm replay 2026-12-03T03:37 --fixtures   # re-runs decide(); "6/6 findings repr
 git clone --depth 1 --branch data https://github.com/duongnq2798/tripwire ../tripwire-data
 DATA_DIR=../tripwire-data pnpm replay 2026-12-03T07:37   # "12/12 findings reproduced, 0 diffs"
 DATA_DIR=../tripwire-data pnpm verify-chain              # also re-hashes every stored response body
+DATA_DIR=../tripwire-data pnpm watchdog                  # {"stale":false,...} while the schedule runs
 
-# 3. The site, on live data or on your offline run
-DATA_BRANCH_RAW_BASE=https://raw.githubusercontent.com/duongnq2798/tripwire/data pnpm dev
-DATA_DIR=.data/fixtures-run pnpm dev
+# 3. The site: run ONE of these (Next allows one dev server per directory), then open http://localhost:3000
+DATA_BRANCH_RAW_BASE=https://raw.githubusercontent.com/duongnq2798/tripwire/data pnpm dev   # live data
+DATA_DIR=.data/fixtures-run pnpm dev                                                        # your offline run
 
-# 4. Live, with keys: copy .env.example to .env.local and set at least COINGECKO_API_KEY (Pro;
-#    set COINGECKO_API_TIER=demo for a Demo key). Writes to .data.
+# 4. Live, with keys: copy .env.example to .env.local and set at least COINGECKO_API_KEY (a paid key; see
+#    below). Writes to .data.
 pnpm agent:once
 ```
 
-Also: `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm watchdog`, `pnpm --silent mcp`.
+What to expect along the way:
+
+- `pnpm i` skips the install scripts of the packages listed in `pnpm-workspace.yaml` (none is needed), so
+  pnpm prints no "Ignored build scripts" warning.
+- `agent:once --fixtures` notes "9 requests had no recorded fixture (not counted as errors)": those requests
+  were not captured when the fixtures were recorded, so the evidence rows they would fill are absent. Its publish line
+  reads "outbox delivered 5 (feed 5) ... not configured: discord, telegram": the feed channel counts as delivered
+  once the alert is in `feed.json`; nothing was posted anywhere.
+- `verify-chain --fixtures` ends with a "warning - evidence/: 16 stored bodies carry no raw response text" line
+  and exits 0. That is expected for fixtures: 16 of the 22 fixture bodies were recorded with their sha256 but
+  without the raw text, so those hashes cannot be recomputed (the line before says "re-hashed 6/22").
+  On the live clone the same command re-hashes every body (935 of 935 with runs up to 10:07 UTC).
+- The first page load in `pnpm dev` compiles the route and can take up to a minute; later loads are fast.
+- `/check` and `/api/check` look back 24 hours from now. The fixture removals happened between 2 Dec 06:12 and
+  3 Dec 02:17 UTC, so `/check` shows fewer of them as time passes and none after 4 Dec 02:17 UTC (the newest is
+  GROKLET / SOL, mint `8MTXq1qY2asMC5zn1UuK5P58Vtb4GHKpCEBLMXJPSimG`). Their alert and run pages keep working. All
+  five fixture alerts are labelled "backfilled", because the fixture pools are scanned for the first time.
+- Plain `pnpm dev` with no variable reads `./.data`, which only holds `fixtures-run/` after step 1, so the home
+  page shows its empty state. Use one of the two lines in step 3.
+- The agent needs a paid CoinGecko key (the project runs on an Analyst key). One run makes up to 150 calls at
+  3.5 per second, which is above Demo rate limits. `COINGECKO_API_TIER=demo` only switches to the Demo host and
+  is untested.
+
+Also: `pnpm test` (21 files, 318 tests), `pnpm typecheck` (runs `next typegen` first), `pnpm build`,
+`pnpm --silent mcp`.
 
 **GitHub Actions** (to run your own copy):
 
@@ -196,14 +259,21 @@ Also: `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm watchdog`, `pnpm --sile
 
 Full list: [/limits](https://tripwire-sol.vercel.app/limits).
 
-- Two DEXes only (PumpSwap and Meteora DAMM v2), and only pools that pass the megafilter thresholds or are
-  pinned in `config/pinned.json`. Other pools of a token are not watched, so an empty answer is not a clean bill.
-- Scheduled every 15 minutes, not real-time. In the 08:07 run, alerts were committed 77 to 968 seconds after
+- Two DEXes only (PumpSwap and Meteora DAMM v2), and only pools that pass the megafilter thresholds, have an
+  open case, or are pinned in `config/pinned.json`. Other pools of a token are not watched, so an empty answer is
+  not a clean bill.
+- Removal events under $2,000 `volume_in_usd` (CoinGecko's figure) are never fetched (policy
+  `scope.minEventVolumeUsd`), so small removals never become alerts.
+- Scheduled every 15 minutes, not real-time. The 20 live alerts so far were committed 68 to 968 seconds after
   the removal's block time.
-- Public Solana RPC rate limits: the 07:37 run got six 429s on `getTransaction`; those removals stay PENDING and
-  are retried next run.
-- 150 CoinGecko calls per run. When the budget runs out, adds, context rows and aftermath records are deferred,
-  and the run file lists what was skipped.
+- The schedule depends on one self-renewing GitHub Actions job (see Schedule): if it stops, nothing restarts it
+  automatically.
+- Public Solana RPC rate limits: in the 07:37 run, six 429s on `getTransaction` left 3 removals PENDING; the
+  08:07 run retried and verified all 3.
+- 150 CoinGecko calls per run: context rows that do not fit are dropped, and the deferred add-event checks
+  (rule R5) have grown every run (34 pools at 07:37, 68 at 09:37).
+- Memo anchors: until the agent wallet is funded, runs that age out of the 16-run retry queue never get their
+  own memo.
 - A removal of liquidity is not proof of wrongdoing. Creators remove liquidity for ordinary reasons too.
 
 ## Built during Long Tail

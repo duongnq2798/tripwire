@@ -2,7 +2,8 @@
 # itself: it waits for each slot (:07, :22, :37, :52 UTC), dispatches agent.yml with source=ticker, dispatches
 # the watchdog once an hour, and after about 5h20m hands over to a fresh copy of itself.
 # A workflow_dispatch sent with GITHUB_TOKEN does start a new run (GitHub's documented exception).
-# The cron below only restarts the chain if it ever breaks; the concurrency group keeps one ticker running.
+# The cron below is meant to restart the chain if it breaks, but GitHub has not fired it for this repo so far;
+# the concurrency group keeps one ticker running.
 name: ticker
 
 on:
@@ -47,5 +48,13 @@ jobs:
               gh workflow run watchdog.yml --repo "$REPO" --ref main || echo "watchdog dispatch failed"
             fi
           done
+          # The handover is the one step nothing else retries (the cron below has not fired for this repo), so
+          # a failed dispatch is retried before this run gives up.
           echo "handing over to a new ticker run"
-          gh workflow run ticker.yml --repo "$REPO" --ref main
+          for i in 1 2 3 4 5; do
+            if gh workflow run ticker.yml --repo "$REPO" --ref main; then exit 0; fi
+            echo "handover dispatch failed (attempt $i); retrying"
+            sleep $(( i * 30 ))
+          done
+          echo "could not dispatch the next ticker after 5 attempts"
+          exit 1

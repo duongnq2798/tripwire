@@ -1,3 +1,9 @@
+# Packages whose install scripts pnpm 10 does not run. None is needed: esbuild ships its binary as an optional
+# platform package, and bufferutil / utf-8-validate are optional speedups for the ws client (pure-JS fallback).
+# Listing them here keeps `pnpm i` from printing the "Ignored build scripts" warning.
 ignoredBuiltDependencies:
+  - bufferutil
+  - esbuild
   - sharp
   - unrs-resolver
+  - utf-8-validate

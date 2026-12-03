@@ -41,6 +41,11 @@ async function ruleCounts(): Promise<{ total: Receipt; byRule: Record<RuleId, Re
   }
 }
 
+// Navigations into this page wait for the server. Its cached render has a 60 s stale time, which Next keeps
+// out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
+// in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
+export const instant = false;
+
 export default async function PolicyPage() {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });

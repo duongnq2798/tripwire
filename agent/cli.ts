@@ -135,7 +135,7 @@ async function cmdOnce(flags: Set<string>): Promise<number> {
         anchorRpc: !fixtures && cfg.agentKeypair ? new SolanaRpcClient({ url: cfg.solanaRpcUrl }) : null,
         log,
       });
-      log(`publish: feed ${p.feedItems}; outbox sent ${p.outbox.sent.length}; anchor ${p.anchor.map((a) => `${a.slot}:${a.status}`).join(", ") || "none"}`);
+      log(`publish: feed ${p.feedItems}; outbox delivered ${p.outbox.sent.length}; anchor ${p.anchor.map((a) => `${a.slot}:${a.status}`).join(", ") || "none"}`);
     } catch (e) {
       console.error(`publish failed (run ${slot} is kept as written): ${(e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/g, "<url>")}`);
       return 1;
@@ -158,7 +158,7 @@ async function cmdPublish(flags: Set<string>): Promise<number> {
     anchorRpc: !fixtures && cfg.agentKeypair ? new SolanaRpcClient({ url: cfg.solanaRpcUrl }) : null,
     log,
   });
-  log(`publish: feed ${p.feedItems}; outbox sent ${p.outbox.sent.length}, retrying ${p.outbox.retrying.length}, failed ${p.outbox.failed.length}; anchor ${p.anchor.map((a) => `${a.slot}:${a.status}`).join(", ") || "none"}`);
+  log(`publish: feed ${p.feedItems}; outbox delivered ${p.outbox.sent.length}, retrying ${p.outbox.retrying.length}, failed ${p.outbox.failed.length}; anchor ${p.anchor.map((a) => `${a.slot}:${a.status}`).join(", ") || "none"}`);
   const head = store.readChainHead();
   if (head) ghOutput({ slot: head.slot, anchor: head.anchorStatus });
   return 0;

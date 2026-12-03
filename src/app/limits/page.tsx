@@ -66,6 +66,11 @@ const ANCHOR_TITLE: Record<string, string> = {
   "not-configured": "Solana anchoring has not started",
 };
 
+// Navigations into this page wait for the server. Its cached render has a 60 s stale time, which Next keeps
+// out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
+// in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
+export const instant = false;
+
 export default async function LimitsPage() {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
@@ -183,9 +188,9 @@ export default async function LimitsPage() {
               alert is tied to it only through the run record (by id and its decision), not by the alert&rsquo;s own hash.
             </>
           ) : d?.anchor === "pending" ? (
-            <>The last run&rsquo;s memo has not landed yet; it is retried on the next run, and nothing on this site calls that run anchored until it does.</>
+            <>The last run&rsquo;s memo has not landed yet. Each run retries its own memo and up to 3 older ones from a queue that keeps the 16 newest unanchored runs (about 4 hours); a run that leaves the queue unanchored gets no memo of its own and is covered only through the hash chain of a later anchored run. Nothing on this site calls a run anchored until its memo lands.</>
           ) : d?.anchor === "failed" ? (
-            <>The last run&rsquo;s memo could not be sent; the run page shows the error, it is retried on the next run, and nothing on this site calls that run anchored.</>
+            <>The last run&rsquo;s memo could not be sent; the run page shows the error. It is retried on later runs while it is among the 16 newest unanchored runs, and nothing on this site calls that run anchored.</>
           ) : (
             <>That wallet is not funded yet, so no memo has been sent: runs read &ldquo;anchoring not configured&rdquo;, and nothing on this site calls them anchored.</>
           )}
