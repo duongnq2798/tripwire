@@ -21,25 +21,25 @@ AI Agents track, Long Tail (CoinGecko API x Superteam). Built from 3 Dec 2026. D
 | Agent wallet (signs the Memo anchors) | [9XgK...MEK on Solscan](https://solscan.io/account/9XgKnggGTLT6hySFdJk9ZW9aHdbaQd9PNWevL75nBMEK) |
 | Feeds | [/feed.json](https://tripwire-sol.vercel.app/feed.json) (JSON Feed), [/feed.xml](https://tripwire-sol.vercel.app/feed.xml) (RSS) |
 
-Status on 4 Dec 2026, run of 13:22 UTC (a snapshot from the `data` branch's `index/runs.json` and
+Status on 4 Dec 2026, run of 18:22 UTC (a snapshot from the `data` branch's `index/runs.json` and
 `index/alerts.json`; `/runs` is current):
 
-- 120 runs since the first at 04:52 UTC on 3 Dec. Two were started by hand (04:52 and 07:37 on 3 Dec); the
-  other 118 were dispatched by the ticker workflow that keeps the 15-minute schedule (see Schedule below).
-- Of the 131 scheduled slots from 04:52 on 3 Dec to 13:22 on 4 Dec, 11 were missed, all on the morning of
+- 140 runs since the first at 04:52 UTC on 3 Dec. Two were started by hand (04:52 and 07:37 on 3 Dec); the
+  other 138 were dispatched by the ticker workflow that keeps the 15-minute schedule (see Schedule below).
+- Of the 151 scheduled slots from 04:52 on 3 Dec to 18:22 on 4 Dec, 11 were missed, all on the morning of
   3 Dec: 05:07 to 07:22, before the ticker existed, and 07:52, the slot that passed while it was starting.
   None has been missed since 08:07 on 3 Dec.
-- 88 runs OK and 32 DEGRADED. 31 of the 32 skipped pools at the 150-call CoinGecko cap and rolled them over to
-  the next run (3 Dec, 08:52 to 22:52); 07:37 on 3 Dec had 3 verifications PENDING after Solana RPC 429s. All
-  54 runs on 4 Dec are OK.
-- 370 alerts (342 CRITICAL, 8 WARNING, 20 NOTICE; 302 on PumpSwap, 68 on Meteora DAMM v2; 4 DISPUTED). 129
-  are backfilled (the removal happened in the 24 hours before its pool was first scanned); the other 241 were
-  caught on a scheduled check, committed 45 to 1,812 seconds after the removal's block time (median 630 s).
-- Every run since 00:22 UTC on 4 Dec, 53 of 53, is anchored: its hash is in a Memo transaction signed by the
+- 106 runs OK and 34 DEGRADED. 33 of the 34 skipped pools at the 150-call CoinGecko cap and rolled them over to
+  the next run (31 on 3 Dec, 08:52 to 22:52; 14:37 and 15:52 on 4 Dec, 1 and 3 pools); 07:37 on 3 Dec had 3
+  verifications PENDING after Solana RPC 429s. 72 of the 74 runs on 4 Dec are OK.
+- 437 alerts (405 CRITICAL, 9 WARNING, 23 NOTICE; 357 on PumpSwap, 80 on Meteora DAMM v2; 7 DISPUTED). 142
+  are backfilled (the removal happened in the 24 hours before its pool was first scanned); the other 295 were
+  caught on a scheduled check, committed 43 to 1,812 seconds after the removal's block time (median 632 s).
+- Every run since 00:22 UTC on 4 Dec, 73 of 73, is anchored: its hash is in a Memo transaction signed by the
   agent wallet (the first: [5rF1FZ41...](https://solscan.io/tx/5rF1FZ41ZfQ4foxJGxRzffshMKWDca9kFLwzw3KRSeaegkPs1gjnd5ivfcu6bgNPmgMEmuj8LeHvKBBd9DhdwMC5)).
   The 66 runs before it read "anchor pending" (the wallet was not funded yet) and 04:52 on 3 Dec reads "not
   configured"; they are covered through the `prevHash` chain of the anchored runs.
-- The last run watched 403 pools: it read 110 from CoinGecko, and 293 kept-on-watch pools were skipped because
+- The last run watched 458 pools: it read 110 from CoinGecko, and 348 kept-on-watch pools were skipped because
   their Solana vault balances matched an earlier confirmed reading.
 
 | Home | Alert, receipt open |
@@ -75,16 +75,18 @@ One cycle (`agent/run.ts`), dispatched at :07, :22, :37 and :52 UTC:
    `data` branch. A second phase writes the feeds, flushes the outbox (feed always; Discord and Telegram when
    configured, which the live deployment is not) and tries the Memo anchor.
 
-**Schedule.** `.github/workflows/agent.yml` runs one cycle. GitHub's own cron did not fire for this repo (no
-scheduled event has started any of its workflows), so `.github/workflows/ticker.yml` keeps the schedule: one
+**Schedule.** `.github/workflows/agent.yml` runs one cycle. GitHub's own cron is not dependable for this repo (it
+started nothing on 3 Dec, and only four runs on 4 Dec, listed below), so `.github/workflows/ticker.yml` keeps the schedule: one
 long-running job waits for each slot, dispatches `agent.yml`, dispatches `watchdog.yml` at :37, and after about
 5h20m dispatches a fresh copy of itself (up to 5 attempts). What this does not cover, stated plainly:
 
-- The first handover is due around 13:12 UTC on 3 Dec and had not happened at the time of this snapshot.
+- The ticker has handed itself over six times (13:07, 18:22 and 23:37 UTC on 3 Dec; 04:52, 10:07 and 15:22 UTC
+  on 4 Dec). The first copy was started by hand at 07:52 UTC on 3 Dec.
 - The backups that would restart a broken chain also depend on GitHub cron: `ticker.yml` has a 3-hourly cron
-  and `watchdog.yml` an hourly one, and neither has fired so far. The watchdog has run only when the ticker
-  dispatched it. So if the ticker stops, nothing restarts it and no watchdog issue opens until someone runs
-  `gh workflow run ticker.yml`. The site still shows every missed slot on `/runs`.
+  and `watchdog.yml` an hourly one. Up to 18:30 UTC on 4 Dec, that cron started `ticker.yml` twice (06:57 and
+  17:52 UTC on 4 Dec; both found a ticker already running and stood down) and `watchdog.yml` twice (06:19 and
+  15:20 UTC on 4 Dec); every other watchdog run was dispatched by the ticker. So if the ticker stops, a restart
+  may come hours later or not at all, until someone runs `gh workflow run ticker.yml`. The site still shows every missed slot on `/runs`.
 - `watchdog.yml` opens a GitHub issue when the last healthy run is older than 45 minutes or 8 runs in a row are
   DEGRADED, and closes it when runs resume.
 
@@ -273,14 +275,15 @@ Full list: [/limits](https://tripwire-sol.vercel.app/limits).
   not a clean bill.
 - Removal events under $2,000 `volume_in_usd` (CoinGecko's figure) are never fetched (policy
   `scope.minEventVolumeUsd`), so small removals never become alerts.
-- Scheduled every 15 minutes, not real-time. The 241 alerts caught on a scheduled check up to 13:22 UTC on 4 Dec
-  were committed 45 to 1,812 seconds after the removal's block time (median 630 s).
-- The schedule depends on one self-renewing GitHub Actions job (see Schedule): if it stops, nothing restarts it
-  automatically.
+- Scheduled every 15 minutes, not real-time. The 295 alerts caught on a scheduled check up to 18:22 UTC on 4 Dec
+  were committed 43 to 1,812 seconds after the removal's block time (median 632 s); the 142 backfilled ones
+  can be up to a day older.
+- The schedule depends on one self-renewing GitHub Actions job (see Schedule): if it stops, GitHub's cron
+  backup may restart it hours later or not at all.
 - Public Solana RPC rate limits: in the 07:37 run, six 429s on `getTransaction` left 3 removals PENDING; the
   08:07 run retried and verified all 3.
 - 150 CoinGecko calls per run: context rows that do not fit are dropped, and pools that do not fit roll over to
-  the next run (31 runs on 3 Dec did that). The deferred add-event checks (rule R5) grew to 68 pools by 09:37 on
+  the next run (31 runs on 3 Dec and 2 on 4 Dec did that). The deferred add-event checks (rule R5) grew to 68 pools by 09:37 on
   3 Dec; with the later gates that skip pools whose vaults have not changed, the 13:22 run on 4 Dec deferred 1.
 - Memo anchors: a run whose memo does not land within the 16-run retry queue (about 4 hours) never gets its own
   memo. The 67 runs before the wallet was funded have none.
