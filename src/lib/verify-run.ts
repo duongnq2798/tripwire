@@ -24,7 +24,12 @@ import type { RunFile, SlotId } from "../../agent/types";
 import { runRefOf } from "./run-slot";
 import { AGENT_WALLET } from "./site";
 
-export const PUBLIC_SOLANA_RPC = "https://api.mainnet-beta.solana.com";
+/**
+ * Public Solana RPCs the browser asks for the memo transaction, in order; the first that returns it is used.
+ * api.mainnet-beta.solana.com answers HTTP 403 to any request with a browser Origin header (checked 4 Dec 2026),
+ * so an RPC that accepts browser calls (CORS, no key) comes first. No key is ever sent from the browser.
+ */
+export const PUBLIC_SOLANA_RPCS: readonly string[] = ["https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"];
 /** The deprecated v1 Memo program also writes memos; accepted when reading, never used by the agent. */
 const MEMO_PROGRAM_V1 = "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo";
 
@@ -193,7 +198,7 @@ export async function verifyRun(o: VerifyRunOptions): Promise<RunVerifySnapshot>
   } else {
     emit("memo", "Fetching the memo transaction from Solana");
     s.memo = { sig: run.memoSig, expected: expectedMemo, found: null, signer: null, blockTime: null };
-    const m = await checkMemo(f, o.rpcUrl ?? PUBLIC_SOLANA_RPC, run.memoSig, expectedMemo);
+    const m = await checkMemo(f, o.rpcUrl ?? PUBLIC_SOLANA_RPCS, run.memoSig, expectedMemo);
     if (m.found !== undefined) s.memo = { sig: run.memoSig, expected: expectedMemo, found: m.found, signer: m.signer, blockTime: m.blockTime };
     memoState = m.state;
     step("memo").detail = m.detail;
@@ -319,26 +324,55 @@ export interface MemoCheck {
  * Reads the memo transaction from Solana (getTransaction, jsonParsed) and compares its memo text with `expected`,
  * its fee payer with the agent wallet, and meta.err with null.
  */
-export async function checkMemo(f: typeof fetch, rpcUrl: string, memoSig: string, expected: string): Promise<MemoCheck> {
-  try {
-    const tx = await getTransaction(f, rpcUrl, memoSig);
-    if (!tx) return { state: "unchecked", detail: `the RPC did not return transaction ${memoSig} (not found or not confirmed yet)`, signer: null, blockTime: null };
-    const found = memoText(tx);
-    const signer = feePayer(tx);
-    const problems: string[] = [];
-    if (found !== expected) problems.push(found === null ? "no memo instruction in the transaction" : `memo says "${found}"`);
-    if (signer !== AGENT_WALLET) problems.push(`signed by ${signer ?? "unknown"}, not the agent wallet`);
-    if (tx.meta?.err) problems.push("the transaction failed on chain");
-    return {
-      state: problems.length ? "fail" : "ok",
-      detail: problems.length ? problems.join("; ") : `memo "${found}" signed by the agent wallet`,
-      found,
-      signer,
-      blockTime: tx.blockTime ?? null,
-    };
-  } catch (e) {
-    return { state: "unchecked", detail: `could not reach the Solana RPC: ${(e as Error).message}`, signer: null, blockTime: null };
+export async function checkMemo(f: typeof fetch, rpcUrls: string | readonly string[], memoSig: string, expected: string): Promise<MemoCheck> {
+  const urls = typeof rpcUrls === "string" ? [rpcUrls] : rpcUrls;
+  const misses: string[] = [];
+  let notFound = 0;
+  for (const url of urls) {
+    let tx: ParsedTx | null;
+    try {
+      tx = await getTransaction(f, url, memoSig);
+    } catch (e) {
+      misses.push(`${hostOf(url)}: ${(e as Error).message}`);
+      continue;
+    }
+    if (!tx) {
+      notFound++;
+      misses.push(`${hostOf(url)}: not found`);
+      continue;
+    }
+    return compareMemo(tx, expected, hostOf(url));
   }
+  const detail =
+    notFound === urls.length
+      ? `the RPC did not return transaction ${memoSig} (not found or not confirmed yet)`
+      : `could not reach the Solana RPC (${misses.join("; ")})`;
+  return { state: "unchecked", detail, signer: null, blockTime: null };
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+/** Compares a fetched memo transaction with the expected memo, the agent wallet and success. */
+function compareMemo(tx: ParsedTx, expected: string, host: string): MemoCheck {
+  const found = memoText(tx);
+  const signer = feePayer(tx);
+  const problems: string[] = [];
+  if (found !== expected) problems.push(found === null ? "no memo instruction in the transaction" : `memo says "${found}"`);
+  if (signer !== AGENT_WALLET) problems.push(`signed by ${signer ?? "unknown"}, not the agent wallet`);
+  if (tx.meta?.err) problems.push("the transaction failed on chain");
+  return {
+    state: problems.length ? "fail" : "ok",
+    detail: `${problems.length ? problems.join("; ") : `memo "${found}" signed by the agent wallet`} (read from ${host})`,
+    found,
+    signer,
+    blockTime: tx.blockTime ?? null,
+  };
 }
 
 /* ---------------- Solana RPC (getTransaction, jsonParsed) ---------------- */

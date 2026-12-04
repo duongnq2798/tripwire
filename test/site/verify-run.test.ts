@@ -14,7 +14,7 @@ import { anchorMemo, runHashPreimage } from "../../agent/act/canonical";
 import { runHash } from "../../agent/act/store";
 import { sha256Hex as nodeSha256Hex } from "../../agent/lib/http";
 import type { RunFile } from "../../agent/types";
-import { browserRunHash, memoText, verifyRun, type RunVerifySnapshot } from "../../src/lib/verify-run";
+import { PUBLIC_SOLANA_RPCS, browserRunHash, checkMemo, memoText, verifyRun, type RunVerifySnapshot } from "../../src/lib/verify-run";
 import { parseSlotParam, pointer, runHref, slotParam } from "../../src/lib/run-slot";
 import { AGENT_WALLET } from "../../src/lib/site";
 import { syntheticRun } from "../act/helpers";
@@ -204,6 +204,61 @@ describe("verifyRun", () => {
     const s = await verifyRun({ base: BASE, slot: "2026-12-03T03:52", rpcUrl: RPC, fetchImpl: fakeFetch(files) });
     expect(s.steps.find((x) => x.id === "memo")!.state).toBe("unchecked");
     expect(s.phase).toBe("partial");
+  });
+
+  /* 4 Dec 2026: api.mainnet-beta.solana.com answers HTTP 403 to any request carrying a browser Origin header, so
+     the browser tries public RPCs that allow browser calls first and says which one answered. */
+  it("memo: falls back to the next public RPC when one refuses, and names the RPC that answered", async () => {
+    const { files, rpc } = anchored();
+    const A = "https://refuses.example";
+    const B = "https://answers.example";
+    const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === A) return new Response("forbidden", { status: 403 });
+      if (url === B) return Response.json(rpc(JSON.parse(String(init?.body))));
+      return fakeFetch(files)(input, init);
+    }) as typeof fetch;
+    const memoSig = "5".repeat(88);
+    const expected = JSON.parse(files["runs/2026-12-03/0352.json"]).anchor.memo as string;
+    const m = await checkMemo(f, [A, B], memoSig, expected);
+    expect(m.state).toBe("ok");
+    expect(m.detail).toMatch(/answers\.example/);
+  });
+
+  it("memo: when every public RPC fails it is 'unchecked' and lists each reason", async () => {
+    const f = (async (input: RequestInfo | URL) =>
+      String(input).includes("one") ? new Response("forbidden", { status: 403 }) : Response.json({ jsonrpc: "2.0", id: 1, error: { message: "rate limited" } })) as typeof fetch;
+    const m = await checkMemo(f, ["https://one.example", "https://two.example"], "5".repeat(88), "x");
+    expect(m.state).toBe("unchecked");
+    expect(m.detail).toMatch(/one\.example: HTTP 403/);
+    expect(m.detail).toMatch(/two\.example: rate limited/);
+  });
+
+  it("memo: a transaction one RPC has not indexed yet is asked of the next", async () => {
+    const { rpc } = anchored();
+    const f = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes("behind") ? Response.json({ jsonrpc: "2.0", id: 1, result: null }) : Response.json(rpc(JSON.parse(String(init?.body))))) as typeof fetch;
+    const base = syntheticRun("2026-12-03T03:52", null);
+    const m = await checkMemo(f, ["https://behind.example", "https://ahead.example"], "5".repeat(88), anchorMemo(base.slot, base.hash, 0));
+    expect(m.state).toBe("ok");
+  });
+
+  it("by default the browser asks an RPC that accepts browser calls before api.mainnet-beta.solana.com", async () => {
+    expect(PUBLIC_SOLANA_RPCS[0]).toBe("https://solana-rpc.publicnode.com");
+    expect(PUBLIC_SOLANA_RPCS).toContain("https://api.mainnet-beta.solana.com");
+    const { files, rpc } = anchored();
+    const asked: string[] = [];
+    const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (PUBLIC_SOLANA_RPCS.includes(url)) {
+        asked.push(url);
+        return Response.json(rpc(JSON.parse(String(init?.body))));
+      }
+      return fakeFetch(files)(input, init);
+    }) as typeof fetch;
+    const s = await verifyRun({ base: BASE, slot: "2026-12-03T03:52", fetchImpl: f });
+    expect(asked).toEqual([PUBLIC_SOLANA_RPCS[0]]);
+    expect(s.phase).toBe("match");
   });
 
   it("memoText reads the Memo program log line when the instruction is not parsed", () => {

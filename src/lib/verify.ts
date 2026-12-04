@@ -25,7 +25,7 @@
  */
 import { alertHashPreimage, anchorMemo, canonicalJson, runHashPreimage } from "../../agent/act/canonical";
 import type { AlertFile, EvidenceRow, Finding, RunFile, StoredBody } from "../../agent/types";
-import { checkMemo, PUBLIC_SOLANA_RPC } from "./verify-run";
+import { checkMemo, PUBLIC_SOLANA_RPCS } from "./verify-run";
 import { utcDateTime } from "./time";
 
 export type VerifyPhase = "idle" | "fetching" | "hashing" | "comparing" | "match" | "partial" | "mismatch" | "unreachable";
@@ -354,7 +354,7 @@ export async function verifyAlert(base: string, alertId: string, onPhase: (p: Ve
   let anchorOk: boolean | null = null;
   if (run.memoSig) {
     onPhase("comparing", "Reading the run's memo from Solana");
-    const m = await checkMemo(f, opts.rpcUrl ?? PUBLIC_SOLANA_RPC, run.memoSig, anchorMemo(run.slot, runHash, run.alerts.length));
+    const m = await checkMemo(f, opts.rpcUrl ?? PUBLIC_SOLANA_RPCS, run.memoSig, anchorMemo(run.slot, runHash, run.alerts.length));
     anchorOk = m.state === "ok" ? true : m.state === "fail" ? false : null;
     checks.push({ id: "anchor", label: "Solana anchor", ok: anchorOk, detail: `memo ${run.memoSig}: ${m.detail}` });
   } else {

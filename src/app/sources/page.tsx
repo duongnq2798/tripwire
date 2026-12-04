@@ -13,6 +13,7 @@ import { computed, fromEvidence, fromRecord, requestLine, type Receipt } from "@
 import { ANCHOR_DONE, ANCHOR_NOT_YET } from "@/lib/anchor-copy";
 import { ATTRIBUTION, ATTRIBUTION_URL } from "@/lib/site";
 import { utcDateTime } from "@/lib/time";
+import { PUBLIC_SOLANA_RPCS } from "@/lib/verify-run";
 import { GlossaryTerm } from "@/components/glossary-term";
 
 export const metadata: Metadata = {
@@ -271,6 +272,14 @@ export default async function SourcesPage() {
         </h2>
         <p className="mt-2 max-w-measure text-small text-muted">
           The agent commits these to the <span className="ledger">data</span> branch of the public repository. The site reads them from GitHub; Verify fetches them into your browser and hashes them with WebCrypto.
+          To compare a run&rsquo;s Solana memo, Verify asks a free public Solana server from your browser, in this order:{" "}
+          {PUBLIC_SOLANA_RPCS.map((u, i) => (
+            <span key={u}>
+              {i ? ", then " : ""}
+              <span className="ledger">{new URL(u).host}</span>
+            </span>
+          ))}
+          . No key is sent, and the result names the server that answered.
         </p>
         <dl className="mt-6 grid gap-px overflow-hidden rounded-md border border-line bg-line">
           {RECORDS.map((r) => (
