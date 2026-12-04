@@ -14,6 +14,7 @@ AI Agents track, Long Tail (CoinGecko API x Superteam). Built from 3 Dec 2026. D
 | What | Link |
 |---|---|
 | Site | https://tripwire-sol.vercel.app |
+| Demo video (2:50, with voice-over, recorded on the live site on 4 Dec 2026) | https://youtu.be/cqVyIscHXlw |
 | A live alert (QOOMER / SOL, >99.9% of the SOL side removed in one tx, alert committed 68 s after the block) | [/alert/2qb1nj3g...](https://tripwire-sol.vercel.app/alert/2qb1nj3gtD8qmMA3kA1gZo9KhhJtv1bLYj44NYGoSL9BW1XCnuhZXffA6XMbqdWpqWkA7LwbE5YQ82feBkkMjypJ) |
 | Every scheduled slot, missed ones included | https://tripwire-sol.vercel.app/runs |
 | The agent's output (runs, alerts, evidence, state) | [`data` branch](https://github.com/duongnq2798/tripwire/tree/data) |
