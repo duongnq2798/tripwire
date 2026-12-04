@@ -335,6 +335,155 @@
     }
   }
 
+  /*
+   * The newest catch's line on first view (src/components/trip-draw.tsx; timings mirrored in src/lib/motion.ts
+   * TRIP_DRAW). Without JavaScript or with reduced motion nothing here applies and the recorded line is simply
+   * there. The inline start script sets data-draw="wait" (below the fold) or "play"; every keyframe ends on the
+   * server-rendered geometry (transform: none), so the drawing lands exactly where it was laid out.
+   */
+  @keyframes trip-reveal {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes trip-reveal-inner {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes trip-fall {
+    from {
+      transform: translateY(var(--trip-lift, 0));
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes trip-kink {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes trip-appear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes trip-flag {
+    from {
+      opacity: 0;
+      transform: translateY(3px) scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes trip-settle {
+    from {
+      opacity: 0.35;
+      transform: translateY(0.3em);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* The wire twangs once as it trips (alarm = a brief tremble). */
+  @keyframes trip-tremble {
+    0%,
+    100% {
+      transform: none;
+    }
+    33% {
+      transform: translateY(-2px);
+    }
+    66% {
+      transform: translateY(1px);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-draw="wait"] .trip-reveal {
+      transform: translateX(-100%);
+    }
+    [data-draw="wait"] .trip-reveal-inner {
+      transform: translateX(100%);
+    }
+    [data-draw="wait"] .trip-flag,
+    [data-draw="wait"] .trip-cap {
+      opacity: 0;
+    }
+    /* 1. The line runs in, taut, from the left (the part after the removal is lifted to level 1). */
+    [data-draw="play"] .trip-reveal {
+      animation: trip-reveal var(--dur-slow) var(--ease-in-out) both;
+    }
+    [data-draw="play"] .trip-reveal-inner {
+      animation: trip-reveal-inner var(--dur-slow) var(--ease-in-out) both;
+    }
+    /* 2. The moment it arrives, it trips: the rest of the line drops to the share left, the kink opens with it,
+          the wire twangs once, the flag appears at the removal and the end cap lands with the line. */
+    [data-draw="play"] .trip-fall {
+      animation: trip-fall var(--dur-slow) var(--ease-out) var(--dur-slow) both;
+    }
+    [data-draw="play"] .trip-kink {
+      animation: trip-kink var(--dur-slow) var(--ease-out) var(--dur-slow) both;
+    }
+    [data-draw="play"] .trip-tremble {
+      animation: trip-tremble var(--dur-quick) var(--ease-in-out) var(--dur-slow) 1;
+    }
+    [data-draw="play"] .trip-flag {
+      animation: trip-flag var(--dur-base) var(--ease-out) var(--dur-slow) both;
+      transform-origin: 50% 100%;
+    }
+    [data-draw="play"] .trip-cap {
+      animation: trip-appear var(--dur-quick) var(--ease-out) var(--dur-slow) both;
+    }
+    /* 3. The dollar headline settles as the line trips (only when the drawing plays on load, in view). It is never
+          blank: it waits at 35% opacity. */
+    [data-draw="wait"][data-draw-from="load"] .trip-settle {
+      opacity: 0.35;
+      transform: translateY(0.3em);
+    }
+    [data-draw="play"][data-draw-from="load"] .trip-settle {
+      animation: trip-settle var(--dur-slow) var(--ease-out) var(--dur-slow) both;
+    }
+  }
+
+  /*
+   * The checks strip (src/components/home/check-ticker.tsx): a newer check slides in from the left (the others
+   * move over by one cell, FLIP in script), and a check that changes state (due → OK) crossfades in place.
+   */
+  @keyframes tick-enter {
+    from {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tick-enter {
+      animation: tick-enter var(--dur-slow) var(--ease-out) both;
+    }
+    .tick-change {
+      animation: trip-appear var(--dur-base) var(--ease-out) both;
+    }
+  }
+
   /* Accessible visually hidden text. */
   .sr-only-text {
     position: absolute;
@@ -408,5 +557,10 @@
   }
   .press:active {
     transform: none;
+  }
+  /* A new or changed check in the strip: a 120 ms crossfade, no travel. */
+  .tick-enter,
+  .tick-change {
+    animation: trip-appear var(--dur-reduced) linear both;
   }
 }

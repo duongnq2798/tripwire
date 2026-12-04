@@ -184,18 +184,40 @@ Tokens (CSS custom properties in `globals.css`, mirrored in `src/lib/motion.ts`)
 | Token | Value | Means |
 |---|---|---|
 | `--dur-instant` | 90 ms | press feedback (`scale(.98)`) |
-| `--dur-quick` | 160 ms | receipt opens (opacity + 4 px rise from the trigger) |
+| `--dur-quick` | 160 ms | receipt opens (opacity + 4 px rise from the trigger); the wire's twang at the trip |
 | `--dur-base` | 240 ms | mismatch tremble (once) |
-| `--dur-slow` | 420 ms | Verify wipe: dashed line becomes solid, left → right |
+| `--dur-slow` | 420 ms | Verify wipe: dashed line becomes solid, left → right; the newest catch's line running in, then the trip (the line drops); a new check slides in |
 | `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | entrances, the wipe |
-| `--ease-in-out` | `cubic-bezier(0.37, 0, 0.63, 1)` | — (reserved) |
+| `--ease-in-out` | `cubic-bezier(0.37, 0, 0.63, 1)` | the newest catch's line running in (an even pace, so it reads as a line running, not a pop); the twang |
 
 - Only `transform` and `opacity` animate. The wipe is two opposed `translateX` layers (outer reveals, inner
   counter-moves), so the stroke never rescales. SVG strokes use `vector-effect: non-scaling-stroke`.
-- Every motion means a state: wipe = verified by you; tremble = mismatch; rise = a receipt opened. Nothing loops,
-  nothing pulses, nothing animates on page load (the first paint is the final layout).
+- Every motion means a state: wipe = verified by you; tremble = mismatch; rise = a receipt opened; the trip = money
+  left this pot; the twang = the wire was tripped; a tile sliding in = a newer check was recorded. Nothing loops, nothing pulses. The first paint is
+  the final layout: the server renders the final geometry and motion only animates *from* a start transform to it.
+- **The signature moment on `/` (first view, once).** The newest catch's line (`src/components/trip-draw.tsx`,
+  2.5 px, dashes "9 5": heavier than the static recorded line, still clearly dashed) runs in taut from the left
+  (420 ms, in-out-sine), and the moment it arrives it trips: the part after the removal drops to the share of the
+  pot that was left (420 ms, out-expo, the kink opens with it), the wire twangs once (160 ms, 2 px), the severity
+  flag appears at the removal and the end cap lands with the line. Over at 840 ms. When the line was in view on
+  load, the dollar headline settles with the trip from 35% opacity (never blank). The pieces are `stepGeometry` cut
+  where it moves (`tripDrawPlan`, tested to give the same points and to land on the recorded level); a disputed
+  line is drawn static so its ghost step stays. An inline script (under 1 kB) runs before first paint: it sets the
+  dash phase of each cut piece and rounds the lift to whole pixels, then, in view, paints the start pose and plays
+  from the next frames; below the fold, holds the start pose and plays when 60% of the line scrolls into view
+  (phones); reduced motion, nothing moves. CSS does the rest, so clicks and Verify are never blocked.
+- **The checks strip on `/`** (`src/components/home/check-ticker.tsx`, `src/lib/check-strip.ts`): the six latest
+  scheduled slots with the heartbeat's states (a late start says "late"), and "next scheduled hh:mm · in mm:ss";
+  phones show the two newest in one line. Each tile is one tab stop: its slot links to the run page, where every
+  number has its receipt and the memo transaction its link. After a slot passes with no run on the page, the
+  browser reads `chain/head.json` at most once a minute (visible tab only) and the head's run file (or the run
+  index when more than one slot may be new); a slot is shown as missed only when the data was read 30 minutes or
+  more after it, and a due slot older than 15 minutes says "not on this page yet" instead of "may start late". A
+  newer check recorded while the reader is here slides in from the left (FLIP, transform only); a check that
+  changes state (due → OK) crossfades in place. A page older than a slot (a cached copy) looks at once on load and
+  catches up quietly (at most 2 s, no motion), so it never competes with the line. The countdown is text only.
 - `prefers-reduced-motion: reduce`: every transition becomes a 120 ms opacity crossfade; no tremble, no wipe
-  travel; the colour and the words still change.
+  travel, no draw (the line is simply there), no tile travel; the colour and the words still change.
 - Frequency gate: receipts open often, so their motion is 160 ms and exit is instant.
 
 ## 7. Layout

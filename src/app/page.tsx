@@ -6,12 +6,15 @@ import type { AlertFile, RunFile } from "../../agent/types";
 import { Sig } from "@/components/address";
 import { GlossaryTerm } from "@/components/glossary-term";
 import { HeartbeatStrip } from "@/components/heartbeat";
+import { CheckTicker } from "@/components/home/check-ticker";
 import { PotsChart, type PotLabel, type PotLine } from "@/components/home/pots-chart";
 import { ArrowRight, CheckMark } from "@/components/icons";
 import { Num } from "@/components/receipt";
 import { SeverityBadge } from "@/components/severity-badge";
 import { BigNumber, FactChips, NotProof, RelativeTime, StoryStrip, coinName } from "@/components/story";
 import { Tripline } from "@/components/tripline";
+import { tripDrawPlan } from "@/components/tripline-geometry";
+import { TripDrawStart, TriplineDraw } from "@/components/trip-draw";
 import { UntrustedText } from "@/components/untrusted-text";
 import { VerifyTripline } from "@/components/verify-tripline";
 import { alertView, DEX_LABEL, type AlertView } from "@/lib/alert-view";
@@ -26,6 +29,7 @@ import { runHref } from "@/lib/run-slot";
 import { countOf, plural } from "@/lib/text";
 import { AnchorSentence } from "@/components/anchor-sentence";
 import { clock, DEMO, spokenLength } from "@/lib/demo";
+import { runsForStrip, stripRun } from "@/lib/check-strip";
 
 const DAY = 86_400_000;
 /** The feed covers the last 24 hours; with fewer removals than this in that window it shows the newest ones instead. */
@@ -170,7 +174,10 @@ export default async function Home() {
   return (
     <main className="mx-auto w-full max-w-frame px-4 pb-16 sm:px-6">
       {/* 1. Hero: the consequence, then the newest catch as a story, its card with the proof, the neutral sentence, the lookup. */}
-      <section aria-labelledby="hero-title" className="grid gap-x-14 gap-y-8 pt-6 pb-12 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:pt-14">
+      {d.ok ? <Checks d={d} dataBase={dataBase} /> : null}
+
+      <section aria-labelledby="hero-title" className="grid gap-x-14 gap-y-8 pt-6 pb-12 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:pt-12">
+        {/* Phones read: headline, the sentence, the newest catch (its line draws in), then the rest. */}
         <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1">
           <h1 id="hero-title" className="face text-[clamp(1.875rem,1.45rem+1.9vw,3rem)] leading-[1.06] font-bold tracking-[-0.02em] [text-wrap:balance]">
             When the money behind a new <GlossaryTerm id="coin">coin</GlossaryTerm> is pulled out, people holding it are left with almost nothing to sell into.
@@ -200,6 +207,16 @@ export default async function Home() {
               </>
             ) : null}
           </p>
+        </div>
+
+        {d.ok ? (
+          <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-4 lg:row-start-1">
+            <LatestTrip hero={d.hero} nowMs={d.nowMs} dataBase={dataBase} emptiedLabel={d.heroIsNewestEmptied} />
+            {d.hero ? <NotProof className="text-small" /> : null}
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-2 lg:-mt-4">
           <p className="face max-w-measure text-small text-muted [text-wrap:pretty]">
             A <GlossaryTerm id="agent">program that runs on its own</GlossaryTerm>, with no one pressing a button. It watches pots on two Solana{" "}
             <GlossaryTerm id="exchanges">exchanges</GlossaryTerm> (PumpSwap, Meteora), using CoinGecko data. Fixed public rules decide every alert; an{" "}
@@ -216,7 +233,7 @@ export default async function Home() {
         </div>
 
         {d.ok && d.hero ? (
-          <div className="lg:col-start-1 lg:row-start-2">
+          <div className="lg:col-start-1 lg:row-start-3">
             <h2 className="face text-small font-semibold uppercase tracking-[0.08em] text-muted">
               {d.hero.v.alert.backfilled ? "The newest removal on record" : d.heroIsNewestEmptied ? "The newest catch that emptied a pot" : "The newest catch"}, step by step
             </h2>
@@ -224,14 +241,7 @@ export default async function Home() {
           </div>
         ) : null}
 
-        {d.ok ? (
-          <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">
-            <LatestTrip hero={d.hero} nowMs={d.nowMs} dataBase={dataBase} emptiedLabel={d.heroIsNewestEmptied} />
-            {d.hero ? <NotProof className="text-small" /> : null}
-          </div>
-        ) : null}
-
-        <div className="lg:col-start-1 lg:row-start-3">
+        <div className="lg:col-start-1 lg:row-start-4">
           <CheckBox potsWatched={potsWatched} />
         </div>
       </section>
@@ -279,8 +289,16 @@ function LatestTrip({ hero, nowMs, dataBase, emptiedLabel }: { hero: Extract<Loa
   const line = (stroke: "recorded" | "solid" | "mismatch") => (
     <Tripline events={[v.event]} window={w} height={88} stroke={stroke} weight={stroke === "solid" ? 2.5 : 2} className="sm:h-[112px]!" />
   );
+  // On first view the recorded line draws itself: taut from the left, then it trips at the removal (same geometry).
+  const plan = tripDrawPlan([v.event], w, 88);
   return (
-    <article aria-label={v.alert.backfilled ? "Newest removal on record" : emptiedLabel ? "Newest emptied pot" : "Newest catch"} className="rounded-md border border-line-strong bg-surface p-5 sm:p-6">
+    <>
+    <article
+      id="latest-trip"
+      suppressHydrationWarning
+      aria-label={v.alert.backfilled ? "Newest removal on record" : emptiedLabel ? "Newest emptied pot" : "Newest catch"}
+      className="rounded-md border border-line-strong bg-surface p-5 sm:p-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SeverityBadge severity={v.alert.severity} />
         <span className="face text-caption font-semibold uppercase tracking-[0.08em] text-muted">
@@ -288,7 +306,7 @@ function LatestTrip({ hero, nowMs, dataBase, emptiedLabel }: { hero: Extract<Loa
           <RelativeTime r={f.removedAt} nowMs={nowMs} label="Removal time" className="normal-case tracking-normal" />
         </span>
       </div>
-      <BigNumber facts={f} as="h2" className="mt-4 [&>:first-child]:text-[clamp(2rem,1.6rem+1.6vw,2.75rem)] [&>:first-child]:leading-[1.02]" />
+      <BigNumber facts={f} as="h2" className={`mt-4 [&>:first-child]:text-[clamp(2rem,1.6rem+1.6vw,2.75rem)] [&>:first-child]:leading-[1.02] ${plan ? "trip-settle" : ""}`} />
       <p className="face mt-2 text-small text-muted">
         <UntrustedText value={coinName(v.alert)} max={28} className="text-ink" /> on {DEX_LABEL[v.alert.pool.dex]}
       </p>
@@ -298,7 +316,7 @@ function LatestTrip({ hero, nowMs, dataBase, emptiedLabel }: { hero: Extract<Loa
         <VerifyTripline
           dataBase={dataBase}
           alertId={v.id}
-          recorded={line("recorded")}
+          recorded={plan ? <TriplineDraw plan={plan} event={v.event} height={88} className="sm:h-[112px]!" /> : line("recorded")}
           solid={line("solid")}
           mismatchLine={line("mismatch")}
           axis={
@@ -339,7 +357,19 @@ function LatestTrip({ hero, nowMs, dataBase, emptiedLabel }: { hero: Extract<Loa
         </Link>
       </div>
     </article>
+    {plan ? <TripDrawStart targetId="latest-trip" /> : null}
+    </>
   );
+}
+
+/**
+ * The checks strip above the hero: the latest scheduled checks as their run files state them (each slot links to its
+ * run page, where every number has its receipt), and the countdown to the next scheduled slot
+ * (src/components/home/check-ticker.tsx).
+ */
+function Checks({ d, dataBase }: { d: Extract<Loaded, { ok: true }>; dataBase: string }) {
+  const since = d.hb.scheduleStart ?? d.hb.firstSlot;
+  return <CheckTicker dataBase={dataBase} runs={runsForStrip(d.runs.map(stripRun), d.nowMs)} since={since} renderedAtMs={d.nowMs} className="pt-4 sm:pt-6" />;
 }
 
 /** "Is my coin in here?": a plain form to /check (works without JS). */

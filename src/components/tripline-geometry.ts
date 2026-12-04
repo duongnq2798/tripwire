@@ -77,6 +77,64 @@ export function stepGeometry(events: TripEvent[], w: Window, H: number, pad = { 
   return { d, ghostD, marks, endLevel: level, endYPct: (y(level) / H) * 100 };
 }
 
+/**
+ * The draw-on-view plan for a line with exactly one removal (the home page's newest catch). It is
+ * `stepGeometry` cut into the three pieces that move separately, with the same points:
+ *
+ *  - `taut`: level 1 from the left edge to the removal (drawn first, never moves);
+ *  - `kink`: the trip itself, from level 1 down to the level left after the removal;
+ *  - `rest`: the line after the removal, at the level left, to the right edge.
+ *
+ * Before the trip, `rest` is lifted by `liftPct` (percent of the drawing's height, negative = up), so the whole
+ * line reads as taut at level 1; the trip lowers it to its recorded level (transform only). Null when the line is
+ * not a single removal inside the window, or when it is disputed (its ghost step, the depth CoinGecko's figure
+ * would imply, belongs with it): those lines are drawn static.
+ */
+export interface TripDrawPlan {
+  taut: string;
+  kink: string;
+  rest: string;
+  /** Where the removal is, as a percentage of the width. */
+  xPct: number;
+  /** Where the kink starts and ends, in viewBox units (the dash phase of `kink` and `rest` continues from here). */
+  x: number;
+  x2: number;
+  /** Level 1 and the level left, as percentages of the height. */
+  startYPct: number;
+  endYPct: number;
+  liftPct: number;
+  /** Share of the quote vault left after the removal (0–1), the same value stepGeometry ends on. */
+  levelAfter: number;
+}
+
+export function tripDrawPlan(events: TripEvent[], w: Window, H: number, pad = { top: 6, bottom: 6 }, W = VB_W): TripDrawPlan | null {
+  if (events.length !== 1) return null;
+  const e = events[0];
+  if (e.kind !== "remove" || e.atMs < w.fromMs || e.atMs > w.toMs) return null;
+  if (e.disputed && e.ghostSharePct != null) return null;
+  const g = stepGeometry(events, w, H, pad, W);
+  const m = g.marks[0];
+  if (!m) return null;
+  const usable = H - pad.top - pad.bottom;
+  const y1 = pad.top;
+  const yA = pad.top + (1 - clamp01(m.levelAfter)) * usable;
+  const x = xOf(e.atMs, w, W);
+  const x2 = Math.min(W, x + W * 0.006);
+  const startYPct = (y1 / H) * 100;
+  return {
+    taut: `M0 ${f(y1)} L${f(x)} ${f(y1)}`,
+    kink: `M${f(x)} ${f(y1)} L${f(x2)} ${f(yA)}`,
+    rest: `M${f(x2)} ${f(yA)} L${W} ${f(yA)}`,
+    xPct: pctOf(x, W),
+    x: f(x),
+    x2: f(x2),
+    startYPct,
+    endYPct: g.endYPct,
+    liftPct: startYPct - g.endYPct,
+    levelAfter: m.levelAfter,
+  };
+}
+
 export interface FieldLine {
   key: string;
   /** Removals on this pool inside the window. */
