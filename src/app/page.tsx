@@ -25,6 +25,7 @@ import { utcDateTime, utcTime } from "@/lib/time";
 import { runHref } from "@/lib/run-slot";
 import { countOf, plural } from "@/lib/text";
 import { AnchorSentence } from "@/components/anchor-sentence";
+import { clock, DEMO, spokenLength } from "@/lib/demo";
 
 const DAY = 86_400_000;
 /** The feed covers the last 24 hours; with fewer removals than this in that window it shows the newest ones instead. */
@@ -206,6 +207,12 @@ export default async function Home() {
             template is posted instead).{" "}
             <span className="text-ink">For experts:</span> when liquidity leaves a new Solana token&rsquo;s pool, this line trips.
           </p>
+          <p className="face text-small">
+            <a href="#demo" className="whitespace-nowrap underline underline-offset-2">
+              <span aria-hidden="true">{"▶︎"} </span>Watch the demo
+            </a>{" "}
+            <span className="whitespace-nowrap font-mono text-caption text-muted">{clock(DEMO.seconds)}</span>
+          </p>
         </div>
 
         {d.ok && d.hero ? (
@@ -228,6 +235,8 @@ export default async function Home() {
           <CheckBox potsWatched={potsWatched} />
         </div>
       </section>
+
+      <DemoVideo />
 
       {d.ok ? <HowCommon d={d} /> : <Unreachable error={d.error} />}
 
@@ -334,6 +343,43 @@ function LatestTrip({ hero, nowMs, dataBase, emptiedLabel }: { hero: Extract<Loa
 }
 
 /** "Is my coin in here?": a plain form to /check (works without JS). */
+/* The narrated demo: a recording of the live site on 4 Dec 2026. Loads nothing until pressed (preload none). */
+function DemoVideo() {
+  return (
+    <section id="demo" aria-labelledby="demo-title" className="mb-14 border-t border-line pt-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="demo-title" className="face text-h2 font-bold">
+          Watch the demo
+        </h2>
+        <p className="whitespace-nowrap font-mono text-small text-muted">{clock(DEMO.seconds)} · narrated, with captions</p>
+      </div>
+      <p className="face mt-3 max-w-measure text-small text-muted [text-wrap:pretty]">
+        A recording of this site on 4 Dec 2026: one live alert from that morning, the receipt behind each number, a check&rsquo;s fingerprint compared with its
+        Solana memo in your browser, and the Check page for a coin you hold. Also on{" "}
+        <a href={DEMO.youtube} className="underline underline-offset-2">
+          YouTube
+        </a>
+        .
+      </p>
+      <div className="mt-6 overflow-hidden rounded-md border border-line bg-ink">
+        <video
+          controls
+          preload="none"
+          playsInline
+          poster={DEMO.poster}
+          src={DEMO.src}
+          width={DEMO.width}
+          height={DEMO.height}
+          aria-label={`Tripwire demo video, ${spokenLength(DEMO.seconds)}`}
+          className="block aspect-video h-auto w-full"
+        >
+          Your browser can&apos;t play this video. <a href={DEMO.src}>Download the demo (MP4)</a>.
+        </video>
+      </div>
+    </section>
+  );
+}
+
 function CheckBox({ potsWatched }: { potsWatched: Receipt | null }) {
   return (
     <section aria-labelledby="mycoin-title" className="rounded-md border border-line-strong bg-surface-2 p-5 sm:p-6">
