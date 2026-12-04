@@ -19,16 +19,28 @@
  *
  * What it does not change: the gate never creates or drops an event, and policy semantics are untouched. A pool
  * that is scanned again reads back to its cursor, so a skip can only delay a removal, never lose it. The delay is
- * bounded: any change in either vault scans at once, and a pool whose last real scan is older than
- * QUIET_RESCAN_HOURS is scanned anyway. The inputs and decisions are stored with the run's observations
+ * bounded: any change in either vault scans at once, a pool whose last real scan is QUIET_RESCAN_HOURS old is
+ * rescanned when spare budget allows, and one QUIET_RESCAN_MAX_HOURS old is scanned anyway. The inputs and decisions are stored with the run's observations
  * (Observations.removeGate).
  *
  * Pure apart from the vault read (agent/add-gate.ts readVaultBalances: one RPC call per 100 vaults).
  */
 import type { Base58, Iso, RemoveGateCheck, RemoveGateReason } from "./types";
 
-/** A quiet pool is scanned anyway once its last real removal scan is this old. */
+/**
+ * Freshness rescans of quiet pools, in two tiers (3-4 Dec: with ~10 new cases an hour each kept for 72h, a fixed
+ * 6h rescan came in waves that pushed the busiest pools past the budget, run 2026-12-03T22:22):
+ * - QUIET_RESCAN_HOURS: the pool is "due". It is a top-up: scanned last, oldest first, and only while spare
+ *   budget remains. Not reached, it stays quiet this run (its vaults are unchanged, so nothing happened).
+ * - QUIET_RESCAN_MAX_HOURS: the pool is "stale" and scanned like any other pool that needs a scan.
+ * 24h, not 12h: at the expected ~700 kept pools, spare budget covers ~5 top-ups a run, and a 12h ceiling would
+ * still force ~10 rescans a run next to the 99 busiest (115 of 120 calls). A rescan only guards against vaults that
+ * returned to the exact same raw amounts after a removal; any other removal changes a vault and is scanned at once.
+ */
 export const QUIET_RESCAN_HOURS = 6;
+export const QUIET_RESCAN_MAX_HOURS = 24;
+/** Calls a top-up leaves free above the evidence reserve, for the add pass that follows the removal scans. */
+export const TOPUP_HEADROOM = 10;
 /** A baseline is confirmed by a complete scan made at least this long after the reading (CoinGecko indexing lag). */
 export const INDEX_LAG_MINUTES = 10;
 
@@ -72,9 +84,21 @@ export function removeGateDecision(x: RemoveGateInput, now: Iso): { decision: "s
   else if (x.quoteNowRaw !== x.baseline.quote.amountRaw || x.baseNowRaw !== x.baseline.base?.amountRaw) reasons.push("changed");
   else if (!isConfirmed(x.baseline)) reasons.push("unconfirmed");
   const last = x.lastScannedAt ? Date.parse(x.lastScannedAt) : NaN;
-  if (!Number.isFinite(last) || Date.parse(now) - last >= QUIET_RESCAN_HOURS * 3600_000) reasons.push("stale");
+  const age = Date.parse(now) - last;
+  if (!Number.isFinite(last) || age >= QUIET_RESCAN_MAX_HOURS * 3600_000) reasons.push("stale");
+  else if (age >= QUIET_RESCAN_HOURS * 3600_000) reasons.push("due");
   if (!reasons.length) return { decision: "skip", reasons: ["unchanged"] };
   return { decision: "scan", reasons };
+}
+
+/** True when the only reason to scan is a due freshness rescan (the pool is otherwise quiet). */
+export function isTopUp(reasons: readonly RemoveGateReason[]): boolean {
+  return reasons.length === 1 && reasons[0] === "due";
+}
+
+/** A top-up is made only while the budget left is above the evidence reserve plus TOPUP_HEADROOM. */
+export function topUpFits(remaining: number, reserve: number): boolean {
+  return remaining > reserve + TOPUP_HEADROOM;
 }
 
 /** True when a later complete scan, at least INDEX_LAG_MINUTES after the reading, found the same amounts. */

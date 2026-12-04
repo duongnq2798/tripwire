@@ -4,8 +4,19 @@
  * or the scan is owed or old, it scans.
  */
 import { describe, expect, it } from "vitest";
-import { INDEX_LAG_MINUTES, QUIET_RESCAN_HOURS, baselineAfterScan, quietNote, removeGateDecision, type RemoveGateInput } from "../../agent/remove-gate";
-import { GAP_MS, cursorAfterRemoveScan, removeScanPlan } from "../../agent/run";
+import {
+  INDEX_LAG_MINUTES,
+  QUIET_RESCAN_HOURS,
+  QUIET_RESCAN_MAX_HOURS,
+  TOPUP_HEADROOM,
+  baselineAfterScan,
+  isTopUp,
+  quietNote,
+  removeGateDecision,
+  topUpFits,
+  type RemoveGateInput,
+} from "../../agent/remove-gate";
+import { GAP_MS, cursorAfterRemoveScan, removeScanOrder, removeScanPlan } from "../../agent/run";
 import type { PoolCursor, RemoveGateCheck } from "../../agent/types";
 
 const NOW = "2026-12-03T15:22:00.000Z";
@@ -54,12 +65,51 @@ describe("removeGateDecision", () => {
   it("scans a pool whose scan is owed (rolled over or held), even when unchanged", () => {
     expect(removeGateDecision({ ...input, owed: true }, NOW).reasons).toEqual(["owed"]);
   });
-  it("scans a quiet pool once its last real scan is QUIET_RESCAN_HOURS old, or was never made", () => {
+  it("a quiet pool whose last real scan is QUIET_RESCAN_HOURS old is due: scanned with spare budget only", () => {
     const old = new Date(Date.parse(NOW) - QUIET_RESCAN_HOURS * 3600_000).toISOString();
-    expect(removeGateDecision({ ...input, lastScannedAt: old }, NOW).reasons).toEqual(["stale"]);
+    expect(removeGateDecision({ ...input, lastScannedAt: old }, NOW)).toEqual({ decision: "scan", reasons: ["due"] });
     const recent = new Date(Date.parse(NOW) - QUIET_RESCAN_HOURS * 3600_000 + 60_000).toISOString();
     expect(removeGateDecision({ ...input, lastScannedAt: recent }, NOW).decision).toBe("skip");
+  });
+  it("a pool last scanned QUIET_RESCAN_MAX_HOURS ago, or never, is stale: always scanned", () => {
+    const old = new Date(Date.parse(NOW) - QUIET_RESCAN_MAX_HOURS * 3600_000).toISOString();
+    expect(removeGateDecision({ ...input, lastScannedAt: old }, NOW).reasons).toEqual(["stale"]);
+    const almost = new Date(Date.parse(NOW) - QUIET_RESCAN_MAX_HOURS * 3600_000 + 60_000).toISOString();
+    expect(removeGateDecision({ ...input, lastScannedAt: almost }, NOW).reasons).toEqual(["due"]);
     expect(removeGateDecision({ ...input, lastScannedAt: null }, NOW).reasons).toEqual(["stale"]);
+  });
+  it("due is listed with the other reasons, and only due alone is a top-up", () => {
+    const old = new Date(Date.parse(NOW) - QUIET_RESCAN_HOURS * 3600_000).toISOString();
+    expect(removeGateDecision({ ...input, lastScannedAt: old, quoteNowRaw: "1" }, NOW).reasons).toEqual(["changed", "due"]);
+    expect(isTopUp(["due"])).toBe(true);
+    expect(isTopUp(["changed", "due"])).toBe(false);
+    expect(isTopUp(["stale"])).toBe(false);
+    expect(isTopUp(["unchanged"])).toBe(false);
+  });
+});
+
+describe("top-up rescans yield to everything else", () => {
+  it("a top-up runs only while the budget left is above the reserve plus TOPUP_HEADROOM", () => {
+    expect(topUpFits(30 + TOPUP_HEADROOM + 1, 30)).toBe(true);
+    expect(topUpFits(30 + TOPUP_HEADROOM, 30)).toBe(false);
+    expect(topUpFits(5, 30)).toBe(false);
+  });
+  it("orders owed pools, then active-case pools, then the busiest pools, then top-ups oldest first", () => {
+    const pools = ["busy", "topNew", "case", "owed", "topOld"].map((address) => ({ address }));
+    const order = removeScanOrder(pools, {
+      rolledOver: new Set(["owed"]),
+      activeCase: new Set(["case", "owed", "topNew", "topOld"]),
+      topUpLastScannedAt: new Map([
+        ["topNew", "2026-12-03T09:00:00.000Z"],
+        ["topOld", "2026-12-03T05:00:00.000Z"],
+      ]),
+    });
+    expect(order.map((p) => p.address)).toEqual(["owed", "case", "busy", "topOld", "topNew"]);
+  });
+  it("keeps the incoming order within a rank (deterministic)", () => {
+    const pools = ["b", "a", "c"].map((address) => ({ address }));
+    const order = removeScanOrder(pools, { rolledOver: new Set(), activeCase: new Set(), topUpLastScannedAt: new Map() });
+    expect(order.map((p) => p.address)).toEqual(["b", "a", "c"]);
   });
 });
 

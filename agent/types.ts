@@ -487,8 +487,12 @@ export type RemoveGateReason =
   | "changed"
   /** The vaults equal the baseline, but no later scan has confirmed it yet (CoinGecko indexing lag). */
   | "unconfirmed"
-  /** The last real removal scan is older than QUIET_RESCAN_HOURS. */
+  /** Never scanned, or the last real removal scan is QUIET_RESCAN_MAX_HOURS old: always scanned. (Before 4 Dec: QUIET_RESCAN_HOURS.) */
   | "stale"
+  /** The last real removal scan is QUIET_RESCAN_HOURS old: a top-up, scanned last and only with spare budget. */
+  | "due"
+  /** With "due": the budget did not reach this top-up; the pool counted as quiet this run. */
+  | "deferred"
   /** Both vaults hold exactly the amounts of a confirmed baseline: no removal since that reading; no call made. */
   | "unchanged";
 

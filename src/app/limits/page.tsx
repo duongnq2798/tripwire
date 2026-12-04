@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { RunFile } from "../../../agent/types";
 import { Address } from "@/components/address";
 import { ArrowRight } from "@/components/icons";
-import { INDEX_LAG_MINUTES, QUIET_RESCAN_HOURS } from "../../../agent/remove-gate";
+import { INDEX_LAG_MINUTES, QUIET_RESCAN_HOURS, QUIET_RESCAN_MAX_HOURS } from "../../../agent/remove-gate";
 import { PolicyNum } from "@/components/policy-num";
 import { GlossaryTerm } from "@/components/glossary-term";
 import { Num } from "@/components/receipt";
@@ -68,7 +68,8 @@ async function load(): Promise<Loaded | null> {
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
 export const instant = false;
 
-const quietRescan = computed({ id: "quiet-rescan-hours", label: "Hours after which a kept-on-watch pot is read from CoinGecko even when its balances did not change", value: QUIET_RESCAN_HOURS, unit: "count", formula: "QUIET_RESCAN_HOURS in agent/remove-gate.ts", inputs: [] });
+const quietRescan = computed({ id: "quiet-rescan-hours", label: "Hours after which a kept-on-watch pot whose balances did not change is read from CoinGecko again when the run has calls to spare", value: QUIET_RESCAN_HOURS, unit: "count", formula: "QUIET_RESCAN_HOURS in agent/remove-gate.ts", inputs: [] });
+const quietRescanMax = computed({ id: "quiet-rescan-max-hours", label: "Hours after which a kept-on-watch pot is read from CoinGecko in any case, even when its balances did not change", value: QUIET_RESCAN_MAX_HOURS, unit: "count", formula: "QUIET_RESCAN_MAX_HOURS in agent/remove-gate.ts", inputs: [] });
 const indexLag = computed({ id: "index-lag-minutes", label: "Minutes a later CoinGecko read must follow a balance reading before that reading can be trusted (indexing delay)", value: INDEX_LAG_MINUTES, unit: "count", formula: "INDEX_LAG_MINUTES in agent/remove-gate.ts", inputs: [] });
 
 export default async function LimitsPage() {
@@ -181,7 +182,7 @@ export default async function LimitsPage() {
           ) : null}
           . Pools not reached roll over to the next run, and the run file says which. To stay within it, a pot kept on watch only because money left it is first checked on Solana for free:
           when both of its balances are exactly what they were at a reading that a later CoinGecko read (at least <Num r={indexLag} /> minutes after it) confirmed, it is not read from CoinGecko
-          this run. Any change in either balance brings it back at once, and it is read anyway every <Num r={quietRescan} /> hours. The run file lists these pots under /pools/quiet. Above <PolicyNum v={pv("/budget/circuitBreakerErrorRate", "CoinGecko error share that ends a run as degraded", "fraction-pct")} /> CoinGecko errors the run stops cleanly and is marked degraded.
+          this run. Any change in either balance brings it back at once, it is read again after <Num r={quietRescan} /> hours when the run has calls to spare (after the busiest pots), and after <Num r={quietRescanMax} /> hours in any case. The run file lists these pots under /pools/quiet. Above <PolicyNum v={pv("/budget/circuitBreakerErrorRate", "CoinGecko error share that ends a run as degraded", "fraction-pct")} /> CoinGecko errors the run stops cleanly and is marked degraded.
         </Limit>
 
         <Limit n="09" title={d?.anchor === "anchored" ? "Stamped on Solana covers runs, not readings" : "Runs are not yet stamped on Solana"}>

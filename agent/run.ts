@@ -37,7 +37,7 @@ import type { FixtureStore } from "./sources/fixtures";
 import { runAftermath } from "./aftermath";
 import { maybeWriteDigest } from "./digest";
 import { gateDecision, gateNote, minGrowthRaw, readVaultBalances, scanPriority, uiToRaw, type AddGateInput } from "./add-gate";
-import { baselineAfterScan, quietNote, removeGateDecision, type RemoveGateInput } from "./remove-gate";
+import { QUIET_RESCAN_MAX_HOURS, baselineAfterScan, isTopUp, quietNote, removeGateDecision, topUpFits, type RemoveGateInput } from "./remove-gate";
 import type {
   AddEvent,
   AddGateCheck,
@@ -272,11 +272,6 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   const prevRun = state.chainHead ? store.readRun(state.chainHead.slot) : null;
   const rolloverPrev = new Set(prevRun?.pools.rollover ?? []);
   const activeCasePools = new Set(Object.values(state.cases).filter((c) => isActiveCase(c.state)).map((c) => c.pool));
-  const order = [...universe.pools].sort((a, b) => {
-    const ka = rolloverPrev.has(a.address) ? 0 : activeCasePools.has(a.address) ? 1 : 2;
-    const kb = rolloverPrev.has(b.address) ? 0 : activeCasePools.has(b.address) ? 1 : 2;
-    return ka - kb;
-  });
 
   const known = new Set<string>();
   for (const c of Object.values(state.cases)) for (const r of c.removals) known.add(r.txSig);
@@ -327,6 +322,10 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   }
   const removeGateByPool = new Map(removeGateInputs.map((g) => [g.pool, { input: g, ...removeGateDecision(g, now) }]));
   const quiet: Base58[] = [];
+  let topUpsDeferred = 0;
+  const topUpLastScannedAt = new Map<Base58, Iso>();
+  for (const [pool, g] of removeGateByPool) if (isTopUp(g.reasons) && g.input.lastScannedAt) topUpLastScannedAt.set(pool, g.input.lastScannedAt);
+  const order = removeScanOrder(universe.pools, { rolledOver: rolloverPrev, activeCase: activeCasePools, topUpLastScannedAt });
 
   const breakerTripped = () => {
     const s = cg.stats();
@@ -342,6 +341,15 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
       poolObs.push({ pool: pool.address, status: "skipped", skipReason: reason, removalsSeen: 0, addsSeen: 0 });
     };
     const gate = removeGateByPool.get(pool.address);
+    if (gate && isTopUp(gate.reasons) && (breaker || !topUpFits(cg.remaining, reserve))) {
+      // A due freshness rescan the budget does not reach: the vaults equal a confirmed baseline, so the pool is
+      // quiet this run exactly like an unchanged one, and the top-up waits (at most until QUIET_RESCAN_MAX_HOURS).
+      removeGateByPool.set(pool.address, { ...gate, decision: "skip", reasons: ["due", "deferred"] });
+      topUpsDeferred++;
+      quiet.push(pool.address);
+      if (cursorsNext[pool.address]) cursorsNext[pool.address] = { ...cursorsNext[pool.address], lastQuietAt: now };
+      continue;
+    }
     if (gate?.decision === "skip") {
       // Unchanged since the last complete scan: nothing happened in the pool, so it counts as watched up to now.
       quiet.push(pool.address);
@@ -599,6 +607,7 @@ export async function runCycle(o: RunCycleOptions): Promise<RunCycleResult> {
   };
   const qn = quietNote(removeGate.checks, quietRead.reads.length + quietRead.errors.length);
   if (qn) notes.push(qn);
+  if (topUpsDeferred) notes.push(`quiet gate: ${topUpsDeferred} due rescan${topUpsDeferred === 1 ? "" : "s"} of unchanged pools left for a later run (spare budget only; always made by ${QUIET_RESCAN_MAX_HOURS}h)`);
   const gn = gateNote(gateChecks, vaultRead.reads.length + vaultRead.errors.length);
   if (gn) notes.push(gn);
   if (breaker) statusReasons.push(`circuit breaker: CoinGecko error rate above ${policy.budget.circuitBreakerErrorRate * 100}%`);
@@ -1149,6 +1158,25 @@ export interface RemoveScanPlan {
  * complete scan is older than GAP_MS) is scanned like a first sight: bounded to the backfill window and its
  * findings labelled "backfilled", so gap events are never posted as live alerts.
  */
+/**
+ * The order of the removal-scan pass: owed pools (rolled over by the previous run), then pools with an active
+ * case, then the other pools (the busiest), then top-ups (quiet pools due a freshness rescan, agent/remove-gate.ts)
+ * oldest scan first. A top-up never takes budget from a pool where something may have happened. Stable within a rank.
+ */
+export function removeScanOrder<P extends { address: Base58 }>(
+  pools: readonly P[],
+  o: { rolledOver: ReadonlySet<Base58>; activeCase: ReadonlySet<Base58>; topUpLastScannedAt: ReadonlyMap<Base58, Iso> },
+): P[] {
+  const rank = (p: P) => (o.rolledOver.has(p.address) ? 0 : o.topUpLastScannedAt.has(p.address) ? 3 : o.activeCase.has(p.address) ? 1 : 2);
+  return [...pools].sort((a, b) => {
+    const d = rank(a) - rank(b);
+    if (d || rank(a) !== 3) return d;
+    const ta = o.topUpLastScannedAt.get(a.address)!;
+    const tb = o.topUpLastScannedAt.get(b.address)!;
+    return ta < tb ? -1 : ta > tb ? 1 : 0;
+  });
+}
+
 export function removeScanPlan(
   cursor: PoolCursor | undefined,
   o: { inPrevUniverse: boolean; rolledOver: boolean; nowMs: number; backfillSince: Iso; backfillHours: number },
