@@ -21,19 +21,26 @@ AI Agents track, Long Tail (CoinGecko API x Superteam). Built from 3 Dec 2026. D
 | Agent wallet (signs the Memo anchors) | [9XgK...MEK on Solscan](https://solscan.io/account/9XgKnggGTLT6hySFdJk9ZW9aHdbaQd9PNWevL75nBMEK) |
 | Feeds | [/feed.json](https://tripwire-sol.vercel.app/feed.json) (JSON Feed), [/feed.xml](https://tripwire-sol.vercel.app/feed.xml) (RSS) |
 
-Status on 3 Dec 2026, 09:45 UTC (a snapshot; `/runs` is current):
+Status on 4 Dec 2026, run of 13:22 UTC (a snapshot from the `data` branch's `index/runs.json` and
+`index/alerts.json`; `/runs` is current):
 
-- The data branch holds 9 runs. 04:52 and 07:37 UTC were started by hand. Every slot from 08:07 to 09:37 was
-  dispatched by the ticker workflow that keeps the 15-minute schedule (see Schedule below).
-- Of the 20 scheduled slots from 04:52 to 09:37, 11 were missed: 05:07 to 07:22, before the ticker existed,
-  and 07:52, the slot that passed while it was starting. None has been missed since 08:07.
-- 7 runs are OK and 2 DEGRADED: 07:37 (3 verifications PENDING after Solana RPC 429s) and 08:52 (3 pools
-  skipped at the call cap and rolled over to the next run).
-- 76 alerts. 56 are backfilled (the removal happened in the 24 hours before its pool was first scanned); the
-  other 20 were caught live, committed 68 to 968 seconds after the removal's block time.
-- The agent wallet is not funded yet, so no Memo anchor has landed. Runs from 07:37 on read "anchor pending"
-  (the send fails simulation); 04:52 reads "not configured" (the key was not set yet). The run files and the
-  hash chain can be checked without the anchor.
+- 120 runs since the first at 04:52 UTC on 3 Dec. Two were started by hand (04:52 and 07:37 on 3 Dec); the
+  other 118 were dispatched by the ticker workflow that keeps the 15-minute schedule (see Schedule below).
+- Of the 131 scheduled slots from 04:52 on 3 Dec to 13:22 on 4 Dec, 11 were missed, all on the morning of
+  3 Dec: 05:07 to 07:22, before the ticker existed, and 07:52, the slot that passed while it was starting.
+  None has been missed since 08:07 on 3 Dec.
+- 88 runs OK and 32 DEGRADED. 31 of the 32 skipped pools at the 150-call CoinGecko cap and rolled them over to
+  the next run (3 Dec, 08:52 to 22:52); 07:37 on 3 Dec had 3 verifications PENDING after Solana RPC 429s. All
+  54 runs on 4 Dec are OK.
+- 370 alerts (342 CRITICAL, 8 WARNING, 20 NOTICE; 302 on PumpSwap, 68 on Meteora DAMM v2; 4 DISPUTED). 129
+  are backfilled (the removal happened in the 24 hours before its pool was first scanned); the other 241 were
+  caught on a scheduled check, committed 45 to 1,812 seconds after the removal's block time (median 630 s).
+- Every run since 00:22 UTC on 4 Dec, 53 of 53, is anchored: its hash is in a Memo transaction signed by the
+  agent wallet (the first: [5rF1FZ41...](https://solscan.io/tx/5rF1FZ41ZfQ4foxJGxRzffshMKWDca9kFLwzw3KRSeaegkPs1gjnd5ivfcu6bgNPmgMEmuj8LeHvKBBd9DhdwMC5)).
+  The 66 runs before it read "anchor pending" (the wallet was not funded yet) and 04:52 on 3 Dec reads "not
+  configured"; they are covered through the `prevHash` chain of the anchored runs.
+- The last run watched 403 pools: it read 110 from CoinGecko, and 293 kept-on-watch pools were skipped because
+  their Solana vault balances matched an earlier confirmed reading.
 
 | Home | Alert, receipt open |
 |---|---|
@@ -41,7 +48,8 @@ Status on 3 Dec 2026, 09:45 UTC (a snapshot; `/runs` is current):
 | **Run record after Verify** | **Check a token** |
 | ![Run page after Verify: hash recomputed in the browser, chain walked back six runs, anchor pending](docs/readme/run-verify.png) | ![Check page answer for one mint: removals in the last 24 hours, largest share, open cases](docs/readme/check-answer.png) |
 
-Screenshots: a production build of this commit reading the live data branch, 3 Dec 2026, 09:40 to 10:00 UTC.
+Screenshots: a production build reading the live data branch, 3 Dec 2026, 09:40 to 10:00 UTC (before the
+agent wallet was funded, hence "anchor pending").
 
 ## How it works
 
@@ -107,8 +115,8 @@ long-running job waits for each slot, dispatches `agent.yml`, dispatches `watchd
   the model. CI renders every template against every fixture through the lock.
 - **Replay.** Each run stores its decide() inputs with their hashes. `pnpm replay <slot>` re-runs the rules on
   them and diffs the findings; CI replays the last 24 runs of the data branch.
-- **Hash chain and Memo.** Each run file carries `prevHash` and its own sha256 over canonical JSON. Once the
-  wallet is funded, each run's hash is written to Solana as `tripwire v1|{slot}|{hash}|alerts:{n}`. "Verify" on
+- **Hash chain and Memo.** Each run file carries `prevHash` and its own sha256 over canonical JSON. Since the
+  wallet was funded (first anchor 00:22 UTC, 4 Dec 2026), each run's hash is written to Solana as `tripwire v1|{slot}|{hash}|alerts:{n}`. "Verify" on
   the site recomputes the hashes in your browser against the raw files on GitHub.
 - **Honest states.** PENDING (RPC error, retried next run), UNVERIFIED (never alerts), n/a with the reason
   (never counted as "not sold"), DEGRADED runs, missed slots, "backfilled", and "anchor pending" are all shown as
@@ -144,8 +152,8 @@ committed data.
   agent key. Before sending, the wallet's recent memos are checked so a run is never anchored twice. A memo that
   does not land is queued: each run tries its own memo plus up to 3 older ones, and the queue keeps the 16 newest
   unanchored runs (about 4 hours). A run that leaves the queue unanchored gets no memo of its own; it is covered
-  only through the `prevHash` chain of a later anchored run. Until the wallet is funded, that is what happens to
-  every run older than about 4 hours.
+  only through the `prevHash` chain of a later anchored run. Before the wallet was funded
+  (runs up to 00:07 UTC on 4 Dec), that is what happened to every run.
 - **Read-only Solana Action** (`/actions.json`, `/api/actions/tripwire`): a Blink that takes a mint and answers
   with the last 24 hours of removals. It never returns a transaction.
 - **Browser Verify:** on `/run/[slot]` and alert pages, when a run has a memo signature, the page reads that
@@ -265,16 +273,17 @@ Full list: [/limits](https://tripwire-sol.vercel.app/limits).
   not a clean bill.
 - Removal events under $2,000 `volume_in_usd` (CoinGecko's figure) are never fetched (policy
   `scope.minEventVolumeUsd`), so small removals never become alerts.
-- Scheduled every 15 minutes, not real-time. The 20 live alerts so far were committed 68 to 968 seconds after
-  the removal's block time.
+- Scheduled every 15 minutes, not real-time. The 241 alerts caught on a scheduled check up to 13:22 UTC on 4 Dec
+  were committed 45 to 1,812 seconds after the removal's block time (median 630 s).
 - The schedule depends on one self-renewing GitHub Actions job (see Schedule): if it stops, nothing restarts it
   automatically.
 - Public Solana RPC rate limits: in the 07:37 run, six 429s on `getTransaction` left 3 removals PENDING; the
   08:07 run retried and verified all 3.
-- 150 CoinGecko calls per run: context rows that do not fit are dropped, and the deferred add-event checks
-  (rule R5) have grown every run (34 pools at 07:37, 68 at 09:37).
-- Memo anchors: until the agent wallet is funded, runs that age out of the 16-run retry queue never get their
-  own memo.
+- 150 CoinGecko calls per run: context rows that do not fit are dropped, and pools that do not fit roll over to
+  the next run (31 runs on 3 Dec did that). The deferred add-event checks (rule R5) grew to 68 pools by 09:37 on
+  3 Dec; with the later gates that skip pools whose vaults have not changed, the 13:22 run on 4 Dec deferred 1.
+- Memo anchors: a run whose memo does not land within the 16-run retry queue (about 4 hours) never gets its own
+  memo. The 67 runs before the wallet was funded have none.
 - A removal of liquidity is not proof of wrongdoing. Creators remove liquidity for ordinary reasons too.
 
 ## Built during Long Tail
