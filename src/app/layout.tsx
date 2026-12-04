@@ -37,6 +37,8 @@ export const metadata: Metadata = {
   title: { default: "Tripwire: money pulled out of new Solana coins, with receipts", template: "%s · Tripwire" },
   description:
     "A program that runs on its own every 15 minutes (not real-time). It catches money taken out of new coins' trading pots on Solana (PumpSwap and Meteora DAMM v2), confirms each removal on Solana's public ledger and shows where every number comes from. Data by CoinGecko API.",
+  // The share images come from the file convention (app/opengraph-image.tsx, app/twitter-image.tsx); no images here.
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
