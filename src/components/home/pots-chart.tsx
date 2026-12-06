@@ -21,6 +21,10 @@ const ROW = 5;
 const DROP = 4;
 /** Room per pot without a removal (hairlines). */
 const QUIET_ROW = 3;
+/** Tallest the stack of quiet hairlines may get. The watch list grew from about 70 quiet pots to about 500, and at
+ * 3 units each the stack became a ~1,500 px block of near-invisible hairlines that read as an empty chart. Past this
+ * height the hairlines close up into one band (every pot is still drawn). */
+const QUIET_MAX_H = 72;
 const TOP = 6;
 const GAP = 24;
 /** Below this level (share of the pot left), the line after the step is drawn as "emptied". */
@@ -105,7 +109,8 @@ function geometry(lines: PotLine[], w: { fromMs: number; toMs: number }) {
     };
   });
   const quietTop = TOP + Math.max(0, tripped.length - 1) * ROW + DROP + (tripped.length ? GAP : 0);
-  const quietRows = quiet.map((l, i) => ({ key: l.key, y: quietTop + i * QUIET_ROW }));
+  const quietStep = Math.min(QUIET_ROW, QUIET_MAX_H / Math.max(1, quiet.length - 1));
+  const quietRows = quiet.map((l, i) => ({ key: l.key, y: quietTop + i * quietStep }));
   const height = (quietRows.length ? quietRows[quietRows.length - 1].y : quietTop) + TOP;
   return { rows, quietRows, height, quietTop, xOf };
 }
