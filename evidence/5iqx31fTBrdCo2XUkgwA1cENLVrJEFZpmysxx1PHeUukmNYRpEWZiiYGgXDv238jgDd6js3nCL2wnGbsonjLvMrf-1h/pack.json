@@ -1,0 +1,96 @@
+{
+  "bodies": [
+    "evidence/5iqx31fTBrdCo2XUkgwA1cENLVrJEFZpmysxx1PHeUukmNYRpEWZiiYGgXDv238jgDd6js3nCL2wnGbsonjLvMrf-1h/quote-vault-now.json",
+    "evidence/5iqx31fTBrdCo2XUkgwA1cENLVrJEFZpmysxx1PHeUukmNYRpEWZiiYGgXDv238jgDd6js3nCL2wnGbsonjLvMrf-1h/base-vault-now.json",
+    "evidence/5iqx31fTBrdCo2XUkgwA1cENLVrJEFZpmysxx1PHeUukmNYRpEWZiiYGgXDv238jgDd6js3nCL2wnGbsonjLvMrf-1h/pools-multi.json"
+  ],
+  "createdAt": "2026-12-06T05:37:20.473Z",
+  "id": "5iqx31fTBrdCo2XUkgwA1cENLVrJEFZpmysxx1PHeUukmNYRpEWZiiYGgXDv238jgDd6js3nCL2wnGbsonjLvMrf-1h",
+  "rows": [
+    {
+      "bodyRef": "evidence/5iqx31fTBrdCo2XUkgwA1cENLVrJEFZpmysxx1PHeUukmNYRpEWZiiYGgXDv238jgDd6js3nCL2wnGbsonjLvMrf-1h/quote-vault-now.json",
+      "bodySha256": "1c149eb4a11b4f063344c9a9ea098f6b2c870c96a97001d1fe5b28093ca9faf3",
+      "fetchedAt": "2026-12-06T05:38:08.500Z",
+      "id": "e1",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "quoteVault.now",
+      "kind": "observed",
+      "label": "SOL vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "6GPceDSy8qBK65pFZbn2KXJ66cNqNYQkedV5CRpBPGv5",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "SOL",
+      "value": 4e-9
+    },
+    {
+      "bodyRef": "evidence/5iqx31fTBrdCo2XUkgwA1cENLVrJEFZpmysxx1PHeUukmNYRpEWZiiYGgXDv238jgDd6js3nCL2wnGbsonjLvMrf-1h/base-vault-now.json",
+      "bodySha256": "1c4a5c0391daeec43650d0f5c7c2496fc3ee022644d68045c7f5f495981f1191",
+      "fetchedAt": "2026-12-06T05:38:08.749Z",
+      "id": "e2",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "baseVault.now",
+      "kind": "observed",
+      "label": "Base vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "5UkTV3u5Lz7Z2eNHurCkFh9QHpGvCUEbbnX37qyztrNo",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "token",
+      "value": 0.002659
+    },
+    {
+      "bodyRef": "evidence/5iqx31fTBrdCo2XUkgwA1cENLVrJEFZpmysxx1PHeUukmNYRpEWZiiYGgXDv238jgDd6js3nCL2wnGbsonjLvMrf-1h/pools-multi.json",
+      "bodySha256": "b3664925b257c3e52d92b9f0d80a01edac75b34742ad80992a166d5f9f5b47ba",
+      "fetchedAt": "2026-12-06T05:38:03.681Z",
+      "id": "e3",
+      "jsonPointer": "/data/8/attributes/reserve_in_usd",
+      "key": "pool.reportedReserveUsd",
+      "kind": "observed",
+      "label": "Reported reserve now (CoinGecko reserve_in_usd)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/networks/solana/pools/multi/3n4ABMUJV8o5nMvUSQUQkHY6xeQpQzDxDmzjzPtVGFD3,2hg4TESLeyuDrBMXijYn5j1GyvtQjx5tQUgPpno3csJd,EanyNm5pBfQCBzyyinKc4zEe775RdRCGk28h1sxK54R1,E1YCx2TBPCMEwFKTnEmeVWaScuwMoZjgKSrQgLdwgiAD,9R4empFuwouYCP9UBFpq86aTLE6zBFajgJRxzfatnef6,GESQKheRbyyXouWBAfeir848GNbebbENEHcnGjdKXngo,E45XZofanfEsTKf6wBF7QRu9FZj5FwsESoQrMYoXBBsA,EjgxTsMwQvddyhQ1LfLdb7JaQ1LWDcQV86mYKMgwuxeY,6wouCFKZyHLSqSQ19aA4T5gWPTuK1TQrDUeu5BsjKcrv",
+        "query": {},
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 0.0707
+    },
+    {
+      "bodyRef": "state/cases.json",
+      "bodySha256": null,
+      "derivedFrom": [],
+      "fetchedAt": "2026-12-06T05:37:20.473Z",
+      "formula": "sum of case.refills[].quoteAdded after the removal",
+      "id": "e4",
+      "jsonPointer": "/a89cb17db30b6c65/refills",
+      "key": "refill.quoteAdded",
+      "kind": "computed",
+      "label": "SOL added to the pool (by any address) since the removal (CoinGecko add events)",
+      "request": null,
+      "source": "tripwire",
+      "unit": "SOL",
+      "value": 0
+    }
+  ],
+  "schema": "tripwire.evidence.v1"
+}
