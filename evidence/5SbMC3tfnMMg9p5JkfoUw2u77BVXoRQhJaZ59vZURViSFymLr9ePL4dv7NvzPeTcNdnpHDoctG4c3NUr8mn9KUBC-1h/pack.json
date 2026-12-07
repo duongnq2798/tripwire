@@ -1,0 +1,96 @@
+{
+  "bodies": [
+    "evidence/5SbMC3tfnMMg9p5JkfoUw2u77BVXoRQhJaZ59vZURViSFymLr9ePL4dv7NvzPeTcNdnpHDoctG4c3NUr8mn9KUBC-1h/quote-vault-now.json",
+    "evidence/5SbMC3tfnMMg9p5JkfoUw2u77BVXoRQhJaZ59vZURViSFymLr9ePL4dv7NvzPeTcNdnpHDoctG4c3NUr8mn9KUBC-1h/base-vault-now.json",
+    "evidence/5SbMC3tfnMMg9p5JkfoUw2u77BVXoRQhJaZ59vZURViSFymLr9ePL4dv7NvzPeTcNdnpHDoctG4c3NUr8mn9KUBC-1h/pools-multi.json"
+  ],
+  "createdAt": "2026-12-07T22:37:26.304Z",
+  "id": "5SbMC3tfnMMg9p5JkfoUw2u77BVXoRQhJaZ59vZURViSFymLr9ePL4dv7NvzPeTcNdnpHDoctG4c3NUr8mn9KUBC-1h",
+  "rows": [
+    {
+      "bodyRef": "evidence/5SbMC3tfnMMg9p5JkfoUw2u77BVXoRQhJaZ59vZURViSFymLr9ePL4dv7NvzPeTcNdnpHDoctG4c3NUr8mn9KUBC-1h/quote-vault-now.json",
+      "bodySha256": "1bb5426ad8d3c174feee2867dbca98d878e56acae2d74acf2d0b75b2516eb0a6",
+      "fetchedAt": "2026-12-07T22:38:11.752Z",
+      "id": "e1",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "quoteVault.now",
+      "kind": "observed",
+      "label": "SOL vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "5tX1R5WjyNqKMACNLTcRqQ3D8Rt3HQckB9ZxJSABdj6b",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "SOL",
+      "value": 1e-9
+    },
+    {
+      "bodyRef": "evidence/5SbMC3tfnMMg9p5JkfoUw2u77BVXoRQhJaZ59vZURViSFymLr9ePL4dv7NvzPeTcNdnpHDoctG4c3NUr8mn9KUBC-1h/base-vault-now.json",
+      "bodySha256": "9ea9ba7380ad9ae35348fedddea45a24d202e7f155de1d061af9f7094e658d20",
+      "fetchedAt": "2026-12-07T22:38:12.004Z",
+      "id": "e2",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "baseVault.now",
+      "kind": "observed",
+      "label": "Base vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "AKjWfrf465mE7YxbWZWEcAeApV4LC72HFiJKqv6J9sv7",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "token",
+      "value": 0.015321
+    },
+    {
+      "bodyRef": "evidence/5SbMC3tfnMMg9p5JkfoUw2u77BVXoRQhJaZ59vZURViSFymLr9ePL4dv7NvzPeTcNdnpHDoctG4c3NUr8mn9KUBC-1h/pools-multi.json",
+      "bodySha256": "d3c2447bf1e06599cdf7b32d639c69eee140cbff740f7308e5746142998b5c09",
+      "fetchedAt": "2026-12-07T22:38:08.682Z",
+      "id": "e3",
+      "jsonPointer": "/data/6/attributes/reserve_in_usd",
+      "key": "pool.reportedReserveUsd",
+      "kind": "observed",
+      "label": "Reported reserve now (CoinGecko reserve_in_usd)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/networks/solana/pools/multi/Cm1fdeGc9D1wgGba5hdgUGHUUJQH3ciRcGSVkSRnfwuT,CEkJ8G4m1qcYMrLKw182ssurGCjbkvq9htKh52LkWVBx,6CNbbThxRVevVPsnWn6Xkckw5CXMr4Bv4EB5iA5v19Mb,Rk4k5b26vacw5ZtGS9fWUscTBaoaay812vNKWgebp6j,6wWNWPaKWDU3KNR9wyoV36r4JsPaYtNr9C6HPJnYe1EL,6jpUNiomLkEn8ubWcJvfygMm1bWSvWH43bnzXuE33iDp,FWvfdb63xEzj947m6ybsbNTNxwx6h9t7A35P9ZwnoBVX,CX5RJ6LF9VCvJFm5isyGuaUdH66t4sY1ge7dbdm2dj92,EpGi9RDKGB4J2313PqTjc1HeCT2btves38qBqD3gcVi6",
+        "query": {},
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 134398.1266
+    },
+    {
+      "bodyRef": "state/cases.json",
+      "bodySha256": null,
+      "derivedFrom": [],
+      "fetchedAt": "2026-12-07T22:37:26.304Z",
+      "formula": "sum of case.refills[].quoteAdded after the removal",
+      "id": "e4",
+      "jsonPointer": "/09e0f7cb4ab4b990/refills",
+      "key": "refill.quoteAdded",
+      "kind": "computed",
+      "label": "SOL added to the pool (by any address) since the removal (CoinGecko add events)",
+      "request": null,
+      "source": "tripwire",
+      "unit": "SOL",
+      "value": 0
+    }
+  ],
+  "schema": "tripwire.evidence.v1"
+}
