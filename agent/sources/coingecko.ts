@@ -191,6 +191,11 @@ export class CoinGeckoSource {
     );
   }
 
+  /** Wallet PnL on Solana (Analyst+): per-token swap stats and the all-time realized PnL. */
+  walletPnl(address: Base58, perPage: number) {
+    return this.get<unknown>(`/onchain/wallets/${address}/pnl`, { networks: "solana", per_page: perPage }, "/onchain/wallets/{address}/pnl");
+  }
+
   simplePrice(ids = "solana", vs = "usd") {
     return this.get<Record<string, Record<string, number>>>("/simple/price", { ids, vs_currencies: vs }, "/simple/price");
   }

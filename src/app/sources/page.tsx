@@ -84,6 +84,14 @@ const COINGECKO: Source[] = [
     why: "One call for up to thirty pools, so the aftermath fits the budget.",
     when: "Aftermath; universe gaps",
   },
+  {
+    key: "/onchain/wallets/{address}/pnl",
+    name: "Wallet PnL",
+    request: "GET /onchain/wallets/{remover}/pnl?networks=solana&per_page=300",
+    shows: ["The remover’s swaps of the token: buys, sells, USD in and out, realized PnL", "The remover’s realized PnL across every token it swapped"],
+    why: "Context one hour after an alert: what CoinGecko records about the remover’s own trading. Past swaps only; no rule reads it.",
+    when: "Aftermath, 1 hour (from 9 Dec 2026)",
+  },
 ];
 
 const RPC: Source[] = [

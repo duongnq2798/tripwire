@@ -4,13 +4,19 @@
  * pools/multi), the pool price change since before the removal (OHLCV) and liquidity added back (case refills).
  * Alerts are never edited. Each aftermath has its own evidence pack "{sig}-{1h|24h}" with receipts.
  *
- * Budget: the batch is sized first to ceil(pools / 30) pools/multi calls plus one OHLCV call per record; what
+ * The 1 h record also reads the remover's trading record (CoinGecko wallet PnL, agent/remover-pnl.ts): one more
+ * call, extra rows only; it never changes the record's status.
+ *
+ * Budget: the batch is sized first to ceil(pools / 30) pools/multi calls plus one OHLCV call per record (and one
+ * wallet PnL call per 1 h record); what
  * does not fit is deferred to the next run (never written half-empty because of the cap). Records are
  * write-once, so a transient gap (pools/multi failed, a Solana RPC error, OHLCV failed) also defers the record;
  * "partial" is written only for values that are truly absent (no row for the pool, no trade since the removal),
  * or AFTERMATH_GIVE_UP_MS after the due time, with the failing call named in `reasons`.
  */
 import { ATTRIBUTION_TEXT } from "./types";
+import { observeRemoverPnl, PNL_PER_PAGE, trimPnlExcept } from "./remover-pnl";
+import { toStoredBody } from "./sources/stored";
 import { PackBuilder, joinPointer, pointer, rowByKey } from "./evidence";
 import type { DataStore } from "./act/store";
 import type { CoinGeckoSource } from "./sources/coingecko";
@@ -58,7 +64,8 @@ export async function runAftermath(i: AftermathInput): Promise<{ written: string
   // Size the batch to the budget first: ceil(pools / 30) pools/multi calls plus one OHLCV call per record.
   const batch = due.slice(0, i.maxPerRun);
   const multiCalls = (b: typeof batch) => Math.ceil(new Set(b.map((d) => d.alert.pool.address)).size / 30);
-  while (batch.length && multiCalls(batch) + batch.length > cg.remaining) batch.pop();
+  const pnlCalls = (b: typeof batch) => b.filter((d) => d.horizon === "1h").length;
+  while (batch.length && multiCalls(batch) + batch.length + pnlCalls(batch) > cg.remaining) batch.pop();
   let deferred = due.length - batch.length;
   if (!batch.length) return { written: [], deferred };
 
@@ -90,7 +97,7 @@ export async function runAftermath(i: AftermathInput): Promise<{ written: string
       deferred++;
       continue;
     }
-    if (cg.remaining < 1) {
+    if (cg.remaining < (horizon === "1h" ? 2 : 1)) {
       deferred++;
       continue;
     }
@@ -164,6 +171,23 @@ export async function runAftermath(i: AftermathInput): Promise<{ written: string
       reasons.push(`price: ${r.status === "SKIPPED" ? "budget cap" : r.reason}`);
     }
 
+    // The remover's trading record (1 h only). A failed call is transient like the others.
+    let remover: NonNullable<AftermathFile["values"]["remover"]> | undefined;
+    if (horizon === "1h" && !(transient && !giveUp)) {
+      const p = await cg.walletPnl(alert.remover, PNL_PER_PAGE);
+      if (p.status === "OK") {
+        const sb = toStoredBody(p.fetched, `${dir}/remover-pnl.json`, trimPnlExcept(alert.pool.baseMint));
+        bodies.push(sb);
+        const got = observeRemoverPnl(b, sb, alert.pool.baseMint);
+        remover = got.values;
+        reasons.push(...got.reasons);
+      } else {
+        transient = true;
+        i.onError("aftermath", `wallet pnl: ${p.status === "SKIPPED" ? "budget cap" : p.reason}`, alert.pool.address);
+        reasons.push(`remover.pnl: ${p.status === "SKIPPED" ? "budget cap" : p.reason}`);
+      }
+    }
+
     if (transient && !giveUp) {
       deferred++;
       continue;
@@ -188,14 +212,15 @@ export async function runAftermath(i: AftermathInput): Promise<{ written: string
       });
     }
 
-    const values = {
+    const core = {
       quoteVaultNow: qNow?.id ?? null,
       baseVaultNow: bNow?.id ?? null,
       reportedReserveUsd: reserve?.id ?? null,
       priceChangePct: change?.id ?? null,
       refillQuoteAdded: refill?.id ?? null,
     };
-    const got = Object.values(values).filter(Boolean).length;
+    const got = Object.values(core).filter(Boolean).length;
+    const values: AftermathFile["values"] = remover ? { ...core, remover } : core;
     if (transient) reasons.push(`written ${Math.round((nowMs - Date.parse(d.dueAt)) / 3600_000)}h after it was due with a call still failing`);
     const pack = b.build();
     const file: AftermathFile = {

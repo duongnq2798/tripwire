@@ -891,6 +891,16 @@ export interface AftermathFile {
     reportedReserveUsd: string | null;
     priceChangePct: string | null;
     refillQuoteAdded: string | null;
+    /** (1 h records from 9 Dec 2026) The remover's trading record from CoinGecko wallet PnL. Absent in older records. */
+    remover?: {
+      tokens: string | null;
+      realizedUsd: string | null;
+      tokenBuys: string | null;
+      tokenSells: string | null;
+      tokenBoughtUsd: string | null;
+      tokenSoldUsd: string | null;
+      tokenRealizedUsd: string | null;
+    };
   };
   refills: AddEvent[];
   evidence: EvidencePack;

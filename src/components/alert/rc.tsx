@@ -1,6 +1,7 @@
 import { cache, type ReactNode } from "react";
 import { Num, ReceiptBody } from "@/components/receipt";
 import { display, type Receipt } from "@/lib/receipts";
+import { sharedReceiptId } from "@/lib/receipt-id";
 
 /*
  * Shared receipts for record pages. An alert page cites the same evidence row many times (brief, both brief
@@ -14,11 +15,7 @@ import { display, type Receipt } from "@/lib/receipts";
 
 const registry = cache(() => ({ ids: new Set<string>() }));
 
-/** DOM id of a shareable receipt (evidence rows only), or null. */
-export function sharedReceiptId(r: Receipt): string | null {
-  if (!r.packId || r.origin === "record") return null;
-  return `rcs-${r.packId.slice(0, 12)}-${r.id}`.replace(/[^a-zA-Z0-9_-]/g, "");
-}
+export { sharedReceiptId };
 
 function unique(receipts: Array<Receipt | null | undefined>): Array<{ id: string; r: Receipt }> {
   const seen = new Map<string, Receipt>();

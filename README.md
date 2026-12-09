@@ -138,6 +138,7 @@ committed data.
 | `GET /onchain/networks/solana/pools/multi/{pools}` | Up to 30 pools per call: pinned or open-case pools missing from the megafilter pages, and reserve now for aftermath | "After the removal" |
 | `GET /onchain/networks/solana/pools/{pool}/ohlcv/minute` | 5-minute candles: price before and after the removal | Alert evidence, "After the removal" |
 | `GET /onchain/networks/solana/pools/{pool}/trades` | Did the remover sell the base token within 60 minutes (R4)? | "Why it alerted", evidence rows |
+| `GET /onchain/wallets/{address}/pnl?networks=solana` | The remover's swap record, read for the 1 h aftermath (from 9 Dec 2026): its buys and sells of the token, USD in and out, realized PnL on it and across all its tokens. Context only: no rule reads it | "After the removal", "One hour later" |
 
 ## How Solana is used
 

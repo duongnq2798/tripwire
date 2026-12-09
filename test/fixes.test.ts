@@ -215,7 +215,28 @@ describe("F4 / F5 / R5 aftermath", () => {
   const ohlcvAt = (startSec: number) => ({ status: "OK" as const, endpoint: "ohlcv", fetched: fetched({ data: { attributes: { ohlcv_list: [[startSec, 1, 1, 1, 0.0001, 10]] } } }, CG_REQ) });
   const multiOk = () => [{ status: "OK" as const, endpoint: "multi", fetched: fetched({ data: [{ attributes: { address: BUFFET_POOL, reserve_in_usd: "123.4" } }] }, CG_REQ) }];
 
-  function setup(o: { remaining: number; multi?: unknown[]; ohlcv?: unknown; vault?: () => unknown; now?: string }) {
+  /** SYNTHETIC wallet PnL body: two tokens, one of them the alert's base token at index 1. */
+  const pnlBody = (withToken = true) => ({
+    data: {
+      id: alert.remover,
+      type: "wallet_pnl",
+      attributes: {
+        wallet_address: alert.remover,
+        total_realized_pnl_usd: "54412.5",
+        total_unrealized_pnl_usd: "-10",
+        total_tokens: 2,
+        token_stats: [
+          { network: "solana", address: "OtherMint1111111111111111111111111111111111", realized_pnl_usd: "100", total_buy_count: 3, total_sell_count: 1, total_buy_usd: "50", total_sell_usd: "150" },
+          withToken
+            ? { network: "solana", address: alert.pool.baseMint, realized_pnl_usd: "540.25", total_buy_count: 2, total_sell_count: 4, total_buy_usd: "120", total_sell_usd: "660.25" }
+            : { network: "solana", address: "ThirdMint1111111111111111111111111111111111", realized_pnl_usd: "1", total_buy_count: 1, total_sell_count: 1, total_buy_usd: "1", total_sell_usd: "2" },
+        ],
+      },
+    },
+  });
+  const pnlOk = (withToken = true) => ({ status: "OK" as const, endpoint: "pnl", fetched: fetched(pnlBody(withToken), { ...CG_REQ, path: `/onchain/wallets/${alert.remover}/pnl` } as typeof CG_REQ) });
+
+  function setup(o: { remaining: number; multi?: unknown[]; ohlcv?: unknown; vault?: () => unknown; now?: string; pnl?: unknown }) {
     const store = new DataStore(tempDataDir());
     store.writeAlert(alert);
     let remaining = o.remaining;
@@ -230,6 +251,10 @@ describe("F4 / F5 / R5 aftermath", () => {
       ohlcvMinute: vi.fn(async () => {
         remaining--;
         return o.ohlcv ?? ohlcvAt(removalSec + 600);
+      }),
+      walletPnl: vi.fn(async () => {
+        remaining--;
+        return o.pnl ?? pnlOk();
       }),
     };
     const rpc = { getTokenAccountBalance: vi.fn(async () => (o.vault ?? vaultOk)()) };
@@ -276,6 +301,51 @@ describe("F4 / F5 / R5 aftermath", () => {
     const g = after.store.readAftermath(alert.id, "1h")!;
     expect(g.values.priceChangePct).not.toBeNull();
     expect(g.evidence.rows.find((x) => x.key === "price.changePct")!.value).toBeCloseTo(-50, 6);
+  });
+
+  it("the 1h record needs room for the wallet PnL call too", async () => {
+    const s = setup({ remaining: 2 }); // pools/multi + OHLCV fit, wallet PnL does not
+    expect(await s.run()).toEqual({ written: [], deferred: 1 });
+    expect(s.cg.walletPnl).not.toHaveBeenCalled();
+  });
+
+  it("the 1h record carries the remover's trading record, with receipts into a trimmed body", async () => {
+    const s = setup({ remaining: 50 });
+    expect((await s.run()).written).toHaveLength(1);
+    expect(s.cg.walletPnl).toHaveBeenCalledWith(alert.remover, 300);
+    const f = s.store.readAftermath(alert.id, "1h")!;
+    expect(f.status).toBe("partial"); // no case in this setup, so 4 of the 5 core values; the remover rows never count
+    const r = f.values.remover!;
+    const val = (id: string | null) => f.evidence.rows.find((x) => x.id === id)?.value;
+    expect(val(r.tokens)).toBe(2);
+    expect(val(r.realizedUsd)).toBeCloseTo(54412.5, 6);
+    expect(val(r.tokenBuys)).toBe(2);
+    expect(val(r.tokenSells)).toBe(4);
+    expect(val(r.tokenBoughtUsd)).toBe(120);
+    expect(val(r.tokenSoldUsd)).toBeCloseTo(660.25, 6);
+    expect(val(r.tokenRealizedUsd)).toBeCloseTo(540.25, 6);
+    const tokenRow = f.evidence.rows.find((x) => x.id === r.tokenSoldUsd)!;
+    expect(tokenRow.jsonPointer).toBe("/data/attributes/token_stats/1/total_sell_usd");
+    // Stored body: other rows emptied in place, full text kept for re-hashing.
+    const sb = s.store.readJson<StoredBody>(tokenRow.bodyRef!)!;
+    expect(sb.trimmed).toBe(true);
+    expect((sb.body as ReturnType<typeof pnlBody>).data.attributes.token_stats[0]).toEqual({});
+    expect(verifyStoredBody(sb).ok).toBe(true);
+  });
+
+  it("says so when CoinGecko has no swap of this token by the remover", async () => {
+    const s = setup({ remaining: 50, pnl: pnlOk(false) });
+    await s.run();
+    const f = s.store.readAftermath(alert.id, "1h")!;
+    expect(f.values.remover!.tokens).not.toBeNull();
+    expect(f.values.remover!.tokenSoldUsd).toBeNull();
+    expect(f.reasons.join(" ")).toMatch(/recorded no swap of this token by the remover/);
+  });
+
+  it("a failed wallet PnL call defers the 1h record like any other gap", async () => {
+    const s = setup({ remaining: 50, pnl: { status: "ERROR", endpoint: "pnl", request: CG_REQ, reason: "HTTP 500", httpStatus: 500 } });
+    expect((await s.run()).deferred).toBe(1);
+    expect(s.store.hasAftermath(alert.id, "1h")).toBe(false);
   });
 });
 

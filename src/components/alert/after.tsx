@@ -140,6 +140,7 @@ export function AftermathCard({ a, horizon, file, nowMs }: { a: AlertFile; horiz
           <Num r={row(file.values.refillQuoteAdded)} />
         </dd>
       </dl>
+      {file.values.remover ? <RemoverRecord v={file.values.remover} row={row} /> : null}
       <p className="mt-auto border-t border-line pt-2 text-caption text-muted">
         Observed <Num r={fromRecord({ ref, pointer: "/observedAt", label: "Observed at", value: file.observedAt, unit: "iso", kind: "aftermath" })} />
         {file.reasons.map((x, i) => (
@@ -150,6 +151,54 @@ export function AftermathCard({ a, horizon, file, nowMs }: { a: AlertFile; horiz
         ))}
       </p>
     </Card>
+  );
+}
+
+/**
+ * The remover's swap record from CoinGecko wallet PnL, read for the 1 h record. Past swaps only: it says nothing
+ * about intent and no rule reads it.
+ */
+const swaps = (r: { value: unknown } | null) => (r?.value === 1 ? "swap" : "swaps");
+
+function RemoverRecord({ v, row }: { v: NonNullable<AftermathFile["values"]["remover"]>; row: (id: string | null) => ReturnType<typeof fromEvidence> }) {
+  const hasToken = v.tokenBuys !== null || v.tokenSells !== null;
+  return (
+    <div className="border-t border-line pt-2">
+      <span className="face block text-caption text-muted">The remover&rsquo;s swaps, as CoinGecko records them</span>
+      <dl className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-small">
+        {hasToken ? (
+          <>
+            <dt className="text-muted">
+              Bought this token, <Num r={row(v.tokenBuys)} /> {swaps(row(v.tokenBuys))}
+            </dt>
+            <dd className="text-right">
+              <Num r={row(v.tokenBoughtUsd)} />
+            </dd>
+            <dt className="text-muted">
+              Sold this token, <Num r={row(v.tokenSells)} /> {swaps(row(v.tokenSells))}
+            </dt>
+            <dd className="text-right">
+              <Num r={row(v.tokenSoldUsd)} />
+            </dd>
+            <dt className="text-muted">Realized PnL on this token</dt>
+            <dd className="text-right">
+              <Num r={row(v.tokenRealizedUsd)} />
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt className="text-muted">This token</dt>
+            <dd className="text-right text-muted">no swaps recorded</dd>
+          </>
+        )}
+        <dt className="text-muted">
+          Realized PnL, all <Num r={row(v.tokens)} /> tokens it swapped
+        </dt>
+        <dd className="text-right">
+          <Num r={row(v.realizedUsd)} />
+        </dd>
+      </dl>
+    </div>
   );
 }
 
