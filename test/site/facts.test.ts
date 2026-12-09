@@ -3,19 +3,36 @@
  *  - pqc-alert.json: PQC / SOL, the creator removed >99.9% 35 min after creating the pool; no candle after it.
  *  - pqc-aftermath-1h.json: its 1-hour aftermath record.
  *  - beast-refill-alert.json: BEAST / SOL, with a candle after the removal and a refill earlier in its case episode.
+ *  - remover-<sig prefix>-alert.json / -aftermath-1h.json (9 Dec 2026): four alerts whose 1-hour record carries the
+ *    remover's CoinGecko wallet PnL: 35z9 (bought 2, sold 0), 5Arf (bought 3, sold 1), 56it (wallet swapped 5
+ *    tokens, not this one), 251A (no swaps at all).
  * Every fact is a receipt over stored evidence; a fact the evidence does not support is null.
  */
 import { describe, expect, it } from "vitest";
 import type { AftermathFile, AlertFile } from "../../agent/types";
-import { alertFacts, changeWords, factChips, plainDuration, pricePair, shareWord, shortAmount, shortUsd, SHARE_WORD_THRESHOLDS, unitUsd } from "../../src/lib/facts";
+import { alertFacts, REMOVER_NO_SWAP_REASON, changeWords, factChips, plainDuration, pricePair, shareWord, shortAmount, shortUsd, SHARE_WORD_THRESHOLDS, unitUsd } from "../../src/lib/facts";
 import { display } from "../../src/lib/receipts";
 import pqcJson from "./fixtures/facts/pqc-alert.json";
 import pqcAfJson from "./fixtures/facts/pqc-aftermath-1h.json";
 import beastJson from "./fixtures/facts/beast-refill-alert.json";
+import r35Alert from "./fixtures/facts/remover-35z9jV5WFVfD-alert.json";
+import r35Af from "./fixtures/facts/remover-35z9jV5WFVfD-aftermath-1h.json";
+import r5aAlert from "./fixtures/facts/remover-5Arf9V6trbkk-alert.json";
+import r5aAf from "./fixtures/facts/remover-5Arf9V6trbkk-aftermath-1h.json";
+import r56Alert from "./fixtures/facts/remover-56itRbfitBDm-alert.json";
+import r56Af from "./fixtures/facts/remover-56itRbfitBDm-aftermath-1h.json";
+import r25Alert from "./fixtures/facts/remover-251ArofmnHxG-alert.json";
+import r25Af from "./fixtures/facts/remover-251ArofmnHxG-aftermath-1h.json";
 
 const pqc = pqcJson as unknown as AlertFile;
 const pqcAf = pqcAfJson as unknown as AftermathFile;
 const beast = beastJson as unknown as AlertFile;
+const REMOVER = {
+  "35z9jV5WFVfD": [r35Alert, r35Af],
+  "5Arf9V6trbkk": [r5aAlert, r5aAf],
+  "56itRbfitBDm": [r56Alert, r56Af],
+  "251ArofmnHxG": [r25Alert, r25Af],
+} as const;
 
 describe("shareWord", () => {
   it("uses the policy's own thresholds", () => {
@@ -222,5 +239,48 @@ describe("case window rows written before the fix (live PQC e60/e61)", () => {
     expect(e60.label).toMatch(/before this removal/);
     const fixed = { ...pqc.evidence, rows: pqc.evidence.rows.map((r) => (r.key === "case.removalCount24h" ? { ...r, value: 1, formula: "count of case.removals in window (ending at the later of the run start and the newest removal)" } : r)) };
     expect(fromEvidence(fixed, "case.removalCount24h")!.label).not.toMatch(/before this removal/);
+  });
+});
+
+describe("removerSwaps: the remover's CoinGecko swap record from the 1-hour record (live samples, 9 Dec 2026)", () => {
+  const load = (p: keyof typeof REMOVER) => {
+    const [a, af] = REMOVER[p] as unknown as [AlertFile, AftermathFile];
+    return { a, af, f: alertFacts(a, { aftermath: [af] }) };
+  };
+
+  it("reads this coin's row and the wallet totals, each a receipt from the 1-hour record", () => {
+    const { af, f } = load("35z9jV5WFVfD");
+    const rs = f.removerSwaps!;
+    expect(rs.coin).toBe("rows");
+    expect([rs.buys?.value, rs.sells?.value, rs.tokens?.value]).toEqual([2, 0, 88]);
+    expect(display(rs.boughtUsd!)).toBe("$3,060");
+    expect(Math.round(rs.realizedUsd!.value as number)).toBe(250897);
+    for (const r of [rs.tokens, rs.realizedUsd, rs.buys, rs.sells, rs.boughtUsd, rs.soldUsd, rs.coinRealizedUsd]) expect(r?.packId).toBe(af.evidence.id);
+  });
+
+  it("keeps a sell and its realized PnL on this coin", () => {
+    const rs = load("5Arf9V6trbkk").f.removerSwaps!;
+    expect([rs.buys?.value, rs.sells?.value]).toEqual([3, 1]);
+    expect(rs.coinRealizedUsd?.value as number).toBeGreaterThan(0);
+  });
+
+  it("tells 'no swap of this coin' (every row returned) apart from 'not in the rows returned'", () => {
+    const { af, f } = load("56itRbfitBDm");
+    expect(af.reasons).toContain(REMOVER_NO_SWAP_REASON);
+    expect(f.removerSwaps!.coin).toBe("none");
+    expect(f.removerSwaps!.tokens?.value).toBe(5);
+    const g = alertFacts(load("56itRbfitBDm").a, { aftermath: [{ ...af, reasons: ["remover.pnl.token: n/a, this token is not in the first 300 of 412 rows CoinGecko returned"] }] });
+    expect(g.removerSwaps!.coin).toBe("unknown");
+  });
+
+  it("a wallet with no swaps at all", () => {
+    const rs = load("251ArofmnHxG").f.removerSwaps!;
+    expect(rs.tokens?.value).toBe(0);
+    expect(rs.buys).toBeNull();
+  });
+
+  it("is null without a 1-hour record that read it", () => {
+    expect(alertFacts(pqc, { aftermath: [pqcAf] }).removerSwaps).toBeNull();
+    expect(load("35z9jV5WFVfD").a && alertFacts(load("35z9jV5WFVfD").a).removerSwaps).toBeNull();
   });
 });

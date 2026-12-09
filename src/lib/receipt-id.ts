@@ -9,3 +9,10 @@ export function sharedReceiptId(r: Pick<Receipt, "packId" | "origin" | "id">): s
   const suffix = dash >= 0 ? r.packId.slice(dash) : "";
   return `rcs-${r.packId.slice(0, Math.min(12, dash >= 0 ? dash : 12))}${suffix}-${r.id}`.replace(/[^a-zA-Z0-9_-]/g, "");
 }
+
+/** A row's chip text: its id, with the record it is in when that is an aftermath record ("1h e6"), so it is not
+ * mistaken for the alert's own row of the same number. */
+export function citeLabel(r: Pick<Receipt, "id" | "packId">): string {
+  const m = r.packId ? /-(1h|24h)$/.exec(r.packId) : null;
+  return m ? `${m[1]} ${r.id}` : r.id;
+}

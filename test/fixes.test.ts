@@ -7,6 +7,7 @@ import { sha256Hex } from "../agent/lib/http";
 import { formatPct, formatUsd } from "../agent/render/format";
 import { toStoredBody, verifyStoredBody } from "../agent/sources/stored";
 import { verifyRemoval, decimalToRaw, rawToUi } from "../agent/sources/rpc";
+import { REMOVER_NO_SWAP_REASON } from "../src/lib/facts";
 import { runAftermath, AFTERMATH_GIVE_UP_MS } from "../agent/aftermath";
 import { maybeWriteDigest } from "../agent/digest";
 import { buildPayload } from "../agent/act/outbox";
@@ -339,7 +340,7 @@ describe("F4 / F5 / R5 aftermath", () => {
     const f = s.store.readAftermath(alert.id, "1h")!;
     expect(f.values.remover!.tokens).not.toBeNull();
     expect(f.values.remover!.tokenSoldUsd).toBeNull();
-    expect(f.reasons.join(" ")).toMatch(/recorded no swap of this token by the remover/);
+    expect(f.reasons).toContain(REMOVER_NO_SWAP_REASON); // the exact string the site reads (src/lib/facts.ts)
   });
 
   it("a failed wallet PnL call defers the 1h record like any other gap", async () => {

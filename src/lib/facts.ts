@@ -112,7 +112,32 @@ export interface AlertFacts {
   putBack: Receipt | null;
   /** Whether anything was put back (bool, Tripwire computation over `putBack`). */
   anythingPutBack: Receipt | null;
+  /**
+   * The remover's swaps as CoinGecko wallet PnL records them, read once for the 1 h aftermath record (records from
+   * 9 Dec 2026). Context only: no rule reads it, and it says nothing about why the money was taken out. Null when
+   * there is no such record.
+   */
+  removerSwaps: RemoverSwaps | null;
 }
+
+export interface RemoverSwaps {
+  /** Tokens the wallet has swap stats for, all time (count), and its realized PnL from swaps over all of them (USD). */
+  tokens: Receipt | null;
+  realizedUsd: Receipt | null;
+  /**
+   * This coin: "rows" = CoinGecko's row for it (below); "none" = CoinGecko recorded no swap of it by this wallet;
+   * "unknown" = not in the rows the call returned (a wallet with more tokens than one page), so nothing is said.
+   */
+  coin: "rows" | "none" | "unknown";
+  buys: Receipt | null;
+  sells: Receipt | null;
+  boughtUsd: Receipt | null;
+  soldUsd: Receipt | null;
+  coinRealizedUsd: Receipt | null;
+}
+
+/** The reason the agent writes when the PnL response has every row and none is this coin (agent/remover-pnl.ts). */
+export const REMOVER_NO_SWAP_REASON = "remover.pnl.token: CoinGecko recorded no swap of this token by the remover";
 
 const num = (r: Receipt | null): number | null => (r && typeof r.value === "number" && Number.isFinite(r.value) ? r.value : null);
 const str = (r: Receipt | null): string | null => (r && typeof r.value === "string" && r.value ? r.value : null);
@@ -277,6 +302,25 @@ export function alertFacts(a: AlertFile, opts: { aftermath?: Array<AftermathFile
     ? computed({ id: cid("put-back"), label: "Anything put back into the pool after the removal", value: num(putBack)! > 0, unit: "bool", formula: `${putBack.id} > 0`, inputs: [putBack] })
     : null;
 
+  // The remover's swaps: only the 1 h record reads them.
+  const af1 = byHorizon("1h");
+  const rv = af1?.values.remover;
+  let removerSwaps: RemoverSwaps | null = null;
+  if (af1 && rv) {
+    const r = (id: string | null) => (id ? fromEvidence(af1.evidence, id) : null);
+    const hasRow = !!(rv.tokenBuys || rv.tokenSells || rv.tokenBoughtUsd || rv.tokenSoldUsd);
+    removerSwaps = {
+      tokens: r(rv.tokens),
+      realizedUsd: r(rv.realizedUsd),
+      coin: hasRow ? "rows" : (af1.reasons ?? []).includes(REMOVER_NO_SWAP_REASON) ? "none" : "unknown",
+      buys: r(rv.tokenBuys),
+      sells: r(rv.tokenSells),
+      boughtUsd: r(rv.tokenBoughtUsd),
+      soldUsd: r(rv.tokenSoldUsd),
+      coinRealizedUsd: r(rv.tokenRealizedUsd),
+    };
+  }
+
   // Raises: R3 / R4 hits that actually raised the level, read from the alert record's hits (the inputs the agent
   // recorded when it decided). A hit without the expected inputs is left out.
   const raises: AlertFacts["raises"] = [];
@@ -321,6 +365,7 @@ export function alertFacts(a: AlertFile, opts: { aftermath?: Array<AftermathFile
     leftShare,
     putBack,
     anythingPutBack,
+    removerSwaps,
   };
 }
 

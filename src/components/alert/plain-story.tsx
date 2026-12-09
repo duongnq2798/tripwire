@@ -7,6 +7,7 @@ import { coinName } from "@/components/story";
 import { changeWords, plainDuration, potAlmostEmpty, pricePair, shortAmount, shortUsd, type AlertFacts } from "@/lib/facts";
 import { RelativeTimeText } from "@/components/story/relative-time-text";
 import type { Receipt } from "@/lib/receipts";
+import { citeLabel } from "@/lib/receipt-id";
 import { utcDateTime } from "@/lib/time";
 import { Rc as Num } from "./rc";
 
@@ -37,7 +38,7 @@ function Cite({ rs }: { rs: Array<Receipt | null | undefined> }) {
         <span key={r.id}>
           {i ? " " : null}
           <Num r={r} className="rounded-sm bg-surface-2 px-1 py-px text-muted hover:text-ink">
-            {r.origin === "record" ? "record" : r.id}
+            {r.origin === "record" ? "record" : citeLabel(r)}
           </Num>
         </span>
       ))}
@@ -182,6 +183,133 @@ export function PlainStory({ alert, facts: f, nowMs }: { alert: AlertFile; facts
         <Cite rs={[f.potLifetime]} />
       </>,
     );
+  }
+
+  // 2b. The remover's swaps, from CoinGecko wallet PnL in the 1 h record (context only, never a reason).
+  const rs = f.removerSwaps;
+  if (rs) {
+    const tokens = n(rs.tokens?.value);
+    const realized = n(rs.realizedUsd?.value);
+    const buys = n(rs.buys?.value);
+    const sells = n(rs.sells?.value);
+    const coinRealized = n(rs.coinRealizedUsd?.value);
+    const swaps = (k: number) => (k === 1 ? "swap" : "swaps");
+    const pnl = (r: Receipt | null, v: number, what: string) => (
+      <>
+        realized {v < 0 ? "loss" : "profit"} {what}{" "}
+        <Num r={r} label={r?.label} className="face">
+          {shortUsd(Math.abs(v))}
+        </Num>
+      </>
+    );
+    if (tokens === 0) {
+      sentences.push(
+        <>
+          An hour after the removal, CoinGecko had{" "}
+          <Num r={rs.tokens} label="Tokens the wallet swapped, as CoinGecko records them" className="face">
+            no swaps
+          </Num>{" "}
+          on record for this wallet.
+          <Cite rs={[rs.tokens]} />
+        </>,
+      );
+    } else {
+      if (rs.coin === "rows" && buys !== null && sells !== null) {
+        sentences.push(
+          <>
+            An hour after the removal, CoinGecko&rsquo;s record of this wallet&rsquo;s swaps showed it{" "}
+            {buys > 0 ? (
+              <>
+                bought the coin in{" "}
+                <Num r={rs.buys} label="Swap buys of this coin by the wallet" className="face">
+                  {buys}
+                </Num>{" "}
+                {swaps(buys)}
+                {n(rs.boughtUsd?.value) !== null ? (
+                  <>
+                    {" "}
+                    for{" "}
+                    <Num r={rs.boughtUsd} label="Dollars it spent buying the coin in swaps" className="face">
+                      {shortUsd(n(rs.boughtUsd?.value)!)}
+                    </Num>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <>never bought the coin in a swap</>
+            )}{" "}
+            and{" "}
+            {sells > 0 ? (
+              <>
+                sold it in{" "}
+                <Num r={rs.sells} label="Swap sells of this coin by the wallet" className="face">
+                  {sells}
+                </Num>{" "}
+                {swaps(sells)}
+                {n(rs.soldUsd?.value) !== null ? (
+                  <>
+                    {" "}
+                    for{" "}
+                    <Num r={rs.soldUsd} label="Dollars it got selling the coin in swaps" className="face">
+                      {shortUsd(n(rs.soldUsd?.value)!)}
+                    </Num>
+                  </>
+                ) : null}
+                {coinRealized !== null && coinRealized !== 0 ? <>, a {pnl(rs.coinRealizedUsd, coinRealized, "of")} on this coin</> : null}
+              </>
+            ) : buys > 0 ? (
+              <>
+                had{" "}
+                <Num r={rs.sells} label="Swap sells of this coin by the wallet" className="face">
+                  not sold any
+                </Num>
+              </>
+            ) : (
+              <>
+                <Num r={rs.sells} label="Swap sells of this coin by the wallet" className="face">
+                  never sold it
+                </Num>{" "}
+                in one either
+              </>
+            )}
+            .<Cite rs={[rs.buys, rs.boughtUsd, rs.sells, rs.soldUsd, sells > 0 ? rs.coinRealizedUsd : null]} />
+          </>,
+        );
+      } else if (rs.coin === "none") {
+        sentences.push(
+          <>
+            An hour after the removal, CoinGecko had no swaps of this coin on record for this wallet.
+            <Cite rs={[rs.tokens]} />
+          </>,
+        );
+      }
+      if (tokens !== null && realized !== null) {
+        const lead = rs.coin === "unknown" ? <>An hour after the removal, CoinGecko&rsquo;s record of this wallet&rsquo;s swaps covered</> : <>Across the</>;
+        sentences.push(
+          <>
+            {lead}{" "}
+            <Num r={rs.tokens} label="Tokens the wallet swapped, as CoinGecko records them" className="face">
+              {tokens}
+            </Num>{" "}
+            {tokens === 1 ? "token" : "tokens"}
+            {rs.coin === "unknown" ? ", with " : " it has swapped, CoinGecko puts its "}
+            {realized === 0 ? (
+              <>
+                {rs.coin === "unknown" ? "no" : "realized profit or loss at"}{" "}
+                <Num r={rs.realizedUsd} label="Realized PnL from swaps, all tokens" className="face">
+                  {rs.coin === "unknown" ? "realized profit or loss" : "$0"}
+                </Num>
+              </>
+            ) : rs.coin === "unknown" ? (
+              <>a {pnl(rs.realizedUsd, realized, "of")}</>
+            ) : (
+              pnl(rs.realizedUsd, realized, "at")
+            )}
+            .<Cite rs={[rs.tokens, rs.realizedUsd]} />
+          </>,
+        );
+      }
+    }
   }
 
   // 3. After: what is left, and the price. With almost nothing left in the pot, the quoted price says little (a
