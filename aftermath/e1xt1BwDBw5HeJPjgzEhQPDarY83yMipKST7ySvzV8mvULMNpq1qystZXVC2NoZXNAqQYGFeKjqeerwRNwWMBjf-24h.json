@@ -1,0 +1,117 @@
+{
+  "alertId": "e1xt1BwDBw5HeJPjgzEhQPDarY83yMipKST7ySvzV8mvULMNpq1qystZXVC2NoZXNAqQYGFeKjqeerwRNwWMBjf",
+  "attribution": "Data by CoinGecko API",
+  "dueAt": "2026-12-09T04:37:28.491Z",
+  "evidence": {
+    "bodies": [
+      "evidence/e1xt1BwDBw5HeJPjgzEhQPDarY83yMipKST7ySvzV8mvULMNpq1qystZXVC2NoZXNAqQYGFeKjqeerwRNwWMBjf-24h/quote-vault-now.json",
+      "evidence/e1xt1BwDBw5HeJPjgzEhQPDarY83yMipKST7ySvzV8mvULMNpq1qystZXVC2NoZXNAqQYGFeKjqeerwRNwWMBjf-24h/base-vault-now.json",
+      "evidence/e1xt1BwDBw5HeJPjgzEhQPDarY83yMipKST7ySvzV8mvULMNpq1qystZXVC2NoZXNAqQYGFeKjqeerwRNwWMBjf-24h/pools-multi.json"
+    ],
+    "createdAt": "2026-12-09T04:37:32.323Z",
+    "id": "e1xt1BwDBw5HeJPjgzEhQPDarY83yMipKST7ySvzV8mvULMNpq1qystZXVC2NoZXNAqQYGFeKjqeerwRNwWMBjf-24h",
+    "rows": [
+      {
+        "bodyRef": "evidence/e1xt1BwDBw5HeJPjgzEhQPDarY83yMipKST7ySvzV8mvULMNpq1qystZXVC2NoZXNAqQYGFeKjqeerwRNwWMBjf-24h/quote-vault-now.json",
+        "bodySha256": "3e8f01b9985d9f2319887f0f0b9426ee1677ab10eecb10d2fb9f5429aa77f64d",
+        "fetchedAt": "2026-12-09T04:38:11.438Z",
+        "id": "e1",
+        "jsonPointer": "/result/value/uiAmountString",
+        "key": "quoteVault.now",
+        "kind": "observed",
+        "label": "SOL vault balance now (onchain)",
+        "request": {
+          "host": "api.mainnet-beta.solana.com",
+          "method": "getTokenAccountBalance",
+          "rpcParams": [
+            "RX2Ci6ynJ8nLHwbjZPCr1msSVaPQruh6TA9K6GYjjWP",
+            {
+              "commitment": "confirmed"
+            }
+          ],
+          "source": "solana-rpc"
+        },
+        "source": "solana-rpc",
+        "unit": "SOL",
+        "value": 1.1e-8
+      },
+      {
+        "bodyRef": "evidence/e1xt1BwDBw5HeJPjgzEhQPDarY83yMipKST7ySvzV8mvULMNpq1qystZXVC2NoZXNAqQYGFeKjqeerwRNwWMBjf-24h/base-vault-now.json",
+        "bodySha256": "05c5e8be66cfb61cee72d56fdf92fbec990ea41674dc445c917b81787b8a3b41",
+        "fetchedAt": "2026-12-09T04:38:11.687Z",
+        "id": "e2",
+        "jsonPointer": "/result/value/uiAmountString",
+        "key": "baseVault.now",
+        "kind": "observed",
+        "label": "Base vault balance now (onchain)",
+        "request": {
+          "host": "api.mainnet-beta.solana.com",
+          "method": "getTokenAccountBalance",
+          "rpcParams": [
+            "93XMT4zTQAWLsLZL6n6TCkcKuB2FdrHQKP39w6bgfkix",
+            {
+              "commitment": "confirmed"
+            }
+          ],
+          "source": "solana-rpc"
+        },
+        "source": "solana-rpc",
+        "unit": "token",
+        "value": 0.001336
+      },
+      {
+        "bodyRef": "evidence/e1xt1BwDBw5HeJPjgzEhQPDarY83yMipKST7ySvzV8mvULMNpq1qystZXVC2NoZXNAqQYGFeKjqeerwRNwWMBjf-24h/pools-multi.json",
+        "bodySha256": "5e6adc73409038ab6570f799b9a370457cb1f8cf72755ef7d9e7284fee9b309d",
+        "fetchedAt": "2026-12-09T04:38:10.884Z",
+        "id": "e3",
+        "jsonPointer": "/data/1/attributes/reserve_in_usd",
+        "key": "pool.reportedReserveUsd",
+        "kind": "observed",
+        "label": "Reported reserve now (CoinGecko reserve_in_usd)",
+        "request": {
+          "host": "pro-api.coingecko.com",
+          "method": "GET",
+          "path": "/onchain/networks/solana/pools/multi/CR5Pz14YYGyUaoyfkW5MDLLvHJqUkNDBDEWiq592y7ny,3jTHQKKxiK2MKQfrTSDxm9BYXkA2fRP7HBu6w2QBrczT",
+          "query": {},
+          "source": "coingecko"
+        },
+        "source": "coingecko",
+        "unit": "USD",
+        "value": 0.0002020912061
+      },
+      {
+        "bodyRef": "state/cases.json",
+        "bodySha256": null,
+        "derivedFrom": [],
+        "fetchedAt": "2026-12-09T04:37:32.323Z",
+        "formula": "sum of case.refills[].quoteAdded after the removal",
+        "id": "e4",
+        "jsonPointer": "/c8708ab855305878/refills",
+        "key": "refill.quoteAdded",
+        "kind": "computed",
+        "label": "SOL added to the pool (by any address) since the removal (CoinGecko add events)",
+        "request": null,
+        "source": "tripwire",
+        "unit": "SOL",
+        "value": 0
+      }
+    ],
+    "schema": "tripwire.evidence.v1"
+  },
+  "horizon": "24h",
+  "observedAt": "2026-12-09T04:37:32.323Z",
+  "reasons": [
+    "price.changePct: n/a, no trades since the removal (the newest candle starts before it)"
+  ],
+  "refills": [],
+  "schema": "tripwire.aftermath.v1",
+  "slot": "2026-12-09T04:37",
+  "status": "partial",
+  "values": {
+    "baseVaultNow": "e2",
+    "priceChangePct": null,
+    "quoteVaultNow": "e1",
+    "refillQuoteAdded": "e4",
+    "reportedReserveUsd": "e3"
+  }
+}
