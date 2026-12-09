@@ -6014,6 +6014,13 @@
         "from": "escalated",
         "reason": "escalated: WARNING → CRITICAL",
         "to": "escalated"
+      },
+      {
+        "at": "2026-12-09T14:22:35.054Z",
+        "findingId": "1532688d6f48a0e2:close:2026-12-09T14:22",
+        "from": "escalated",
+        "reason": "no removal or add for policy.cases.closeAfterHours",
+        "to": "closed"
       }
     ],
     "id": "1532688d6f48a0e2",
@@ -6164,8 +6171,8 @@
     ],
     "remover": "7D2AAJcgcJUF8ZcZ6Ythm6iJNvEZqCDJzyRxfa8JuGib",
     "severity": "CRITICAL",
-    "state": "escalated",
-    "updatedAt": "2026-12-06T14:22:22.813Z",
+    "state": "closed",
+    "updatedAt": "2026-12-09T14:22:35.054Z",
     "watchUntil": "2026-12-09T14:12:30.000Z"
   },
   "156eda23a7c3d80c": {
@@ -23392,7 +23399,62 @@
     "lastAlertSeverity": "NOTICE",
     "openedAt": "2026-12-09T14:07:42.649Z",
     "pool": "GTw9WGDbpftAsMxWJ431a5PRo1Ms2WVN8pdd2a1rW9vZ",
-    "refills": [],
+    "refills": [
+      {
+        "at": "2026-12-09T13:56:18Z",
+        "evidence": {
+          "bodyRef": "evidence/3GVBs8F6F9QnXyQjtayXyXmdjNZwTAYznTYQMs23wyz9jDjpWBmfDqYU5XGg7fVqAWZgxdQa1QoXvFP4XpB6MEHe/events-add.json",
+          "bodySha256": "4b7be4be68d5008d7bbc8a06ce2566bf303e2be4bf01e6080891b93850a7de84",
+          "fetchedAt": "2026-12-09T14:23:11.199Z",
+          "id": "add",
+          "jsonPointer": "/data/1/attributes/quote_token_amount",
+          "key": "add.quoteAmount",
+          "kind": "observed",
+          "label": "Quote side added (CoinGecko add event)",
+          "request": {
+            "host": "pro-api.coingecko.com",
+            "method": "GET",
+            "path": "/onchain/networks/solana/pools/GTw9WGDbpftAsMxWJ431a5PRo1Ms2WVN8pdd2a1rW9vZ/liquidity_events",
+            "query": {
+              "kind": "add"
+            },
+            "source": "coingecko"
+          },
+          "source": "coingecko",
+          "unit": "SOL",
+          "value": 0.01
+        },
+        "quoteAdded": 0.01,
+        "txSig": "3GVBs8F6F9QnXyQjtayXyXmdjNZwTAYznTYQMs23wyz9jDjpWBmfDqYU5XGg7fVqAWZgxdQa1QoXvFP4XpB6MEHe"
+      },
+      {
+        "at": "2026-12-09T13:56:26Z",
+        "evidence": {
+          "bodyRef": "evidence/23tr5E4U6QxFYdSazx25CbFbEgeqyFqux9nyqnaDzGsueE12v4Vysz2V8WWRPrhosLZtaCprfhRR4h5B54PeWhh7/events-add.json",
+          "bodySha256": "4b7be4be68d5008d7bbc8a06ce2566bf303e2be4bf01e6080891b93850a7de84",
+          "fetchedAt": "2026-12-09T14:23:11.199Z",
+          "id": "add",
+          "jsonPointer": "/data/0/attributes/quote_token_amount",
+          "key": "add.quoteAmount",
+          "kind": "observed",
+          "label": "Quote side added (CoinGecko add event)",
+          "request": {
+            "host": "pro-api.coingecko.com",
+            "method": "GET",
+            "path": "/onchain/networks/solana/pools/GTw9WGDbpftAsMxWJ431a5PRo1Ms2WVN8pdd2a1rW9vZ/liquidity_events",
+            "query": {
+              "kind": "add"
+            },
+            "source": "coingecko"
+          },
+          "source": "coingecko",
+          "unit": "SOL",
+          "value": 0.010006471
+        },
+        "quoteAdded": 0.010006471,
+        "txSig": "23tr5E4U6QxFYdSazx25CbFbEgeqyFqux9nyqnaDzGsueE12v4Vysz2V8WWRPrhosLZtaCprfhRR4h5B54PeWhh7"
+      }
+    ],
     "removals": [
       {
         "at": "2026-12-09T13:56:17Z",
@@ -23412,8 +23474,8 @@
     "remover": "AS3LHMcvqt1SuievTBNTWMst7uLu3oJMjwf5bSozGtvM",
     "severity": "NOTICE",
     "state": "open",
-    "updatedAt": "2026-12-09T14:07:42.649Z",
-    "watchUntil": "2026-12-12T13:56:17.000Z"
+    "updatedAt": "2026-12-09T14:22:35.054Z",
+    "watchUntil": "2026-12-12T13:56:26.000Z"
   },
   "4bf7392bcab6c41d": {
     "cooldownUntil": "2026-12-07T10:37:23.548Z",
@@ -33307,6 +33369,46 @@
     "updatedAt": "2026-12-07T22:52:30.626Z",
     "watchUntil": "2026-12-10T13:20:53.000Z"
   },
+  "7166b233f086ccbf": {
+    "cooldownUntil": "2026-12-10T02:22:35.054Z",
+    "episodeStartAt": "2026-12-09T14:10:53.000Z",
+    "history": [
+      {
+        "at": "2026-12-09T14:22:35.054Z",
+        "findingId": "2EatARy4KyLMgTdCA5sSbqcHLXdvtw36E9iUnLRRWTtMzq7atPGXWKiLAxXhCPwz98iBAa2Nx49aTAWGFcezgJEe",
+        "from": null,
+        "reason": "opened: CRITICAL",
+        "to": "open"
+      }
+    ],
+    "id": "7166b233f086ccbf",
+    "lastAlertAt": "2026-12-09T14:22:35.054Z",
+    "lastAlertSeverity": "CRITICAL",
+    "openedAt": "2026-12-09T14:22:35.054Z",
+    "pool": "GzjEL1LDsfLtBGB4iJtq7FNfkQZ1X8epSScFjmkWDW3N",
+    "refills": [],
+    "removals": [
+      {
+        "at": "2026-12-09T14:10:53Z",
+        "evidenceRefs": {
+          "quoteRemoved": "2EatARy4KyLMgTdCA5sSbqcHLXdvtw36E9iUnLRRWTtMzq7atPGXWKiLAxXhCPwz98iBAa2Nx49aTAWGFcezgJEe#e21",
+          "quoteRemovedUsd": "2EatARy4KyLMgTdCA5sSbqcHLXdvtw36E9iUnLRRWTtMzq7atPGXWKiLAxXhCPwz98iBAa2Nx49aTAWGFcezgJEe#e31",
+          "quoteVault.pre": "2EatARy4KyLMgTdCA5sSbqcHLXdvtw36E9iUnLRRWTtMzq7atPGXWKiLAxXhCPwz98iBAa2Nx49aTAWGFcezgJEe#e19",
+          "sharePct": "2EatARy4KyLMgTdCA5sSbqcHLXdvtw36E9iUnLRRWTtMzq7atPGXWKiLAxXhCPwz98iBAa2Nx49aTAWGFcezgJEe#e22"
+        },
+        "quoteRemoved": 1083.950888943,
+        "quoteRemovedUsd": 67447.49839658871,
+        "quoteVaultPre": 1083.950888948,
+        "sharePct": 99.9999999995,
+        "txSig": "2EatARy4KyLMgTdCA5sSbqcHLXdvtw36E9iUnLRRWTtMzq7atPGXWKiLAxXhCPwz98iBAa2Nx49aTAWGFcezgJEe"
+      }
+    ],
+    "remover": "2uhr3L1WdWrD54Jm6Jx815qkipkFij57nQW8AV9ScS5K",
+    "severity": "CRITICAL",
+    "state": "open",
+    "updatedAt": "2026-12-09T14:22:35.054Z",
+    "watchUntil": "2026-12-12T14:10:53.000Z"
+  },
   "716fdfcb978cf77f": {
     "cooldownUntil": "2026-12-03T16:52:19.100Z",
     "episodeStartAt": "2026-12-02T07:35:35.000Z",
@@ -37735,6 +37837,46 @@
     "state": "open",
     "updatedAt": "2026-12-09T08:52:35.717Z",
     "watchUntil": "2026-12-12T08:43:07.000Z"
+  },
+  "7fb3c4373f01dd85": {
+    "cooldownUntil": "2026-12-10T02:22:35.054Z",
+    "episodeStartAt": "2026-12-09T14:14:55.000Z",
+    "history": [
+      {
+        "at": "2026-12-09T14:22:35.054Z",
+        "findingId": "R64wYVgrsEEsbE7s3EwMTyyETGafTw9NgMEWrhccrVUiLbcPhepfqg654RMdPF4nTJaZwLXigT38r55QACmKwKq",
+        "from": null,
+        "reason": "opened: CRITICAL",
+        "to": "open"
+      }
+    ],
+    "id": "7fb3c4373f01dd85",
+    "lastAlertAt": "2026-12-09T14:22:35.054Z",
+    "lastAlertSeverity": "CRITICAL",
+    "openedAt": "2026-12-09T14:22:35.054Z",
+    "pool": "CNssbYrknRZKdjZJS3Jdk1j2Ps7Kw9otHjScc7pFYAEq",
+    "refills": [],
+    "removals": [
+      {
+        "at": "2026-12-09T14:14:55Z",
+        "evidenceRefs": {
+          "quoteRemoved": "R64wYVgrsEEsbE7s3EwMTyyETGafTw9NgMEWrhccrVUiLbcPhepfqg654RMdPF4nTJaZwLXigT38r55QACmKwKq#e21",
+          "quoteRemovedUsd": "R64wYVgrsEEsbE7s3EwMTyyETGafTw9NgMEWrhccrVUiLbcPhepfqg654RMdPF4nTJaZwLXigT38r55QACmKwKq#e31",
+          "quoteVault.pre": "R64wYVgrsEEsbE7s3EwMTyyETGafTw9NgMEWrhccrVUiLbcPhepfqg654RMdPF4nTJaZwLXigT38r55QACmKwKq#e19",
+          "sharePct": "R64wYVgrsEEsbE7s3EwMTyyETGafTw9NgMEWrhccrVUiLbcPhepfqg654RMdPF4nTJaZwLXigT38r55QACmKwKq#e22"
+        },
+        "quoteRemoved": 718.058964994,
+        "quoteRemovedUsd": 44661.48216263499,
+        "quoteVaultPre": 718.058964998,
+        "sharePct": 99.9999999994,
+        "txSig": "R64wYVgrsEEsbE7s3EwMTyyETGafTw9NgMEWrhccrVUiLbcPhepfqg654RMdPF4nTJaZwLXigT38r55QACmKwKq"
+      }
+    ],
+    "remover": "BwXZiDw6QrEYH3igDzWEa5ydYGt1RUCSBpKfix22wPGd",
+    "severity": "CRITICAL",
+    "state": "open",
+    "updatedAt": "2026-12-09T14:22:35.054Z",
+    "watchUntil": "2026-12-12T14:14:55.000Z"
   },
   "7fc8741c8a8b3b59": {
     "cooldownUntil": "2026-12-09T07:37:31.187Z",
@@ -56489,6 +56631,46 @@
     "updatedAt": "2026-12-07T10:07:29.636Z",
     "watchUntil": "2026-12-07T09:59:51.000Z"
   },
+  "c348a669b1b29e78": {
+    "cooldownUntil": "2026-12-10T02:22:35.054Z",
+    "episodeStartAt": "2026-12-09T14:16:45.000Z",
+    "history": [
+      {
+        "at": "2026-12-09T14:22:35.054Z",
+        "findingId": "2QNYDdk1T37N1pqmUiczNEzYfWcXQPJSAJCYvuRpJ2VTniXAengCfxnEL7bpf1eSKtiJBVo1Z4yvgqniApsY2x43",
+        "from": null,
+        "reason": "opened: CRITICAL",
+        "to": "open"
+      }
+    ],
+    "id": "c348a669b1b29e78",
+    "lastAlertAt": "2026-12-09T14:22:35.054Z",
+    "lastAlertSeverity": "CRITICAL",
+    "openedAt": "2026-12-09T14:22:35.054Z",
+    "pool": "6yaJFko6m7Z11D2NBtsWfmm8Xdymz7CG3PFiw2QerpPe",
+    "refills": [],
+    "removals": [
+      {
+        "at": "2026-12-09T14:16:45Z",
+        "evidenceRefs": {
+          "quoteRemoved": "2QNYDdk1T37N1pqmUiczNEzYfWcXQPJSAJCYvuRpJ2VTniXAengCfxnEL7bpf1eSKtiJBVo1Z4yvgqniApsY2x43#e21",
+          "quoteRemovedUsd": "2QNYDdk1T37N1pqmUiczNEzYfWcXQPJSAJCYvuRpJ2VTniXAengCfxnEL7bpf1eSKtiJBVo1Z4yvgqniApsY2x43#e31",
+          "quoteVault.pre": "2QNYDdk1T37N1pqmUiczNEzYfWcXQPJSAJCYvuRpJ2VTniXAengCfxnEL7bpf1eSKtiJBVo1Z4yvgqniApsY2x43#e19",
+          "sharePct": "2QNYDdk1T37N1pqmUiczNEzYfWcXQPJSAJCYvuRpJ2VTniXAengCfxnEL7bpf1eSKtiJBVo1Z4yvgqniApsY2x43#e22"
+        },
+        "quoteRemoved": 1095.933667397,
+        "quoteRemovedUsd": 68004.5296597398,
+        "quoteVaultPre": 1095.933667402,
+        "sharePct": 99.9999999995,
+        "txSig": "2QNYDdk1T37N1pqmUiczNEzYfWcXQPJSAJCYvuRpJ2VTniXAengCfxnEL7bpf1eSKtiJBVo1Z4yvgqniApsY2x43"
+      }
+    ],
+    "remover": "G3HK4yTsNUDrHaLhCr1F9TLMSeqrVZnzpHZrDWXuVXYp",
+    "severity": "CRITICAL",
+    "state": "open",
+    "updatedAt": "2026-12-09T14:22:35.054Z",
+    "watchUntil": "2026-12-12T14:16:45.000Z"
+  },
   "c39a7ba9088e424d": {
     "cooldownUntil": "2026-12-05T22:37:21.926Z",
     "episodeStartAt": "2026-12-05T10:28:53.000Z",
@@ -58441,6 +58623,13 @@
         "from": null,
         "reason": "opened: CRITICAL",
         "to": "open"
+      },
+      {
+        "at": "2026-12-09T14:22:35.054Z",
+        "findingId": "c9a85186bebd723d:close:2026-12-09T14:22",
+        "from": "open",
+        "reason": "no removal or add for policy.cases.closeAfterHours",
+        "to": "closed"
       }
     ],
     "id": "c9a85186bebd723d",
@@ -58467,8 +58656,8 @@
     ],
     "remover": "9DQ12LGaAzYMGRkLBvSh6heavqk1KExgHSPvjMxmrnJ7",
     "severity": "CRITICAL",
-    "state": "open",
-    "updatedAt": "2026-12-07T10:52:23.747Z",
+    "state": "closed",
+    "updatedAt": "2026-12-09T14:22:35.054Z",
     "watchUntil": "2026-12-09T14:16:17.000Z"
   },
   "c9e1e5878b2fc2f8": {
@@ -65824,6 +66013,13 @@
         "from": null,
         "reason": "opened: CRITICAL",
         "to": "open"
+      },
+      {
+        "at": "2026-12-09T14:22:35.054Z",
+        "findingId": "e3dbf9e5ec2fc8e6:close:2026-12-09T14:22",
+        "from": "open",
+        "reason": "no removal or add for policy.cases.closeAfterHours",
+        "to": "closed"
       }
     ],
     "id": "e3dbf9e5ec2fc8e6",
@@ -65850,8 +66046,8 @@
     ],
     "remover": "7ihk4V7FX7nwS3X7QD6ovhKgf9ks58Y8bDHgJJLZC7WD",
     "severity": "CRITICAL",
-    "state": "open",
-    "updatedAt": "2026-12-06T14:37:21.344Z",
+    "state": "closed",
+    "updatedAt": "2026-12-09T14:22:35.054Z",
     "watchUntil": "2026-12-09T14:10:01.000Z"
   },
   "e46ba569c28874ee": {
@@ -68149,6 +68345,46 @@
     "state": "open",
     "updatedAt": "2026-12-07T16:07:32.475Z",
     "watchUntil": "2026-12-10T15:52:35.000Z"
+  },
+  "ed81c49162703f88": {
+    "cooldownUntil": "2026-12-10T02:22:35.054Z",
+    "episodeStartAt": "2026-12-09T14:09:40.000Z",
+    "history": [
+      {
+        "at": "2026-12-09T14:22:35.054Z",
+        "findingId": "2p8rWo3p7ntBTvB1YsPb4SwVhzUZvWeBmySwMghW71jd1qsPmHppDW2SpBMoU7nKvaZLrUaoTceruhRTPwNrur6r",
+        "from": null,
+        "reason": "opened: CRITICAL",
+        "to": "open"
+      }
+    ],
+    "id": "ed81c49162703f88",
+    "lastAlertAt": "2026-12-09T14:22:35.054Z",
+    "lastAlertSeverity": "CRITICAL",
+    "openedAt": "2026-12-09T14:22:35.054Z",
+    "pool": "7CGXxGRYd9cB7jaPzCpi11Pzdm6xUNsSrosx198y1fUh",
+    "refills": [],
+    "removals": [
+      {
+        "at": "2026-12-09T14:09:40Z",
+        "evidenceRefs": {
+          "quoteRemoved": "2p8rWo3p7ntBTvB1YsPb4SwVhzUZvWeBmySwMghW71jd1qsPmHppDW2SpBMoU7nKvaZLrUaoTceruhRTPwNrur6r#e21",
+          "quoteRemovedUsd": "2p8rWo3p7ntBTvB1YsPb4SwVhzUZvWeBmySwMghW71jd1qsPmHppDW2SpBMoU7nKvaZLrUaoTceruhRTPwNrur6r#e31",
+          "quoteVault.pre": "2p8rWo3p7ntBTvB1YsPb4SwVhzUZvWeBmySwMghW71jd1qsPmHppDW2SpBMoU7nKvaZLrUaoTceruhRTPwNrur6r#e19",
+          "sharePct": "2p8rWo3p7ntBTvB1YsPb4SwVhzUZvWeBmySwMghW71jd1qsPmHppDW2SpBMoU7nKvaZLrUaoTceruhRTPwNrur6r#e22"
+        },
+        "quoteRemoved": 900.081240093,
+        "quoteRemovedUsd": 55972.40312985714,
+        "quoteVaultPre": 900.081240102,
+        "sharePct": 99.999999999,
+        "txSig": "2p8rWo3p7ntBTvB1YsPb4SwVhzUZvWeBmySwMghW71jd1qsPmHppDW2SpBMoU7nKvaZLrUaoTceruhRTPwNrur6r"
+      }
+    ],
+    "remover": "8xARH66H8ihZDL5zX364qqZzKrZTJQpypDLaqe9YZXZJ",
+    "severity": "CRITICAL",
+    "state": "open",
+    "updatedAt": "2026-12-09T14:22:35.054Z",
+    "watchUntil": "2026-12-12T14:09:40.000Z"
   },
   "ed8e4bb689b9d965": {
     "cooldownUntil": "2026-12-04T17:37:29.960Z",
