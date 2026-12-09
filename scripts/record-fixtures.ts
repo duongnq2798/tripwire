@@ -94,6 +94,12 @@ const POOLS = {
   ansemCanonical: "FnzKY6x7entQ1eR3D225dQyT7ybfka4PskBMQhb8L3CC",
 };
 
+/** A removal sent as a version-1 Solana transaction (9 Dec 2026): needs maxSupportedTransactionVersion 1. Not in POOLS (pools/multi stays five pools). */
+const V1 = {
+  pool: "HCJQeigNKtXYAhtaTUnBQVdhePZcJ923xT1yijvhFVad",
+  sig: "55x6MACAVhruL2QxijYbqnzisPDm4rA6WRfxoHt8o6pWPhAtAent3PtunRhp72CExTuawf5LNk5L51siGdnWVRDa",
+};
+
 async function txFixture(file: string, group: string, what: string, sig: string) {
   const f = await rpc.getTransaction(sig);
   if (!f.data) throw new Error(`tx not found: ${sig}`);
@@ -188,6 +194,16 @@ async function main() {
     await cg.liquidityEvents(POOLS.ansemCanonical, { kind: "remove", volumeInUsdGreaterThan: 2000 }),
   );
   await txFixture("canonical-tx.json", "canonical", "getTransaction of the newest ANSEM removal (small share of the quote vault).", cEv.data[0].attributes.tx_hash);
+
+  // Version-1 transaction
+  const vEv = store(
+    "v1-events-remove.json",
+    "v1",
+    "Remove events of a PumpSwap pool whose removal on 9 Dec 2026 was a version-1 transaction (getTransaction with maxSupportedTransactionVersion 0 fails with -32015).",
+    await cg.liquidityEvents(V1.pool, { kind: "remove" }),
+  );
+  if (!vEv.data.some((e) => e.attributes.tx_hash === V1.sig)) throw new Error("v1 removal not in the events page");
+  await txFixture("v1-tx.json", "v1", "getTransaction of a version-1 removal (result.version 1, message.transactionConfig): same jsonParsed shape as v0.", V1.sig);
 
   // pools/multi
   store(

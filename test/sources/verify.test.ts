@@ -273,3 +273,41 @@ describe("verifyRemoval: ZOTH repeat remover and the canonical control", () => {
     expect(check(v, "block-time").pass).toBe(false);
   });
 });
+
+describe("verifyRemoval: a version-1 transaction (9 Dec 2026)", () => {
+  // Real: getTransaction with maxSupportedTransactionVersion 0 failed on this removal with -32015 "Transaction
+  // version (1) is not supported", so it stayed PENDING run after run. Read with 1, it has the v0 jsonParsed shape.
+  const ev = removal("v1-events-remove.json", "HCJQeigNKtXYAhtaTUnBQVdhePZcJ923xT1yijvhFVad", "55x6MACA");
+  const t = tx("v1-tx.json");
+  const v = verifyRemoval(ev, t, { dex: "pumpswap", verifiedAt: AT, txBodyRef: "fixtures/v1-tx.json" });
+
+  it("is a version-1 transaction", () => {
+    expect((t as { version?: unknown }).version).toBe(1);
+  });
+
+  it("is VERIFIED with every check passing", () => {
+    expect(v.status).toBe("VERIFIED");
+    expect(v.reasons).toEqual([]);
+    expect(v.checks.every((c) => c.pass)).toBe(true);
+    expect(v.signer).toBe("Fyod7DTnRkNALxUDJAdMpKDxHs2CU32bRqv2GRNnRUWE");
+    expect(v.program).toBe(PROGRAMS.pumpswap);
+  });
+
+  it("reads the quote vault owned by the pool, its drop matching CoinGecko's 778.471827934 SOL", () => {
+    const q = v.quoteVault!;
+    expect(q.owner).toBe("HCJQeigNKtXYAhtaTUnBQVdhePZcJ923xT1yijvhFVad");
+    expect(q.mint).toBe(WSOL);
+    expect(relDiffRaw(BigInt(q.preRaw) - BigInt(q.postRaw), decimalToRaw("778.471827934", 9))).toBeLessThan(0.005);
+  });
+});
+
+describe("getTransaction requests", () => {
+  it("ask for version-1 transactions", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const f of ["agent/lib/solana-rpc.ts", "agent/sources/rpc.ts", "src/lib/verify-run.ts"]) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).toContain("maxSupportedTransactionVersion: 1");
+      expect(src, f).not.toContain("maxSupportedTransactionVersion: 0");
+    }
+  });
+});

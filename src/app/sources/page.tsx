@@ -98,7 +98,7 @@ const RPC: Source[] = [
   {
     key: "getTransaction",
     name: "getTransaction",
-    request: "getTransaction(signature, { encoding: “jsonParsed”, commitment: “confirmed”, maxSupportedTransactionVersion: 0 })",
+    request: "getTransaction(signature, { encoding: “jsonParsed”, commitment: “confirmed”, maxSupportedTransactionVersion: 1 })",
     shows: ["“Confirmed on Solana”: no error, signer, pool program, block time", "Share of the pool removed: the vault’s balance before and after", "SOL or USDC removed"],
     why: "The fact itself. Every decision uses these chain amounts, not CoinGecko’s USD figure.",
     when: "Once per removal (retried while pending)",

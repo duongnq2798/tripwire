@@ -58,6 +58,8 @@ Each file is a `StoredBody` (`agent/types.ts`):
 | dammv2 | `dammv2-tx.json` | Program `cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG` invoked. Vaults owned by the DAMM v2 pool authority `HLnpSz9h…TLcC`; WSOL vault 370.301091502 → 0.000001362. Position NFT `GSZieU…` (amount 1) closed (no LP mint). |
 | canonical | `canonical-events-remove.json` | ANSEM/SOL (`FnzKY6x7…L3CC`), a canonical pump.fun-migrated PumpSwap pool (PDA creator): 20 removals > $2k by third-party LPs, each 0.1%–11% of the quote vault. Routine LP exits that **must not** fire R1/R2. |
 | canonical | `canonical-tx.json` | Newest of them (4 Aug): quote vault 13,441.956827905 → 13,378.803730533 SOL (**0.47%**). |
+| v1 | `v1-events-remove.json` | Recorded 9 Dec 2026. PumpSwap pool `HCJQeigN…FVad`: one removal, 9 Dec 09:02:13 UTC, tx `55x6MACA…RVDa`, remover `Fyod7DTn…RUWE`, 778.471827934 SOL. |
+| v1 | `v1-tx.json` | Its `getTransaction`, a **version-1 transaction** (`result.version` 1, `message.transactionConfig`). With `maxSupportedTransactionVersion: 0` the RPC answers -32015, so the removal stayed PENDING every run; with 1 it has the same jsonParsed shape and verifies. Quote vault 1038.1944269 → 259.722598966 SOL (75%). |
 | endpoints | `pools-multi.json` | `pools/multi` for the five fixture pools in one call (batched reported-reserve recheck). |
 
 Pool-state fixtures (`buffet-pool`, vault balances, `pools-multi`, `zoth-trades`, megafilter) describe the state

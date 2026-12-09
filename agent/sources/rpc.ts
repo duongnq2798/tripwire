@@ -116,9 +116,9 @@ export class SolanaRpcSource {
     return { status: "ERROR", method, request, ...last };
   }
 
-  /** jsonParsed, maxSupportedTransactionVersion 0. `data: null` = the node does not have the tx (yet). */
+  /** jsonParsed, maxSupportedTransactionVersion 1 (v0 and v1 transactions; legacy is always returned). `data: null` = the node does not have the tx (yet). */
   getTransaction(sig: Base58) {
-    return this.call<ParsedTransaction | null>("getTransaction", [sig, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }]);
+    return this.call<ParsedTransaction | null>("getTransaction", [sig, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1, commitment: "confirmed" }]);
   }
 
   /** Onchain balance of a vault now. */

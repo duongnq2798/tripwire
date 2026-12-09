@@ -86,7 +86,7 @@ export class SolanaRpcClient {
   getTransaction(sig: string) {
     return this.call<ParsedTransaction | null>("getTransaction", [
       sig,
-      { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" },
+      { encoding: "jsonParsed", maxSupportedTransactionVersion: 1, commitment: "confirmed" },
     ]);
   }
 

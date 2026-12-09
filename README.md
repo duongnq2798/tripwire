@@ -255,7 +255,7 @@ What to expect along the way:
   3.5 per second, which is above Demo rate limits. `COINGECKO_API_TIER=demo` only switches to the Demo host and
   is untested.
 
-Also: `pnpm test` (30 files, 426 tests), `pnpm typecheck` (runs `next typegen` first), `pnpm build`,
+Also: `pnpm test` (30 files, 432 tests), `pnpm typecheck` (runs `next typegen` first), `pnpm build`,
 `pnpm --silent mcp`.
 
 **GitHub Actions** (to run your own copy):

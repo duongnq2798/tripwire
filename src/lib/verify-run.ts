@@ -396,7 +396,7 @@ async function getTransaction(f: typeof fetch, rpcUrl: string, sig: string): Pro
       jsonrpc: "2.0",
       id: 1,
       method: "getTransaction",
-      params: [sig, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }],
+      params: [sig, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1, commitment: "confirmed" }],
     }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
