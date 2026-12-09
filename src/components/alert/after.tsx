@@ -162,6 +162,22 @@ const swaps = (r: { value: unknown } | null) => (r?.value === 1 ? "swap" : "swap
 
 function RemoverRecord({ v, row }: { v: NonNullable<AftermathFile["values"]["remover"]>; row: (id: string | null) => ReturnType<typeof fromEvidence> }) {
   const hasToken = v.tokenBuys !== null || v.tokenSells !== null;
+  const tokens = row(v.tokens);
+  const tokenCount = tokens ? Number(tokens.value) : NaN;
+  // A wallet CoinGecko has no swaps for: one line, not "all 0 tokens it swapped, $0".
+  if (!hasToken && tokenCount === 0) {
+    return (
+      <div className="border-t border-line pt-2">
+        <span className="face block text-caption text-muted">The remover&rsquo;s swaps, as CoinGecko records them</span>
+        <dl className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-small">
+          <dt className="text-muted">Swaps by this wallet, any token</dt>
+          <dd className="text-right">
+            <Num r={tokens}>none recorded</Num>
+          </dd>
+        </dl>
+      </div>
+    );
+  }
   return (
     <div className="border-t border-line pt-2">
       <span className="face block text-caption text-muted">The remover&rsquo;s swaps, as CoinGecko records them</span>
@@ -192,7 +208,7 @@ function RemoverRecord({ v, row }: { v: NonNullable<AftermathFile["values"]["rem
           </>
         )}
         <dt className="text-muted">
-          Realized PnL, all <Num r={row(v.tokens)} /> tokens it swapped
+          Realized PnL, all <Num r={tokens} /> {tokenCount === 1 ? "token" : "tokens"} it swapped
         </dt>
         <dd className="text-right">
           <Num r={row(v.realizedUsd)} />
