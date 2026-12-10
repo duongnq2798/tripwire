@@ -10197,6 +10197,13 @@
         "from": null,
         "reason": "opened: CRITICAL",
         "to": "open"
+      },
+      {
+        "at": "2026-12-10T11:37:39.525Z",
+        "findingId": "1f0bac5ca7e0a89f:close:2026-12-10T11:37",
+        "from": "open",
+        "reason": "no removal or add for policy.cases.closeAfterHours",
+        "to": "closed"
       }
     ],
     "id": "1f0bac5ca7e0a89f",
@@ -10223,8 +10230,8 @@
     ],
     "remover": "EQQ4yTiyr2M2sC84TLjgrRJypvrNtCwZPbTbb4hPWoYa",
     "severity": "CRITICAL",
-    "state": "open",
-    "updatedAt": "2026-12-07T11:37:28.788Z",
+    "state": "closed",
+    "updatedAt": "2026-12-10T11:37:39.525Z",
     "watchUntil": "2026-12-10T11:28:17.000Z"
   },
   "1f34fc51150c27c0": {
@@ -22196,6 +22203,46 @@
     "updatedAt": "2026-12-10T08:52:45.682Z",
     "watchUntil": "2026-12-10T08:47:04.000Z"
   },
+  "3d72287c87d22762": {
+    "cooldownUntil": null,
+    "episodeStartAt": null,
+    "history": [
+      {
+        "at": "2026-12-10T11:37:39.525Z",
+        "findingId": "5geCb5unuVZTgJf5nNZbg6frpu6Aos5UzpYrZSZf91vsxupSEqEoEX4n4AFgoGaVWaJ5RDqrsLQA116SX7dmvchC",
+        "from": null,
+        "reason": "tracked: verified removal, no trigger rule fired",
+        "to": "closed"
+      }
+    ],
+    "id": "3d72287c87d22762",
+    "lastAlertAt": null,
+    "lastAlertSeverity": null,
+    "openedAt": "2026-12-10T11:37:39.525Z",
+    "pool": "4VKeN3vWaZHgNQBeDc3ecTxxS6LXNNkhBzsf64bzK5sH",
+    "refills": [],
+    "removals": [
+      {
+        "at": "2026-12-10T11:24:22Z",
+        "evidenceRefs": {
+          "quoteRemoved": "5geCb5unuVZTgJf5nNZbg6frpu6Aos5UzpYrZSZf91vsxupSEqEoEX4n4AFgoGaVWaJ5RDqrsLQA116SX7dmvchC#e21",
+          "quoteRemovedUsd": "5geCb5unuVZTgJf5nNZbg6frpu6Aos5UzpYrZSZf91vsxupSEqEoEX4n4AFgoGaVWaJ5RDqrsLQA116SX7dmvchC#e31",
+          "quoteVault.pre": "5geCb5unuVZTgJf5nNZbg6frpu6Aos5UzpYrZSZf91vsxupSEqEoEX4n4AFgoGaVWaJ5RDqrsLQA116SX7dmvchC#e19",
+          "sharePct": "5geCb5unuVZTgJf5nNZbg6frpu6Aos5UzpYrZSZf91vsxupSEqEoEX4n4AFgoGaVWaJ5RDqrsLQA116SX7dmvchC#e22"
+        },
+        "quoteRemoved": 240.818366658,
+        "quoteRemovedUsd": 14483.865247336686,
+        "quoteVaultPre": 1041.317033228,
+        "sharePct": 23.1263255064,
+        "txSig": "5geCb5unuVZTgJf5nNZbg6frpu6Aos5UzpYrZSZf91vsxupSEqEoEX4n4AFgoGaVWaJ5RDqrsLQA116SX7dmvchC"
+      }
+    ],
+    "remover": "CxUnWHN3scaGJdJ9VdJERQGsWGseokwaXGeEwC5iQrrx",
+    "severity": null,
+    "state": "closed",
+    "updatedAt": "2026-12-10T11:37:39.525Z",
+    "watchUntil": "2026-12-10T11:24:22Z"
+  },
   "3d7b64b86d129be2": {
     "cooldownUntil": "2026-12-06T10:37:21.605Z",
     "episodeStartAt": "2026-12-05T22:09:38.000Z",
@@ -28502,7 +28549,35 @@
     "lastAlertSeverity": "CRITICAL",
     "openedAt": "2026-12-09T23:37:36.680Z",
     "pool": "GD1DiVYrCVAWj9yBThT1Fu77W5yrmgTppKXW32JM95Pg",
-    "refills": [],
+    "refills": [
+      {
+        "at": "2026-12-09T23:08:27Z",
+        "evidence": {
+          "bodyRef": "evidence/5PxdYdvCuviZ3DkVzJWwj7MvqCEv7BnjbyMqGKrGKkXBd5E8Rt2aw9QuVw12jFcEv2eWWHxLgzRJ5oFroGU9vJKn/events-add.json",
+          "bodySha256": "66a46d78465ed709d6ffd0aaf7dab15553cdc2396ce7a45b0294228b93899ad1",
+          "fetchedAt": "2026-12-10T11:38:20.084Z",
+          "id": "add",
+          "jsonPointer": "/data/0/attributes/quote_token_amount",
+          "key": "add.quoteAmount",
+          "kind": "observed",
+          "label": "Quote side added (CoinGecko add event)",
+          "request": {
+            "host": "pro-api.coingecko.com",
+            "method": "GET",
+            "path": "/onchain/networks/solana/pools/GD1DiVYrCVAWj9yBThT1Fu77W5yrmgTppKXW32JM95Pg/liquidity_events",
+            "query": {
+              "kind": "add"
+            },
+            "source": "coingecko"
+          },
+          "source": "coingecko",
+          "unit": "SOL",
+          "value": 0.000140265
+        },
+        "quoteAdded": 0.000140265,
+        "txSig": "5PxdYdvCuviZ3DkVzJWwj7MvqCEv7BnjbyMqGKrGKkXBd5E8Rt2aw9QuVw12jFcEv2eWWHxLgzRJ5oFroGU9vJKn"
+      }
+    ],
     "removals": [
       {
         "at": "2026-12-09T23:08:26Z",
@@ -28522,8 +28597,8 @@
     "remover": "FDgvmpV6VRn38dgFVvo5Cu9LkNUJ5Y6Vi9jRcECa5CWo",
     "severity": "CRITICAL",
     "state": "open",
-    "updatedAt": "2026-12-09T23:37:36.680Z",
-    "watchUntil": "2026-12-12T23:08:26.000Z"
+    "updatedAt": "2026-12-10T11:37:39.525Z",
+    "watchUntil": "2026-12-12T23:08:27.000Z"
   },
   "51eb6f4c1d0f7a04": {
     "cooldownUntil": "2026-12-08T16:37:28.491Z",
@@ -56043,6 +56118,46 @@
     "state": "closed",
     "updatedAt": "2026-12-07T09:22:26.117Z",
     "watchUntil": "2026-12-07T09:09:29.000Z"
+  },
+  "a633982b66ec81f1": {
+    "cooldownUntil": "2026-12-10T23:37:39.525Z",
+    "episodeStartAt": "2026-12-10T11:31:58.000Z",
+    "history": [
+      {
+        "at": "2026-12-10T11:37:39.525Z",
+        "findingId": "67dnMmLJetcLPFYPy7Qj8JUpZhgTgSzBin8B6XpwX8NaExhzHiE62kq4HznGFLs46sM7xEVFttrE5pVkta75AdkF",
+        "from": null,
+        "reason": "opened: CRITICAL",
+        "to": "open"
+      }
+    ],
+    "id": "a633982b66ec81f1",
+    "lastAlertAt": "2026-12-10T11:37:39.525Z",
+    "lastAlertSeverity": "CRITICAL",
+    "openedAt": "2026-12-10T11:37:39.525Z",
+    "pool": "HpegNSAUX7HxcJQMWwRr5VefwiokTncdELK6KbkB5ZWW",
+    "refills": [],
+    "removals": [
+      {
+        "at": "2026-12-10T11:31:58Z",
+        "evidenceRefs": {
+          "quoteRemoved": "67dnMmLJetcLPFYPy7Qj8JUpZhgTgSzBin8B6XpwX8NaExhzHiE62kq4HznGFLs46sM7xEVFttrE5pVkta75AdkF#e21",
+          "quoteRemovedUsd": "67dnMmLJetcLPFYPy7Qj8JUpZhgTgSzBin8B6XpwX8NaExhzHiE62kq4HznGFLs46sM7xEVFttrE5pVkta75AdkF#e31",
+          "quoteVault.pre": "67dnMmLJetcLPFYPy7Qj8JUpZhgTgSzBin8B6XpwX8NaExhzHiE62kq4HznGFLs46sM7xEVFttrE5pVkta75AdkF#e19",
+          "sharePct": "67dnMmLJetcLPFYPy7Qj8JUpZhgTgSzBin8B6XpwX8NaExhzHiE62kq4HznGFLs46sM7xEVFttrE5pVkta75AdkF#e22"
+        },
+        "quoteRemoved": 216.078071465,
+        "quoteRemovedUsd": 12962.769634175354,
+        "quoteVaultPre": 216.078071468,
+        "sharePct": 99.9999999986,
+        "txSig": "67dnMmLJetcLPFYPy7Qj8JUpZhgTgSzBin8B6XpwX8NaExhzHiE62kq4HznGFLs46sM7xEVFttrE5pVkta75AdkF"
+      }
+    ],
+    "remover": "p52dx4QiKKsYi5ELTbzmvjGh7AeoHxwmzVZy3pWaAAL",
+    "severity": "CRITICAL",
+    "state": "open",
+    "updatedAt": "2026-12-10T11:37:39.525Z",
+    "watchUntil": "2026-12-13T11:31:58.000Z"
   },
   "a6358bd4186ad41d": {
     "cooldownUntil": "2026-12-04T06:37:19.558Z",
