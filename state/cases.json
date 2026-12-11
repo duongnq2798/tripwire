@@ -8209,6 +8209,13 @@
         "from": null,
         "reason": "opened: CRITICAL",
         "to": "open"
+      },
+      {
+        "at": "2026-12-11T17:22:54.429Z",
+        "findingId": "14603258d2b68eb0:close:2026-12-11T17:22",
+        "from": "open",
+        "reason": "no removal or add for policy.cases.closeAfterHours",
+        "to": "closed"
       }
     ],
     "id": "14603258d2b68eb0",
@@ -8235,8 +8242,8 @@
     ],
     "remover": "5bNjboHbU8dsGnmHAhFeErZiuakfWEn43U3YZSooG9D",
     "severity": "CRITICAL",
-    "state": "open",
-    "updatedAt": "2026-12-08T17:22:30.288Z",
+    "state": "closed",
+    "updatedAt": "2026-12-11T17:22:54.429Z",
     "watchUntil": "2026-12-11T17:08:57.000Z"
   },
   "14a2e4c01575f0fc": {
@@ -20713,7 +20720,7 @@
     "watchUntil": "2026-12-07T18:47:52.000Z"
   },
   "2eff9711b53474ea": {
-    "cooldownUntil": "2026-12-12T03:37:48.774Z",
+    "cooldownUntil": "2026-12-12T05:22:54.429Z",
     "episodeStartAt": "2026-12-11T15:32:56.000Z",
     "history": [
       {
@@ -20722,11 +20729,18 @@
         "from": null,
         "reason": "opened: NOTICE",
         "to": "open"
+      },
+      {
+        "at": "2026-12-11T17:22:54.429Z",
+        "findingId": "mBJozNiL5QHZ7vD1xGPKi9mRTPsBqaUgizuww4S42TNjeAYx6stZhCHnDYKYjuKjbQwssBerQeNSJ4EAcJxh6tq",
+        "from": "open",
+        "reason": "escalated: NOTICE → WARNING",
+        "to": "escalated"
       }
     ],
     "id": "2eff9711b53474ea",
-    "lastAlertAt": "2026-12-11T15:37:48.774Z",
-    "lastAlertSeverity": "NOTICE",
+    "lastAlertAt": "2026-12-11T17:22:54.429Z",
+    "lastAlertSeverity": "WARNING",
     "openedAt": "2026-12-11T15:37:48.774Z",
     "pool": "4P1nKjnW8enijMRD7r9ueJT4ZuKrfRddC7K5boqTdyUy",
     "refills": [
@@ -20756,6 +20770,33 @@
         },
         "quoteAdded": 0.010000001,
         "txSig": "q84ESReX2nh4REgGTbvER8F3Lw63Yr2CWPUDWVfXx7btPzecPF5Crp9WHCowYen82uAr1rXx9ubqgzaL2BnbPpp"
+      },
+      {
+        "at": "2026-12-11T17:18:53Z",
+        "evidence": {
+          "bodyRef": "evidence/43s7xnGvP6V13rf5J7rN5kwUazSVinFzZ1EoRf9b9XjneZbrA8ifuqkrfMsrPDc3K9C7EApmQzaQT8CtrcNhooLx/events-add.json",
+          "bodySha256": "040de639e987d74aa19461e6282f21c3c073d48c962294f62a3c75f80fcc78ad",
+          "fetchedAt": "2026-12-11T17:23:31.804Z",
+          "id": "add",
+          "jsonPointer": "/data/0/attributes/quote_token_amount",
+          "key": "add.quoteAmount",
+          "kind": "observed",
+          "label": "Quote side added (CoinGecko add event)",
+          "request": {
+            "host": "pro-api.coingecko.com",
+            "method": "GET",
+            "path": "/onchain/networks/solana/pools/4P1nKjnW8enijMRD7r9ueJT4ZuKrfRddC7K5boqTdyUy/liquidity_events",
+            "query": {
+              "kind": "add"
+            },
+            "source": "coingecko"
+          },
+          "source": "coingecko",
+          "unit": "SOL",
+          "value": 0.009999018
+        },
+        "quoteAdded": 0.009999018,
+        "txSig": "43s7xnGvP6V13rf5J7rN5kwUazSVinFzZ1EoRf9b9XjneZbrA8ifuqkrfMsrPDc3K9C7EApmQzaQT8CtrcNhooLx"
       }
     ],
     "removals": [
@@ -20772,13 +20813,27 @@
         "quoteVaultPre": 1583.776006392,
         "sharePct": 36.6213402437,
         "txSig": "4MYCwQMfMpYAfemc2TE75zq97GQP9HtU5EbFEzHuSRsVu52wnJZqR9YuvkVFJhydeqmQtkZpsS3oWjwupx6tyxXp"
+      },
+      {
+        "at": "2026-12-11T17:18:52Z",
+        "evidenceRefs": {
+          "quoteRemoved": "mBJozNiL5QHZ7vD1xGPKi9mRTPsBqaUgizuww4S42TNjeAYx6stZhCHnDYKYjuKjbQwssBerQeNSJ4EAcJxh6tq#e21",
+          "quoteRemovedUsd": "mBJozNiL5QHZ7vD1xGPKi9mRTPsBqaUgizuww4S42TNjeAYx6stZhCHnDYKYjuKjbQwssBerQeNSJ4EAcJxh6tq#e31",
+          "quoteVault.pre": "mBJozNiL5QHZ7vD1xGPKi9mRTPsBqaUgizuww4S42TNjeAYx6stZhCHnDYKYjuKjbQwssBerQeNSJ4EAcJxh6tq#e19",
+          "sharePct": "mBJozNiL5QHZ7vD1xGPKi9mRTPsBqaUgizuww4S42TNjeAYx6stZhCHnDYKYjuKjbQwssBerQeNSJ4EAcJxh6tq#e22"
+        },
+        "quoteRemoved": 500.000097048,
+        "quoteRemovedUsd": 28501.42315463111,
+        "quoteVaultPre": 1549.973956092,
+        "sharePct": 32.2586128033,
+        "txSig": "mBJozNiL5QHZ7vD1xGPKi9mRTPsBqaUgizuww4S42TNjeAYx6stZhCHnDYKYjuKjbQwssBerQeNSJ4EAcJxh6tq"
       }
     ],
     "remover": "Guv9jBqUJmGeBQPXfUfyFz23q3BRhRd6wMrysqZS5WPd",
-    "severity": "NOTICE",
-    "state": "open",
-    "updatedAt": "2026-12-11T15:52:53.036Z",
-    "watchUntil": "2026-12-14T15:32:57.000Z"
+    "severity": "WARNING",
+    "state": "escalated",
+    "updatedAt": "2026-12-11T17:22:54.429Z",
+    "watchUntil": "2026-12-14T17:18:53.000Z"
   },
   "2f008efccfb6a30d": {
     "cooldownUntil": "2026-12-04T02:52:27.572Z",
@@ -21354,6 +21409,13 @@
         "from": null,
         "reason": "opened: CRITICAL",
         "to": "open"
+      },
+      {
+        "at": "2026-12-11T17:22:54.429Z",
+        "findingId": "302a77bd43a50b0a:close:2026-12-11T17:22",
+        "from": "open",
+        "reason": "no removal or add for policy.cases.closeAfterHours",
+        "to": "closed"
       }
     ],
     "id": "302a77bd43a50b0a",
@@ -21380,8 +21442,8 @@
     ],
     "remover": "CfVQvzcoj1EXDHdHY4yg5WsEZ3BTia13kTKdNpF6a6Rh",
     "severity": "CRITICAL",
-    "state": "open",
-    "updatedAt": "2026-12-08T17:22:30.288Z",
+    "state": "closed",
+    "updatedAt": "2026-12-11T17:22:54.429Z",
     "watchUntil": "2026-12-11T17:08:23.000Z"
   },
   "3067f2264a8508bf": {
@@ -33582,6 +33644,13 @@
         "from": null,
         "reason": "opened: CRITICAL",
         "to": "open"
+      },
+      {
+        "at": "2026-12-11T17:22:54.429Z",
+        "findingId": "4ff77923fc48f46f:close:2026-12-11T17:22",
+        "from": "open",
+        "reason": "no removal or add for policy.cases.closeAfterHours",
+        "to": "closed"
       }
     ],
     "id": "4ff77923fc48f46f",
@@ -33608,8 +33677,8 @@
     ],
     "remover": "AwoudiyKvvoTsZT3AhCu9P6t6ZMwTXNVxaGULFpazokE",
     "severity": "CRITICAL",
-    "state": "open",
-    "updatedAt": "2026-12-08T17:22:30.288Z",
+    "state": "closed",
+    "updatedAt": "2026-12-11T17:22:54.429Z",
     "watchUntil": "2026-12-11T17:19:12.000Z"
   },
   "5002afec956d3957": {
@@ -70904,6 +70973,13 @@
         "from": null,
         "reason": "opened: CRITICAL",
         "to": "open"
+      },
+      {
+        "at": "2026-12-11T17:22:54.429Z",
+        "findingId": "b3ee85f047a2619d:close:2026-12-11T17:22",
+        "from": "open",
+        "reason": "no removal or add for policy.cases.closeAfterHours",
+        "to": "closed"
       }
     ],
     "id": "b3ee85f047a2619d",
@@ -70930,8 +71006,8 @@
     ],
     "remover": "WamN3cDYLuM6rWtpVvDoMVWx5XQQWqxi1i715NDhnER",
     "severity": "CRITICAL",
-    "state": "open",
-    "updatedAt": "2026-12-08T17:22:30.288Z",
+    "state": "closed",
+    "updatedAt": "2026-12-11T17:22:54.429Z",
     "watchUntil": "2026-12-11T17:08:45.000Z"
   },
   "b41f798e764bdc72": {
