@@ -1,0 +1,96 @@
+{
+  "bodies": [
+    "evidence/3dd22DbiLQ1hWzm1FX8XJ7kSBDD1CckNYjcXDiy2vybUwcck6hTboeLshA2HFgt67shrz8yE3FAhDWmnacav2Gep-24h/quote-vault-now.json",
+    "evidence/3dd22DbiLQ1hWzm1FX8XJ7kSBDD1CckNYjcXDiy2vybUwcck6hTboeLshA2HFgt67shrz8yE3FAhDWmnacav2Gep-24h/base-vault-now.json",
+    "evidence/3dd22DbiLQ1hWzm1FX8XJ7kSBDD1CckNYjcXDiy2vybUwcck6hTboeLshA2HFgt67shrz8yE3FAhDWmnacav2Gep-24h/pools-multi.json"
+  ],
+  "createdAt": "2026-12-14T14:23:17.679Z",
+  "id": "3dd22DbiLQ1hWzm1FX8XJ7kSBDD1CckNYjcXDiy2vybUwcck6hTboeLshA2HFgt67shrz8yE3FAhDWmnacav2Gep-24h",
+  "rows": [
+    {
+      "bodyRef": "evidence/3dd22DbiLQ1hWzm1FX8XJ7kSBDD1CckNYjcXDiy2vybUwcck6hTboeLshA2HFgt67shrz8yE3FAhDWmnacav2Gep-24h/quote-vault-now.json",
+      "bodySha256": "9487f37bbe09837d3938f5589b40b6e360658c74b70e023d44b5aa72d50cb222",
+      "fetchedAt": "2026-12-14T14:24:06.050Z",
+      "id": "e1",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "quoteVault.now",
+      "kind": "observed",
+      "label": "SOL vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "CKYUsNaFXasLCQvaBwFAVQChoixTcLW1gAt39iymVTy1",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "SOL",
+      "value": 1e-8
+    },
+    {
+      "bodyRef": "evidence/3dd22DbiLQ1hWzm1FX8XJ7kSBDD1CckNYjcXDiy2vybUwcck6hTboeLshA2HFgt67shrz8yE3FAhDWmnacav2Gep-24h/base-vault-now.json",
+      "bodySha256": "933c15f65832f3116940c18901d97eb6a7cc34f41e059ae0ca6af98b5e7b7a65",
+      "fetchedAt": "2026-12-14T14:24:06.300Z",
+      "id": "e2",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "baseVault.now",
+      "kind": "observed",
+      "label": "Base vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "AANU29XRj7RDTXAHgcqWdQ3k9rqzyJd1aNWuebc7ng9f",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "token",
+      "value": 5.65641
+    },
+    {
+      "bodyRef": "evidence/3dd22DbiLQ1hWzm1FX8XJ7kSBDD1CckNYjcXDiy2vybUwcck6hTboeLshA2HFgt67shrz8yE3FAhDWmnacav2Gep-24h/pools-multi.json",
+      "bodySha256": "ee9cfcab8c30b16049a8aa1e697340055e112953c02cad7d8063ecb0b7b1e618",
+      "fetchedAt": "2026-12-14T14:24:02.225Z",
+      "id": "e3",
+      "jsonPointer": "/data/3/attributes/reserve_in_usd",
+      "key": "pool.reportedReserveUsd",
+      "kind": "observed",
+      "label": "Reported reserve now (CoinGecko reserve_in_usd)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/networks/solana/pools/multi/8KssYg26MYr5S1xiFBWLo9z1LUVKeQNTMZWP3F4j79Xg,8jKXgkfKpmy4dp6GdtWTqKitz3RxDV6GoU8d3m3Znrm1,6sqKDrnhzWsXAx2r3PPB6xarC3hfaDXce8ysePfYi29W,9btXAd4NNocrCScTDmpQ5RWVkkwn3jVYPxohrTjGftUP,7cpNbHThiqr9bLmDosghZSUTd7hqtKyZBGE8fSWSGaBn,Fc2usCgZRsZFcW2MAHQysCu4TFNmUbYqAccrtZQ2Rsx3,Ar6SiGbJir1uJYh3tnz9Mn9mZ2qPzjnzXRePEZehpnSR,9hNwFpRQwN1kpJHr8fWNsgj5HZUprKoEep5pHfU9o6Hy,3671zQF16i49crngAn5ugMkFHdogwueVMtDEKvdZAfGq",
+        "query": {},
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 0.00273301926845575
+    },
+    {
+      "bodyRef": "state/cases.json",
+      "bodySha256": null,
+      "derivedFrom": [],
+      "fetchedAt": "2026-12-14T14:23:17.679Z",
+      "formula": "sum of case.refills[].quoteAdded after the removal",
+      "id": "e4",
+      "jsonPointer": "/1c6e1f3b36b03870/refills",
+      "key": "refill.quoteAdded",
+      "kind": "computed",
+      "label": "SOL added to the pool (by any address) since the removal (CoinGecko add events)",
+      "request": null,
+      "source": "tripwire",
+      "unit": "SOL",
+      "value": 0
+    }
+  ],
+  "schema": "tripwire.evidence.v1"
+}
