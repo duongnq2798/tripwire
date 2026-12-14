@@ -9,6 +9,142 @@
   "items": [
     {
       "_tripwire": {
+        "alertHash": "75adaa9f2a80f7a734f9ae570147e843807c32a802cd84b8cbe4233cc2ee0310",
+        "attribution": "Data by CoinGecko API",
+        "backfilled": false,
+        "caseId": "3545cf38ea83b079",
+        "dex": "pumpswap",
+        "disputed": false,
+        "policyVersion": "v1",
+        "pool": "2AbSHqogf3sDuNGNs2H49G87SGfhnNj5RWAjg6SRbwwm",
+        "remover": "4VAQUtb8sDsHo5Dpy1MUEk7qNvVNQoJjaeA66WStM3mg",
+        "rulesFired": [
+          "V",
+          "R1",
+          "R2"
+        ],
+        "severity": "CRITICAL"
+      },
+      "content_text": "CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API\n\nLiquidity was removed from BROK / SOL (pool 2AbS…bwwm) at 2026-12-14 10:48 UTC. Address 4VAQ…M3mg withdrew 1,350.04 SOL from the pool's quote vault, which went from 1,350.04 SOL to 0.000000006 SOL in transaction 3Q4u…fTGs, or >99.9% of the vault. At the event's quote price that is $77,416, a Tripwire computation. The quote vault now holds 0.000000001 SOL onchain, while CoinGecko's pool endpoint reports a reserve of $0.001727.\nWhether the remover later sold: n/a, not counted (window still open until 2026-12-14T11:48:20.000Z).\nRules fired: R1 PULL, R2 DRAIN. Severity CRITICAL (Tripwire computation, not a CoinGecko field).\nA removal of liquidity is not proof of wrongdoing.\n\nData by CoinGecko API\n\nRules fired (Tripwire computation, not a CoinGecko field): V, R1, R2.\n\nRemoval tx: https://solscan.io/tx/3Q4uLhjSyFzi819V43z5fEdWXypkzbfAUJoANtGuMM2csjaU4qYjZT4B19o7rBDaWWkMgeNQLqKEFyWvXtktfTGs\n\nData by CoinGecko API",
+      "date_published": "2026-12-14T10:53:09.749Z",
+      "external_url": "https://solscan.io/tx/3Q4uLhjSyFzi819V43z5fEdWXypkzbfAUJoANtGuMM2csjaU4qYjZT4B19o7rBDaWWkMgeNQLqKEFyWvXtktfTGs",
+      "id": "3Q4uLhjSyFzi819V43z5fEdWXypkzbfAUJoANtGuMM2csjaU4qYjZT4B19o7rBDaWWkMgeNQLqKEFyWvXtktfTGs",
+      "summary": "CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
+      "tags": [
+        "CRITICAL",
+        "V",
+        "R1",
+        "R2",
+        "pumpswap"
+      ],
+      "title": "[CRITICAL] BROK / SOL: CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
+      "url": "https://tripwire-sol.vercel.app/alert/3Q4uLhjSyFzi819V43z5fEdWXypkzbfAUJoANtGuMM2csjaU4qYjZT4B19o7rBDaWWkMgeNQLqKEFyWvXtktfTGs"
+    },
+    {
+      "_tripwire": {
+        "alertHash": "bc57dec69d45d0390a1f4e75535c2d62ec7e542384f6e1bd938401c40301162e",
+        "attribution": "Data by CoinGecko API",
+        "backfilled": false,
+        "caseId": "7cef444c3d035b45",
+        "dex": "pumpswap",
+        "disputed": true,
+        "policyVersion": "v1",
+        "pool": "EN7ECg924y49JHWJj5Po2vLyNE5kCvsTohydTUaQj3n2",
+        "remover": "8pzkKvtZqGatXffg5TF7a3QZPkS5TCq86DWKqYSeuSXW",
+        "rulesFired": [
+          "V",
+          "D0",
+          "R1",
+          "R2"
+        ],
+        "severity": "CRITICAL"
+      },
+      "content_text": "CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. Disputed: CoinGecko's USD figure and the chain amount disagree. · Data by CoinGecko API\n\nLiquidity was removed from BROK / SOL (pool EN7E…j3n2) at 2026-12-14 10:49 UTC. Address 8pzk…uSXW withdrew 756.434 SOL from the pool's quote vault, which went from 756.434 SOL to 0.000000004 SOL in transaction 4NCP…qjY7, equal to >99.9% of the vault. At the event's quote price that is $43,402 (Tripwire computation). The Solana transaction at slot 481381862 matches the CoinGecko event, with pool program pAMM…fXEA invoked, and the quote vault now holds 0.00003 SOL onchain while CoinGecko's pool endpoint reports a reserve of $0.0000004228.\nCoinGecko lists $391,714,368 for this event, against $43,402 on the quote side by the chain amounts (ratio 4,513x). The event is marked disputed and Tripwire decides on the chain amounts.\nWhether the remover later sold: n/a, not counted (window still open until 2026-12-14T11:49:38.000Z).\nRules fired: D0 DISPUTED, R1 PULL, R2 DRAIN. Severity CRITICAL (Tripwire computation, not a CoinGecko field).\nA removal of liquidity is not proof of wrongdoing.\n\nData by CoinGecko API\n\nRules fired (Tripwire computation, not a CoinGecko field): V, D0, R1, R2.\n\nRemoval tx: https://solscan.io/tx/4NCPPMNLmrGiRjcRzJNnyPjLAZuSwbYiBEktekshBpLQyFhdmfjUokaAsFcg6v7eMHjGuyCgLqQVy2WGnTV2qjY7\n\nData by CoinGecko API",
+      "date_published": "2026-12-14T10:53:09.749Z",
+      "external_url": "https://solscan.io/tx/4NCPPMNLmrGiRjcRzJNnyPjLAZuSwbYiBEktekshBpLQyFhdmfjUokaAsFcg6v7eMHjGuyCgLqQVy2WGnTV2qjY7",
+      "id": "4NCPPMNLmrGiRjcRzJNnyPjLAZuSwbYiBEktekshBpLQyFhdmfjUokaAsFcg6v7eMHjGuyCgLqQVy2WGnTV2qjY7",
+      "summary": "CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. Disputed: CoinGecko's USD figure and the chain amount disagree. · Data by CoinGecko API",
+      "tags": [
+        "CRITICAL",
+        "V",
+        "D0",
+        "R1",
+        "R2",
+        "pumpswap"
+      ],
+      "title": "[CRITICAL] BROK / SOL: CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. Disputed: CoinGecko's USD figure and the chain amount disagree. · Data by Coi… (disputed)",
+      "url": "https://tripwire-sol.vercel.app/alert/4NCPPMNLmrGiRjcRzJNnyPjLAZuSwbYiBEktekshBpLQyFhdmfjUokaAsFcg6v7eMHjGuyCgLqQVy2WGnTV2qjY7"
+    },
+    {
+      "_tripwire": {
+        "alertHash": "1ab764718aff559dd356801ccb5e5ce99911556185f4955f06b67b4c755583f9",
+        "attribution": "Data by CoinGecko API",
+        "backfilled": false,
+        "caseId": "5b5b3a364c20c15e",
+        "dex": "pumpswap",
+        "disputed": false,
+        "policyVersion": "v1",
+        "pool": "5KV7iJiTZL9JTgnPMNex19WP8yggbfbcbM3RX5h6N8DV",
+        "remover": "7aUQNYC4bfAGYeeDj1J3d9stcpTaBNJcZ7KsJBvYuVjy",
+        "rulesFired": [
+          "V",
+          "R1",
+          "R2"
+        ],
+        "severity": "CRITICAL"
+      },
+      "content_text": "CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API\n\nLiquidity was removed from BROK / SOL (pool 5KV7…N8DV) at 2026-12-14 10:43 UTC. Address 7aUQ…uVjy withdrew 856.876 SOL from the pool's quote vault, which went from 856.876 SOL to 0.000000004 SOL in transaction 5zYp…acia, equal to >99.9% of the vault. At the event's quote price that is $49,194, a Tripwire computation. The Solana transaction at slot 481380133 matches the CoinGecko event, with pool program pAMM…fXEA invoked, and the quote vault now holds 0.00003 SOL onchain while CoinGecko's pool endpoint reports a reserve of $0.0000004343.\nWhether the remover later sold: n/a, not counted (window still open until 2026-12-14T11:43:24.000Z).\nRules fired: R1 PULL, R2 DRAIN. Severity CRITICAL (Tripwire computation, not a CoinGecko field).\nA removal of liquidity is not proof of wrongdoing.\n\nData by CoinGecko API\n\nRules fired (Tripwire computation, not a CoinGecko field): V, R1, R2.\n\nRemoval tx: https://solscan.io/tx/5zYpcS4ycWGxTJrbxFWgvrwByDz8UM1rmRpc45nMUdLKeNjJQj38FXxS1fgJ1t5NcCqZSgWo4TXp7XpcULj2acia\n\nData by CoinGecko API",
+      "date_published": "2026-12-14T10:53:09.749Z",
+      "external_url": "https://solscan.io/tx/5zYpcS4ycWGxTJrbxFWgvrwByDz8UM1rmRpc45nMUdLKeNjJQj38FXxS1fgJ1t5NcCqZSgWo4TXp7XpcULj2acia",
+      "id": "5zYpcS4ycWGxTJrbxFWgvrwByDz8UM1rmRpc45nMUdLKeNjJQj38FXxS1fgJ1t5NcCqZSgWo4TXp7XpcULj2acia",
+      "summary": "CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
+      "tags": [
+        "CRITICAL",
+        "V",
+        "R1",
+        "R2",
+        "pumpswap"
+      ],
+      "title": "[CRITICAL] BROK / SOL: CRITICAL: liquidity removed from BROK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
+      "url": "https://tripwire-sol.vercel.app/alert/5zYpcS4ycWGxTJrbxFWgvrwByDz8UM1rmRpc45nMUdLKeNjJQj38FXxS1fgJ1t5NcCqZSgWo4TXp7XpcULj2acia"
+    },
+    {
+      "_tripwire": {
+        "alertHash": "006ac188612dc24c355c697a01f1962c43082cad87fe63a844461c59259e8964",
+        "attribution": "Data by CoinGecko API",
+        "backfilled": false,
+        "caseId": "c11a13e44d48f49f",
+        "dex": "pumpswap",
+        "disputed": false,
+        "policyVersion": "v1",
+        "pool": "84yapAoL2DbRuPiHfVJkDtihA62T4Z9PaajbNUFJ86wi",
+        "remover": "7AgpwiTurLSDKvkPGQ6aBeAQLtqSrcrHCzmf4syo6rB7",
+        "rulesFired": [
+          "V",
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "severity": "CRITICAL"
+      },
+      "content_text": "CRITICAL: liquidity removed from CURSE / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API\n\nLiquidity was removed from CURSE / SOL (pool 84ya…86wi) at 2026-12-14 10:39 UTC. Address 7Agp…6rB7 withdrew 1,623.54 SOL from the pool's quote vault, which went from 1,623.54 SOL to 0.000000007 SOL in transaction fPR4…wd8Y, equal to >99.9% of the vault. At the event's quote price that is $93,296 (Tripwire computation). The Solana transaction at slot 481379104 matches the CoinGecko event, with pool program pAMM…fXEA invoked; the quote vault now holds 0.000000001 SOL onchain, while CoinGecko's pool endpoint reports a reserve of $0.00173.\nWhether the remover later sold: n/a, not counted (window still open until 2026-12-14T11:39:41.000Z).\nRules fired: R1 PULL, R2 DRAIN, R3 REPEAT REMOVER. Severity CRITICAL (Tripwire computation, not a CoinGecko field).\nA removal of liquidity is not proof of wrongdoing.\n\nData by CoinGecko API\n\nRules fired (Tripwire computation, not a CoinGecko field): V, R1, R2, R3.\n\nRemoval tx: https://solscan.io/tx/fPR4xdip7fvfmwQMr1SSe2n3pGHMHK8xZfzMr5JH66aY76oPAu4ovBJCdRCxuYMYyby4ZHiXxFcj95kHiM2wd8Y\n\nData by CoinGecko API",
+      "date_published": "2026-12-14T10:53:09.749Z",
+      "external_url": "https://solscan.io/tx/fPR4xdip7fvfmwQMr1SSe2n3pGHMHK8xZfzMr5JH66aY76oPAu4ovBJCdRCxuYMYyby4ZHiXxFcj95kHiM2wd8Y",
+      "id": "fPR4xdip7fvfmwQMr1SSe2n3pGHMHK8xZfzMr5JH66aY76oPAu4ovBJCdRCxuYMYyby4ZHiXxFcj95kHiM2wd8Y",
+      "summary": "CRITICAL: liquidity removed from CURSE / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
+      "tags": [
+        "CRITICAL",
+        "V",
+        "R1",
+        "R2",
+        "R3",
+        "pumpswap"
+      ],
+      "title": "[CRITICAL] CURSE / SOL: CRITICAL: liquidity removed from CURSE / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
+      "url": "https://tripwire-sol.vercel.app/alert/fPR4xdip7fvfmwQMr1SSe2n3pGHMHK8xZfzMr5JH66aY76oPAu4ovBJCdRCxuYMYyby4ZHiXxFcj95kHiM2wd8Y"
+    },
+    {
+      "_tripwire": {
         "alertHash": "f8ce1e6b140de5c1c4ded3f182ae0825a0bfa5448b53bba5cfb656dd3d794a88",
         "attribution": "Data by CoinGecko API",
         "backfilled": false,
@@ -1532,140 +1668,6 @@
       ],
       "title": "[CRITICAL] XMAS / SOL: CRITICAL: liquidity removed from XMAS / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. Backfilled on the pool's initial scan. · Data by CoinGecko API (backfilled)",
       "url": "https://tripwire-sol.vercel.app/alert/3dBi65ZQ1CoEfd61rGZfyTxEYHsVgAHM9CcNU7yDbY3MfqPiqvoNbwGkbMg3VZuxbXiSrAaVKvCu2B4zCZWwXvyu"
-    },
-    {
-      "_tripwire": {
-        "alertHash": "90b48041f4df68ccfee5ee79fa734b72abae336de7e42d4ca1ad4b8328767508",
-        "attribution": "Data by CoinGecko API",
-        "backfilled": false,
-        "caseId": "51c15f2210d48540",
-        "dex": "pumpswap",
-        "disputed": false,
-        "policyVersion": "v1",
-        "pool": "LyaFWSsxDHYnGYHtpryHDAkQU1xFoXhHKYbm8TNk6Wo",
-        "remover": "a4QpqPP9axQEMkMyHMuz3SqWbAz2bYqzFq3yB4VL4vv",
-        "rulesFired": [
-          "V",
-          "R1",
-          "R2"
-        ],
-        "severity": "CRITICAL"
-      },
-      "content_text": "CRITICAL: liquidity removed from WEIGHTS / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API\n\nLiquidity was removed from WEIGHTS / SOL (pool LyaF…k6Wo) at 2026-12-14 04:38 UTC. Address a4Qp…L4vv withdrew 1,154.54 SOL from the pool's quote vault, which went from 1,154.54 SOL to 0.000000005 SOL in transaction 2Jf2…vKkc, or >99.9% of the vault, worth $66,999 at the event's quote price. The Solana transaction at slot 481278956 matches the CoinGecko event, with pool program pAMM…fXEA and the same vault changes. The quote vault now holds 0.00003 SOL onchain, while CoinGecko's pool endpoint reports a reserve of $0.001747.\nWhether the remover later sold: n/a, not counted (window still open until 2026-12-14T05:38:48.000Z).\nRules fired: R1 PULL, R2 DRAIN. Severity CRITICAL (Tripwire computation, not a CoinGecko field).\nA removal of liquidity is not proof of wrongdoing.\n\nData by CoinGecko API\n\nRules fired (Tripwire computation, not a CoinGecko field): V, R1, R2.\n\nRemoval tx: https://solscan.io/tx/2Jf2LoDoqTQw5wwMe7JVKsiaoZtTv57fHx658HeuLMo22MT8uzNZwGjzRStjPhquV74fV8HbChogdaoK61aLvKkc\n\nData by CoinGecko API",
-      "date_published": "2026-12-14T04:53:01.358Z",
-      "external_url": "https://solscan.io/tx/2Jf2LoDoqTQw5wwMe7JVKsiaoZtTv57fHx658HeuLMo22MT8uzNZwGjzRStjPhquV74fV8HbChogdaoK61aLvKkc",
-      "id": "2Jf2LoDoqTQw5wwMe7JVKsiaoZtTv57fHx658HeuLMo22MT8uzNZwGjzRStjPhquV74fV8HbChogdaoK61aLvKkc",
-      "summary": "CRITICAL: liquidity removed from WEIGHTS / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
-      "tags": [
-        "CRITICAL",
-        "V",
-        "R1",
-        "R2",
-        "pumpswap"
-      ],
-      "title": "[CRITICAL] WEIGHTS / SOL: CRITICAL: liquidity removed from WEIGHTS / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
-      "url": "https://tripwire-sol.vercel.app/alert/2Jf2LoDoqTQw5wwMe7JVKsiaoZtTv57fHx658HeuLMo22MT8uzNZwGjzRStjPhquV74fV8HbChogdaoK61aLvKkc"
-    },
-    {
-      "_tripwire": {
-        "alertHash": "7d5f04528c4612838d95f8ca2ebfbb48f0ba6294d150f3eba4c5f1a54774d8f4",
-        "attribution": "Data by CoinGecko API",
-        "backfilled": false,
-        "caseId": "f600915261a29efd",
-        "dex": "pumpswap",
-        "disputed": false,
-        "policyVersion": "v1",
-        "pool": "BgkfAUTRV7B7YsAefnvqzruX27VnuHQiaHZ8us1E4xzf",
-        "remover": "9cYurwD1AJAGDByuXR5xKqYewbv6TLeUJSBGZCaLtXwP",
-        "rulesFired": [
-          "V",
-          "R1",
-          "R2"
-        ],
-        "severity": "CRITICAL"
-      },
-      "content_text": "CRITICAL: liquidity removed from STONK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API\n\nLiquidity was removed from STONK / SOL (pool Bgkf…4xzf) at 2026-12-14 04:44 UTC. Address 9cYu…tXwP removed 339.9499 SOL from the pool's quote vault, which went from 339.9499 SOL to 0.000000004 SOL in transaction 66pT…EAzK, or >99.9% of the vault. At the event's quote price that is $19,682 (Tripwire computation). The transaction at slot 481280633 invoked pool program pAMM…fXEA, and the quote vault now holds 0.00003 SOL onchain while CoinGecko's pool endpoint reports a reserve of $0.0000004398.\nWhether the remover later sold: n/a, not counted (window still open until 2026-12-14T05:44:49.000Z).\nRules fired: R1 PULL, R2 DRAIN. Severity CRITICAL (Tripwire computation, not a CoinGecko field).\nA removal of liquidity is not proof of wrongdoing.\n\nData by CoinGecko API\n\nRules fired (Tripwire computation, not a CoinGecko field): V, R1, R2.\n\nRemoval tx: https://solscan.io/tx/66pToKZARJSTV1tD2tfakomeFgqj9qH6hnMrP7Hmtjj23LcXjMWGdVMURVBp3tvDRMNXUk89L4s191E2jSNPEAzK\n\nData by CoinGecko API",
-      "date_published": "2026-12-14T04:53:01.358Z",
-      "external_url": "https://solscan.io/tx/66pToKZARJSTV1tD2tfakomeFgqj9qH6hnMrP7Hmtjj23LcXjMWGdVMURVBp3tvDRMNXUk89L4s191E2jSNPEAzK",
-      "id": "66pToKZARJSTV1tD2tfakomeFgqj9qH6hnMrP7Hmtjj23LcXjMWGdVMURVBp3tvDRMNXUk89L4s191E2jSNPEAzK",
-      "summary": "CRITICAL: liquidity removed from STONK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
-      "tags": [
-        "CRITICAL",
-        "V",
-        "R1",
-        "R2",
-        "pumpswap"
-      ],
-      "title": "[CRITICAL] STONK / SOL: CRITICAL: liquidity removed from STONK / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
-      "url": "https://tripwire-sol.vercel.app/alert/66pToKZARJSTV1tD2tfakomeFgqj9qH6hnMrP7Hmtjj23LcXjMWGdVMURVBp3tvDRMNXUk89L4s191E2jSNPEAzK"
-    },
-    {
-      "_tripwire": {
-        "alertHash": "9fba583c0f1e9440e250bd45468f7c708d5082f070352067659e69e4963010fc",
-        "attribution": "Data by CoinGecko API",
-        "backfilled": false,
-        "caseId": "c8bb46585b607dda",
-        "dex": "pumpswap",
-        "disputed": false,
-        "policyVersion": "v1",
-        "pool": "7Gt9wQyGEP1cLCrJtJs3rkbc1qV5qUVpWycQcswUMzJf",
-        "remover": "4HxRdW2SJte9Byc2CCNTtfwZDxAYKtdvf73zkbiz22Ce",
-        "rulesFired": [
-          "V",
-          "R1",
-          "R2",
-          "R3"
-        ],
-        "severity": "CRITICAL"
-      },
-      "content_text": "CRITICAL: liquidity removed from vVAULT / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API\n\nLiquidity was removed from vVAULT / SOL (pool 7Gt9…MzJf) at 2026-12-14 04:19 UTC. Address 4HxR…22Ce withdrew 367.5451 SOL from the pool's quote vault, which went from 367.5451 SOL to 0.000000005 SOL in transaction 2yi2…b1kH, or >99.9% of the vault. At the event's quote price that is $21,221. The quote vault now holds 0.000000005 SOL onchain, while CoinGecko's pool endpoint reports a reserve of $0.0000005588.\nWhether the remover later sold: n/a, not counted (window still open until 2026-12-14T05:19:30.000Z).\nRules fired: R1 PULL, R2 DRAIN, R3 REPEAT REMOVER. Severity CRITICAL (Tripwire computation, not a CoinGecko field).\nA removal of liquidity is not proof of wrongdoing.\n\nData by CoinGecko API\n\nRules fired (Tripwire computation, not a CoinGecko field): V, R1, R2, R3.\n\nRemoval tx: https://solscan.io/tx/2yi2XRWLjXYJfhjGcFyiMCFrFpL3uHG5jDFLXZdpo62aoS4nhbtmSHkBM2VKTotW6aDguSAAgMvhpNButAZtb1kH\n\nData by CoinGecko API",
-      "date_published": "2026-12-14T04:23:07.159Z",
-      "external_url": "https://solscan.io/tx/2yi2XRWLjXYJfhjGcFyiMCFrFpL3uHG5jDFLXZdpo62aoS4nhbtmSHkBM2VKTotW6aDguSAAgMvhpNButAZtb1kH",
-      "id": "2yi2XRWLjXYJfhjGcFyiMCFrFpL3uHG5jDFLXZdpo62aoS4nhbtmSHkBM2VKTotW6aDguSAAgMvhpNButAZtb1kH",
-      "summary": "CRITICAL: liquidity removed from vVAULT / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
-      "tags": [
-        "CRITICAL",
-        "V",
-        "R1",
-        "R2",
-        "R3",
-        "pumpswap"
-      ],
-      "title": "[CRITICAL] vVAULT / SOL: CRITICAL: liquidity removed from vVAULT / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
-      "url": "https://tripwire-sol.vercel.app/alert/2yi2XRWLjXYJfhjGcFyiMCFrFpL3uHG5jDFLXZdpo62aoS4nhbtmSHkBM2VKTotW6aDguSAAgMvhpNButAZtb1kH"
-    },
-    {
-      "_tripwire": {
-        "alertHash": "da5eb974a4fc0939af0c29d65fc090bc4007cc74ef31e3bd957e34cf7b70723c",
-        "attribution": "Data by CoinGecko API",
-        "backfilled": false,
-        "caseId": "c5e7f16ae222a0a3",
-        "dex": "pumpswap",
-        "disputed": false,
-        "policyVersion": "v1",
-        "pool": "ignN3WUi7baKeFM6rE5jjNkgo9QbYnHvmapKjEZzH4W",
-        "remover": "5uFa7QZNzzq4HtTDvPqRLTzffqH5tn4VnsseCTdQq1cY",
-        "rulesFired": [
-          "V",
-          "R1",
-          "R2"
-        ],
-        "severity": "CRITICAL"
-      },
-      "content_text": "CRITICAL: liquidity removed from 丁未 / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API\n\nLiquidity was removed from 丁未 / SOL (pool ignN…zH4W) at 2026-12-14 04:16 UTC. Address 5uFa…q1cY withdrew 1,319.39 SOL from the pool's quote vault, which went from 1,319.39 SOL to 0.000000005 SOL in transaction 35d1…PfcF, or >99.9% of the vault. At the event's quote price that is $76,285. The quote vault now holds 0.000000001 SOL onchain, while CoinGecko's pool endpoint reports a reserve of $0.0058.\nWhether the remover later sold: n/a, not counted (window still open until 2026-12-14T05:16:18.000Z).\nRules fired: R1 PULL, R2 DRAIN. Severity CRITICAL (Tripwire computation, not a CoinGecko field).\nA removal of liquidity is not proof of wrongdoing.\n\nData by CoinGecko API\n\nRules fired (Tripwire computation, not a CoinGecko field): V, R1, R2.\n\nRemoval tx: https://solscan.io/tx/35d1ZkZSwc7pBRwLEG7YS8ssoeC7TDS3qkiyPJjBSuiB3bUH2sVAAe5zTMpdxqzEcjYk5zXRGu3i7X2zZScsPfcF\n\nData by CoinGecko API",
-      "date_published": "2026-12-14T04:23:07.159Z",
-      "external_url": "https://solscan.io/tx/35d1ZkZSwc7pBRwLEG7YS8ssoeC7TDS3qkiyPJjBSuiB3bUH2sVAAe5zTMpdxqzEcjYk5zXRGu3i7X2zZScsPfcF",
-      "id": "35d1ZkZSwc7pBRwLEG7YS8ssoeC7TDS3qkiyPJjBSuiB3bUH2sVAAe5zTMpdxqzEcjYk5zXRGu3i7X2zZScsPfcF",
-      "summary": "CRITICAL: liquidity removed from 丁未 / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
-      "tags": [
-        "CRITICAL",
-        "V",
-        "R1",
-        "R2",
-        "pumpswap"
-      ],
-      "title": "[CRITICAL] 丁未 / SOL: CRITICAL: liquidity removed from 丁未 / SOL, >99.9% of the pool's quote vault in a single transaction, checked on Solana. · Data by CoinGecko API",
-      "url": "https://tripwire-sol.vercel.app/alert/35d1ZkZSwc7pBRwLEG7YS8ssoeC7TDS3qkiyPJjBSuiB3bUH2sVAAe5zTMpdxqzEcjYk5zXRGu3i7X2zZScsPfcF"
     }
   ],
   "language": "en",
