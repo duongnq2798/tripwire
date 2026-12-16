@@ -1,0 +1,258 @@
+{
+  "bodies": [
+    "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/quote-vault-now.json",
+    "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/base-vault-now.json",
+    "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/pools-multi.json",
+    "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/remover-pnl.json"
+  ],
+  "createdAt": "2026-12-16T19:23:41.221Z",
+  "id": "Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h",
+  "rows": [
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/quote-vault-now.json",
+      "bodySha256": "526bf540e84ba129beab6a5033ffa131235f3f9e7147f5b85721ceb91c3fecf3",
+      "fetchedAt": "2026-12-16T19:24:27.681Z",
+      "id": "e1",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "quoteVault.now",
+      "kind": "observed",
+      "label": "SOL vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "k3yfopLJy2RPXjce12GRYRrksgyM6G5UsDg44pt5srp",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "SOL",
+      "value": 1e-9
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/base-vault-now.json",
+      "bodySha256": "d6db14a4550afebd2898fd6cc806fa65d48c1d60ca1474d0ff496dd7ffd84488",
+      "fetchedAt": "2026-12-16T19:24:27.932Z",
+      "id": "e2",
+      "jsonPointer": "/result/value/uiAmountString",
+      "key": "baseVault.now",
+      "kind": "observed",
+      "label": "Base vault balance now (onchain)",
+      "request": {
+        "host": "api.mainnet-beta.solana.com",
+        "method": "getTokenAccountBalance",
+        "rpcParams": [
+          "J454JcP7UobiY6vm313xdx5dZjiq2xuK4921Dm69Qsuh",
+          {
+            "commitment": "confirmed"
+          }
+        ],
+        "source": "solana-rpc"
+      },
+      "source": "solana-rpc",
+      "unit": "token",
+      "value": 0.180487
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/pools-multi.json",
+      "bodySha256": "965465ee886a481cbc816b91b7851a8e96d54b9eaafb23ef7dc677fbc5304d33",
+      "fetchedAt": "2026-12-16T19:24:27.161Z",
+      "id": "e3",
+      "jsonPointer": "/data/1/attributes/reserve_in_usd",
+      "key": "pool.reportedReserveUsd",
+      "kind": "observed",
+      "label": "Reported reserve now (CoinGecko reserve_in_usd)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/networks/solana/pools/multi/Da1cGyidBcKQYTnRtXYAVDbDRMSKaavCvLZ8AfaAHDCp,29GXcG3HxpLykpTSRT9h4LhfSJ4LtikXR6CdHNwvdGxt",
+        "query": {},
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 0.001603654181
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/remover-pnl.json",
+      "bodySha256": "713e1d05f4044b06f6467e449f2c1ca6391e8170592dbb0fadf3349d2db61d88",
+      "fetchedAt": "2026-12-16T19:24:28.761Z",
+      "id": "e4",
+      "jsonPointer": "/data/attributes/total_tokens",
+      "key": "remover.pnl.tokens",
+      "kind": "observed",
+      "label": "Tokens the remover swapped, all time (CoinGecko wallet PnL)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/wallets/9dBdS98BkWG1ASnaiHZo1brvgAsFGxpHBaVxvqT5Mmoa/pnl",
+        "query": {
+          "networks": "solana",
+          "per_page": "300"
+        },
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "count",
+      "value": 7
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/remover-pnl.json",
+      "bodySha256": "713e1d05f4044b06f6467e449f2c1ca6391e8170592dbb0fadf3349d2db61d88",
+      "fetchedAt": "2026-12-16T19:24:28.761Z",
+      "id": "e5",
+      "jsonPointer": "/data/attributes/total_realized_pnl_usd",
+      "key": "remover.pnl.realizedUsd",
+      "kind": "observed",
+      "label": "Remover's realized PnL from swaps, all tokens, all time (CoinGecko)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/wallets/9dBdS98BkWG1ASnaiHZo1brvgAsFGxpHBaVxvqT5Mmoa/pnl",
+        "query": {
+          "networks": "solana",
+          "per_page": "300"
+        },
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 0.009772676476694556
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/remover-pnl.json",
+      "bodySha256": "713e1d05f4044b06f6467e449f2c1ca6391e8170592dbb0fadf3349d2db61d88",
+      "fetchedAt": "2026-12-16T19:24:28.761Z",
+      "id": "e6",
+      "jsonPointer": "/data/attributes/token_stats/5/total_buy_count",
+      "key": "remover.pnl.token.buys",
+      "kind": "observed",
+      "label": "Remover's swap buys of this token (CoinGecko)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/wallets/9dBdS98BkWG1ASnaiHZo1brvgAsFGxpHBaVxvqT5Mmoa/pnl",
+        "query": {
+          "networks": "solana",
+          "per_page": "300"
+        },
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "count",
+      "value": 0
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/remover-pnl.json",
+      "bodySha256": "713e1d05f4044b06f6467e449f2c1ca6391e8170592dbb0fadf3349d2db61d88",
+      "fetchedAt": "2026-12-16T19:24:28.761Z",
+      "id": "e7",
+      "jsonPointer": "/data/attributes/token_stats/5/total_sell_count",
+      "key": "remover.pnl.token.sells",
+      "kind": "observed",
+      "label": "Remover's swap sells of this token (CoinGecko)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/wallets/9dBdS98BkWG1ASnaiHZo1brvgAsFGxpHBaVxvqT5Mmoa/pnl",
+        "query": {
+          "networks": "solana",
+          "per_page": "300"
+        },
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "count",
+      "value": 1
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/remover-pnl.json",
+      "bodySha256": "713e1d05f4044b06f6467e449f2c1ca6391e8170592dbb0fadf3349d2db61d88",
+      "fetchedAt": "2026-12-16T19:24:28.761Z",
+      "id": "e8",
+      "jsonPointer": "/data/attributes/token_stats/5/total_buy_usd",
+      "key": "remover.pnl.token.boughtUsd",
+      "kind": "observed",
+      "label": "USD the remover spent buying this token in swaps (CoinGecko)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/wallets/9dBdS98BkWG1ASnaiHZo1brvgAsFGxpHBaVxvqT5Mmoa/pnl",
+        "query": {
+          "networks": "solana",
+          "per_page": "300"
+        },
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 0
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/remover-pnl.json",
+      "bodySha256": "713e1d05f4044b06f6467e449f2c1ca6391e8170592dbb0fadf3349d2db61d88",
+      "fetchedAt": "2026-12-16T19:24:28.761Z",
+      "id": "e9",
+      "jsonPointer": "/data/attributes/token_stats/5/total_sell_usd",
+      "key": "remover.pnl.token.soldUsd",
+      "kind": "observed",
+      "label": "USD the remover got selling this token in swaps (CoinGecko)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/wallets/9dBdS98BkWG1ASnaiHZo1brvgAsFGxpHBaVxvqT5Mmoa/pnl",
+        "query": {
+          "networks": "solana",
+          "per_page": "300"
+        },
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 0.0015979582179979654
+    },
+    {
+      "bodyRef": "evidence/Nhf98ox8eNBDCK5QchC53xije5R5XCpebaUygYsPQWUppQaSHmNPhkCpQtL6qBBkuBuYqbdbsMVDJocvECXwjUP-1h/remover-pnl.json",
+      "bodySha256": "713e1d05f4044b06f6467e449f2c1ca6391e8170592dbb0fadf3349d2db61d88",
+      "fetchedAt": "2026-12-16T19:24:28.761Z",
+      "id": "e10",
+      "jsonPointer": "/data/attributes/token_stats/5/realized_pnl_usd",
+      "key": "remover.pnl.token.realizedUsd",
+      "kind": "observed",
+      "label": "Remover's realized PnL on this token from swaps (CoinGecko)",
+      "request": {
+        "host": "pro-api.coingecko.com",
+        "method": "GET",
+        "path": "/onchain/wallets/9dBdS98BkWG1ASnaiHZo1brvgAsFGxpHBaVxvqT5Mmoa/pnl",
+        "query": {
+          "networks": "solana",
+          "per_page": "300"
+        },
+        "source": "coingecko"
+      },
+      "source": "coingecko",
+      "unit": "USD",
+      "value": 0.0015979582179979654
+    },
+    {
+      "bodyRef": "state/cases.json",
+      "bodySha256": null,
+      "derivedFrom": [],
+      "fetchedAt": "2026-12-16T19:23:41.221Z",
+      "formula": "sum of case.refills[].quoteAdded after the removal",
+      "id": "e11",
+      "jsonPointer": "/d4fe30c41302edf8/refills",
+      "key": "refill.quoteAdded",
+      "kind": "computed",
+      "label": "SOL added to the pool (by any address) since the removal (CoinGecko add events)",
+      "request": null,
+      "source": "tripwire",
+      "unit": "SOL",
+      "value": 0
+    }
+  ],
+  "schema": "tripwire.evidence.v1"
+}
