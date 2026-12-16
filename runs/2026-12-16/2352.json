@@ -1,0 +1,1559 @@
+{
+  "aftermath": [],
+  "agentCommit": "60c95dc317acb8d589f145c4297c3c05670a3afb",
+  "alerts": [
+    "2pfsZy135xqJ9t18HE5Ms7TZRkyqimTetvnyWL9qG9xHAfiserjSk3JcymVLvNzfpZ1yUam9kJ43KUYJn3wSSyzE",
+    "313eANBB6ZFqG8XjK9E89Brdpzg3he3izpptSq34cK3KJX9iVxZFFnuvctkedKoT9UhnjDuB5vUCbR1Q3FatiAPK",
+    "4drhT75ftdiGqgEa6xboyC68E11FkEdMhfoXVer7xNZGrfhQggcj7Hmg6HiYcM6kqvkb4usEhKANRSgKu21N168v",
+    "4jveHyu7Puk7H8mPmrdQSNrZhxWwa72W9gsLRdhKp2HsCJdw93b83A2h4t3KxHxCw8cpaT7Avkh5PkRqiykJEjCp",
+    "46RZnhKU4PiZ4SbM4Hdou81qLwP5BHam13cV6B6na8V3k4CZwMQ6sb1nzCWyiCV124aTvpkyE2vvbz29J7QZsWHW",
+    "ftciAaoAfAcFpVt7Da99uTmRNRCHFtmmaXhzeG5phUVPQJGX8Mz8YPnm9ZoTTPKnKofwcd6pHQmmiwnJes5ibaQ"
+  ],
+  "anchor": {
+    "attempts": 0,
+    "lastError": null,
+    "memo": null,
+    "status": "pending"
+  },
+  "attempt": 1,
+  "attribution": "Data by CoinGecko API",
+  "calls": {
+    "coingecko": {
+      "byEndpoint": {
+        "/onchain/networks/solana/pools/{pool}": {
+          "count": 5,
+          "errors": 0,
+          "status429": 0
+        },
+        "/onchain/networks/solana/pools/{pool}/liquidity_events": {
+          "count": 111,
+          "errors": 0,
+          "status429": 0
+        },
+        "/onchain/networks/solana/pools/{pool}/ohlcv/minute": {
+          "count": 5,
+          "errors": 0,
+          "status429": 0
+        }
+      },
+      "capped": false,
+      "total": 121
+    },
+    "rpc": {
+      "byMethod": {
+        "getAccountInfo": {
+          "count": 4,
+          "errors": 0,
+          "status429": 0
+        },
+        "getMultipleAccounts": {
+          "count": 16,
+          "errors": 0,
+          "status429": 0
+        },
+        "getTokenAccountBalance": {
+          "count": 10,
+          "errors": 0,
+          "status429": 0
+        },
+        "getTokenSupply": {
+          "count": 7,
+          "errors": 0,
+          "status429": 0
+        },
+        "getTransaction": {
+          "count": 7,
+          "errors": 0,
+          "status429": 0
+        }
+      },
+      "total": 44
+    }
+  },
+  "decideStateNextSha256": "8c2400bdc5c0ee8e69679fcc30e44ae8addb3dbe26c5784517d622df86a794e9",
+  "digestRef": null,
+  "durationMs": 49597,
+  "errors": [],
+  "findings": [
+    {
+      "alert": true,
+      "backfilled": false,
+      "caseId": "74c661e092de3dcc",
+      "caseTransition": {
+        "from": null,
+        "to": "open"
+      },
+      "disputed": false,
+      "evidenceIds": [
+        "e12",
+        "e5",
+        "e13",
+        "e15",
+        "e6",
+        "e19",
+        "e20",
+        "e25",
+        "e26",
+        "e31",
+        "e22"
+      ],
+      "hits": [
+        {
+          "effect": "gate",
+          "evidenceIds": [
+            "e12",
+            "e5",
+            "e13",
+            "e15",
+            "e6",
+            "e19",
+            "e20",
+            "e25",
+            "e26"
+          ],
+          "inputs": {
+            "blockTimeDeltaSec": 0,
+            "checksPassed": 7,
+            "checksTotal": 7,
+            "passed": true,
+            "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+            "signer": "7D49aQHCeescve8hFRRZT6JbWPC1mb8s76pRLmFstzLQ",
+            "status": "VERIFIED"
+          },
+          "rule": "V"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e31",
+            "e22"
+          ],
+          "inputs": {
+            "minQuoteUsd": 5000,
+            "minSharePct": 25,
+            "quoteRemovedUsd": 42257.21879113236,
+            "severity": "NOTICE",
+            "sharePct": 99.9999999994
+          },
+          "rule": "R1"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e22"
+          ],
+          "inputs": {
+            "branch": "single-tx",
+            "cumulativeSharePct": null,
+            "cumulativeSharePctMin": 75,
+            "removalsInWindow": 1,
+            "severity": "CRITICAL",
+            "sharePct": 99.9999999994,
+            "singleTxSharePct": 90,
+            "windowHours": 24
+          },
+          "rule": "R2"
+        }
+      ],
+      "id": "2pfsZy135xqJ9t18HE5Ms7TZRkyqimTetvnyWL9qG9xHAfiserjSk3JcymVLvNzfpZ1yUam9kJ43KUYJn3wSSyzE",
+      "notEvaluated": [
+        {
+          "reason": "window still open until 2026-12-17T00:39:41.000Z",
+          "rule": "R4"
+        }
+      ],
+      "policyVersion": "v1",
+      "pool": "5cpfzoAGHeQQgbUdBeesZthcWUYSFxBm4NhonfA2vqvd",
+      "remover": "7D49aQHCeescve8hFRRZT6JbWPC1mb8s76pRLmFstzLQ",
+      "rulesFired": [
+        "V",
+        "R1",
+        "R2"
+      ],
+      "severity": "CRITICAL",
+      "slot": "2026-12-16T23:52",
+      "suppressedReason": null,
+      "txSig": "2pfsZy135xqJ9t18HE5Ms7TZRkyqimTetvnyWL9qG9xHAfiserjSk3JcymVLvNzfpZ1yUam9kJ43KUYJn3wSSyzE",
+      "type": "removal"
+    },
+    {
+      "alert": true,
+      "backfilled": false,
+      "caseId": "ac915272ca2ab537",
+      "caseTransition": {
+        "from": null,
+        "to": "open"
+      },
+      "disputed": false,
+      "evidenceIds": [
+        "e12",
+        "e5",
+        "e13",
+        "e15",
+        "e6",
+        "e19",
+        "e20",
+        "e25",
+        "e26",
+        "e31",
+        "e22"
+      ],
+      "hits": [
+        {
+          "effect": "gate",
+          "evidenceIds": [
+            "e12",
+            "e5",
+            "e13",
+            "e15",
+            "e6",
+            "e19",
+            "e20",
+            "e25",
+            "e26"
+          ],
+          "inputs": {
+            "blockTimeDeltaSec": 0,
+            "checksPassed": 7,
+            "checksTotal": 7,
+            "passed": true,
+            "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+            "signer": "DQzNZbZVHhao42dJ19WoGMusVFT6JaRsbfJEfA8R2b41",
+            "status": "VERIFIED"
+          },
+          "rule": "V"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e31",
+            "e22"
+          ],
+          "inputs": {
+            "minQuoteUsd": 5000,
+            "minSharePct": 25,
+            "quoteRemovedUsd": 42865.026235684054,
+            "severity": "NOTICE",
+            "sharePct": 99.9999999998
+          },
+          "rule": "R1"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e22"
+          ],
+          "inputs": {
+            "branch": "single-tx",
+            "cumulativeSharePct": null,
+            "cumulativeSharePctMin": 75,
+            "removalsInWindow": 1,
+            "severity": "CRITICAL",
+            "sharePct": 99.9999999998,
+            "singleTxSharePct": 90,
+            "windowHours": 24
+          },
+          "rule": "R2"
+        }
+      ],
+      "id": "313eANBB6ZFqG8XjK9E89Brdpzg3he3izpptSq34cK3KJX9iVxZFFnuvctkedKoT9UhnjDuB5vUCbR1Q3FatiAPK",
+      "notEvaluated": [
+        {
+          "reason": "window still open until 2026-12-17T00:42:59.000Z",
+          "rule": "R4"
+        }
+      ],
+      "policyVersion": "v1",
+      "pool": "A5HZfopZUZFsyhZ32TAyEW4C8GPUq1tPqofcfpZhniCk",
+      "remover": "DQzNZbZVHhao42dJ19WoGMusVFT6JaRsbfJEfA8R2b41",
+      "rulesFired": [
+        "V",
+        "R1",
+        "R2"
+      ],
+      "severity": "CRITICAL",
+      "slot": "2026-12-16T23:52",
+      "suppressedReason": null,
+      "txSig": "313eANBB6ZFqG8XjK9E89Brdpzg3he3izpptSq34cK3KJX9iVxZFFnuvctkedKoT9UhnjDuB5vUCbR1Q3FatiAPK",
+      "type": "removal"
+    },
+    {
+      "alert": true,
+      "backfilled": false,
+      "caseId": "7f21cb1ad2108b77",
+      "caseTransition": {
+        "from": "escalated",
+        "to": "escalated"
+      },
+      "computedEvidence": [
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e22",
+            "22ueKjSBdvMJnVf6iTwrvbAmVvSjMNc47JffftDf3EqXipfjiKQBh64PeMsHu84XVKvwDQ7Azd6qV6HJmjKvNFMw#e22",
+            "2qmGgeUexhb5MZiPExeEMJ61sR9G6oCYsVJh3peWB2FhewhHWn4cow6q4cQDvsgT7TbQ931BhH3m17dLHURaY4Dw#e22",
+            "QNsD8MRQGV8uebfVfAg9MrdukMFgBySnbMQ2a8HvYx2YSwZVWwidDNmfKtTiFyt62bEeqmGVxZYf7gPuYQnfAym#e22"
+          ],
+          "fetchedAt": null,
+          "formula": "100 * (1 - Π(1 - sharePct_i / 100)) over the window's removals",
+          "id": "d1",
+          "jsonPointer": null,
+          "key": "case.cumulativeSharePct",
+          "kind": "computed",
+          "label": "Compounded share removed by this address within the R2 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "pct",
+          "value": 76.39107558205403
+        },
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e5",
+            "22ueKjSBdvMJnVf6iTwrvbAmVvSjMNc47JffftDf3EqXipfjiKQBh64PeMsHu84XVKvwDQ7Azd6qV6HJmjKvNFMw#e21",
+            "2qmGgeUexhb5MZiPExeEMJ61sR9G6oCYsVJh3peWB2FhewhHWn4cow6q4cQDvsgT7TbQ931BhH3m17dLHURaY4Dw#e21",
+            "QNsD8MRQGV8uebfVfAg9MrdukMFgBySnbMQ2a8HvYx2YSwZVWwidDNmfKtTiFyt62bEeqmGVxZYf7gPuYQnfAym#e21"
+          ],
+          "fetchedAt": null,
+          "formula": "count of removals with at in [t - windowHours, t]",
+          "id": "d2",
+          "jsonPointer": null,
+          "key": "case.removalCount24h",
+          "kind": "computed",
+          "label": "Removals by this address from this pool within the R3 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "count",
+          "value": 4
+        },
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e31",
+            "22ueKjSBdvMJnVf6iTwrvbAmVvSjMNc47JffftDf3EqXipfjiKQBh64PeMsHu84XVKvwDQ7Azd6qV6HJmjKvNFMw#e31",
+            "2qmGgeUexhb5MZiPExeEMJ61sR9G6oCYsVJh3peWB2FhewhHWn4cow6q4cQDvsgT7TbQ931BhH3m17dLHURaY4Dw#e31",
+            "QNsD8MRQGV8uebfVfAg9MrdukMFgBySnbMQ2a8HvYx2YSwZVWwidDNmfKtTiFyt62bEeqmGVxZYf7gPuYQnfAym#e31"
+          ],
+          "fetchedAt": null,
+          "formula": "Σ quoteRemovedUsd_i over the window's removals",
+          "id": "d3",
+          "jsonPointer": null,
+          "key": "case.totalQuoteRemovedUsd24h",
+          "kind": "computed",
+          "label": "Quote side removed (USD) by this address within the R3 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "USD",
+          "value": 109053.5843135482
+        }
+      ],
+      "disputed": false,
+      "evidenceIds": [
+        "e12",
+        "e5",
+        "e13",
+        "e15",
+        "e6",
+        "e19",
+        "e20",
+        "e25",
+        "e26",
+        "e22",
+        "d1",
+        "d2",
+        "d3"
+      ],
+      "hits": [
+        {
+          "effect": "gate",
+          "evidenceIds": [
+            "e12",
+            "e5",
+            "e13",
+            "e15",
+            "e6",
+            "e19",
+            "e20",
+            "e25",
+            "e26"
+          ],
+          "inputs": {
+            "blockTimeDeltaSec": 0,
+            "checksPassed": 7,
+            "checksTotal": 7,
+            "passed": true,
+            "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+            "signer": "CYnetdxp1oZXjzbTEgoG1TN3r3s2yFTyf2n8J9wYoPDv",
+            "status": "VERIFIED"
+          },
+          "rule": "V"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e22",
+            "d1"
+          ],
+          "inputs": {
+            "branch": "cumulative",
+            "cumulativeSharePct": 76.39107558205403,
+            "cumulativeSharePctMin": 75,
+            "removalsInWindow": 4,
+            "severity": "CRITICAL",
+            "sharePct": 7.5110631777,
+            "singleTxSharePct": 90,
+            "windowHours": 24
+          },
+          "rule": "R2"
+        },
+        {
+          "effect": "raise",
+          "evidenceIds": [
+            "d2",
+            "d3"
+          ],
+          "inputs": {
+            "appliedLevels": 1,
+            "minRemovals": 2,
+            "minTotalQuoteUsd": 10000,
+            "priorTxSigs": "22ueKjSBdvMJnVf6iTwrvbAmVvSjMNc47JffftDf3EqXipfjiKQBh64PeMsHu84XVKvwDQ7Azd6qV6HJmjKvNFMw,2qmGgeUexhb5MZiPExeEMJ61sR9G6oCYsVJh3peWB2FhewhHWn4cow6q4cQDvsgT7TbQ931BhH3m17dLHURaY4Dw,QNsD8MRQGV8uebfVfAg9MrdukMFgBySnbMQ2a8HvYx2YSwZVWwidDNmfKtTiFyt62bEeqmGVxZYf7gPuYQnfAym",
+            "raiseLevels": 1,
+            "removalsInWindow": 4,
+            "totalQuoteRemovedUsd": 109053.5843135482,
+            "usdUnknownRemovals": 0,
+            "windowHours": 24
+          },
+          "rule": "R3"
+        }
+      ],
+      "id": "4drhT75ftdiGqgEa6xboyC68E11FkEdMhfoXVer7xNZGrfhQggcj7Hmg6HiYcM6kqvkb4usEhKANRSgKu21N168v",
+      "notEvaluated": [
+        {
+          "reason": "window still open until 2026-12-17T00:46:15.000Z",
+          "rule": "R4"
+        }
+      ],
+      "policyVersion": "v1",
+      "pool": "Ckp9FjSAxypq3kqxjNZsP6xknDCuexFWrBYBFkGRHEuh",
+      "remover": "CYnetdxp1oZXjzbTEgoG1TN3r3s2yFTyf2n8J9wYoPDv",
+      "rulesFired": [
+        "V",
+        "R2",
+        "R3"
+      ],
+      "severity": "CRITICAL",
+      "slot": "2026-12-16T23:52",
+      "suppressedReason": null,
+      "txSig": "4drhT75ftdiGqgEa6xboyC68E11FkEdMhfoXVer7xNZGrfhQggcj7Hmg6HiYcM6kqvkb4usEhKANRSgKu21N168v",
+      "type": "removal"
+    },
+    {
+      "alert": false,
+      "backfilled": false,
+      "caseId": "7f21cb1ad2108b77",
+      "caseTransition": null,
+      "computedEvidence": [
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e22",
+            "22ueKjSBdvMJnVf6iTwrvbAmVvSjMNc47JffftDf3EqXipfjiKQBh64PeMsHu84XVKvwDQ7Azd6qV6HJmjKvNFMw#e22",
+            "2qmGgeUexhb5MZiPExeEMJ61sR9G6oCYsVJh3peWB2FhewhHWn4cow6q4cQDvsgT7TbQ931BhH3m17dLHURaY4Dw#e22",
+            "QNsD8MRQGV8uebfVfAg9MrdukMFgBySnbMQ2a8HvYx2YSwZVWwidDNmfKtTiFyt62bEeqmGVxZYf7gPuYQnfAym#e22",
+            "4drhT75ftdiGqgEa6xboyC68E11FkEdMhfoXVer7xNZGrfhQggcj7Hmg6HiYcM6kqvkb4usEhKANRSgKu21N168v#e22"
+          ],
+          "fetchedAt": null,
+          "formula": "100 * (1 - Π(1 - sharePct_i / 100)) over the window's removals",
+          "id": "d1",
+          "jsonPointer": null,
+          "key": "case.cumulativeSharePct",
+          "kind": "computed",
+          "label": "Compounded share removed by this address within the R2 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "pct",
+          "value": 77.34797914199866
+        },
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e5",
+            "22ueKjSBdvMJnVf6iTwrvbAmVvSjMNc47JffftDf3EqXipfjiKQBh64PeMsHu84XVKvwDQ7Azd6qV6HJmjKvNFMw#e21",
+            "2qmGgeUexhb5MZiPExeEMJ61sR9G6oCYsVJh3peWB2FhewhHWn4cow6q4cQDvsgT7TbQ931BhH3m17dLHURaY4Dw#e21",
+            "QNsD8MRQGV8uebfVfAg9MrdukMFgBySnbMQ2a8HvYx2YSwZVWwidDNmfKtTiFyt62bEeqmGVxZYf7gPuYQnfAym#e21",
+            "4drhT75ftdiGqgEa6xboyC68E11FkEdMhfoXVer7xNZGrfhQggcj7Hmg6HiYcM6kqvkb4usEhKANRSgKu21N168v#e21"
+          ],
+          "fetchedAt": null,
+          "formula": "count of removals with at in [t - windowHours, t]",
+          "id": "d2",
+          "jsonPointer": null,
+          "key": "case.removalCount24h",
+          "kind": "computed",
+          "label": "Removals by this address from this pool within the R3 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "count",
+          "value": 5
+        },
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e31",
+            "22ueKjSBdvMJnVf6iTwrvbAmVvSjMNc47JffftDf3EqXipfjiKQBh64PeMsHu84XVKvwDQ7Azd6qV6HJmjKvNFMw#e31",
+            "2qmGgeUexhb5MZiPExeEMJ61sR9G6oCYsVJh3peWB2FhewhHWn4cow6q4cQDvsgT7TbQ931BhH3m17dLHURaY4Dw#e31",
+            "QNsD8MRQGV8uebfVfAg9MrdukMFgBySnbMQ2a8HvYx2YSwZVWwidDNmfKtTiFyt62bEeqmGVxZYf7gPuYQnfAym#e31",
+            "4drhT75ftdiGqgEa6xboyC68E11FkEdMhfoXVer7xNZGrfhQggcj7Hmg6HiYcM6kqvkb4usEhKANRSgKu21N168v#e31"
+          ],
+          "fetchedAt": null,
+          "formula": "Σ quoteRemovedUsd_i over the window's removals",
+          "id": "d3",
+          "jsonPointer": null,
+          "key": "case.totalQuoteRemovedUsd24h",
+          "kind": "computed",
+          "label": "Quote side removed (USD) by this address within the R3 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "USD",
+          "value": 111767.77265358306
+        }
+      ],
+      "disputed": false,
+      "evidenceIds": [
+        "e12",
+        "e5",
+        "e13",
+        "e15",
+        "e6",
+        "e19",
+        "e20",
+        "e25",
+        "e26",
+        "e22",
+        "d1",
+        "d2",
+        "d3"
+      ],
+      "hits": [
+        {
+          "effect": "gate",
+          "evidenceIds": [
+            "e12",
+            "e5",
+            "e13",
+            "e15",
+            "e6",
+            "e19",
+            "e20",
+            "e25",
+            "e26"
+          ],
+          "inputs": {
+            "blockTimeDeltaSec": 0,
+            "checksPassed": 7,
+            "checksTotal": 7,
+            "passed": true,
+            "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+            "signer": "CYnetdxp1oZXjzbTEgoG1TN3r3s2yFTyf2n8J9wYoPDv",
+            "status": "VERIFIED"
+          },
+          "rule": "V"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e22",
+            "d1"
+          ],
+          "inputs": {
+            "branch": "cumulative",
+            "cumulativeSharePct": 77.34797914199866,
+            "cumulativeSharePctMin": 75,
+            "removalsInWindow": 5,
+            "severity": "CRITICAL",
+            "sharePct": 4.0531433919,
+            "singleTxSharePct": 90,
+            "windowHours": 24
+          },
+          "rule": "R2"
+        },
+        {
+          "effect": "raise",
+          "evidenceIds": [
+            "d2",
+            "d3"
+          ],
+          "inputs": {
+            "appliedLevels": 1,
+            "minRemovals": 2,
+            "minTotalQuoteUsd": 10000,
+            "priorTxSigs": "22ueKjSBdvMJnVf6iTwrvbAmVvSjMNc47JffftDf3EqXipfjiKQBh64PeMsHu84XVKvwDQ7Azd6qV6HJmjKvNFMw,2qmGgeUexhb5MZiPExeEMJ61sR9G6oCYsVJh3peWB2FhewhHWn4cow6q4cQDvsgT7TbQ931BhH3m17dLHURaY4Dw,QNsD8MRQGV8uebfVfAg9MrdukMFgBySnbMQ2a8HvYx2YSwZVWwidDNmfKtTiFyt62bEeqmGVxZYf7gPuYQnfAym,4drhT75ftdiGqgEa6xboyC68E11FkEdMhfoXVer7xNZGrfhQggcj7Hmg6HiYcM6kqvkb4usEhKANRSgKu21N168v",
+            "raiseLevels": 1,
+            "removalsInWindow": 5,
+            "totalQuoteRemovedUsd": 111767.77265358306,
+            "usdUnknownRemovals": 0,
+            "windowHours": 24
+          },
+          "rule": "R3"
+        }
+      ],
+      "id": "5YZ1hbFDcAuxNPfAYNyaFkQdhzwxU5g1nJdHH7nUM2LXV4BrWdVcG5dxnFEZuqiDRMUfUf1USiWUPGPZpuvkKnjF",
+      "notEvaluated": [
+        {
+          "reason": "window still open until 2026-12-17T00:46:59.000Z",
+          "rule": "R4"
+        }
+      ],
+      "policyVersion": "v1",
+      "pool": "Ckp9FjSAxypq3kqxjNZsP6xknDCuexFWrBYBFkGRHEuh",
+      "remover": "CYnetdxp1oZXjzbTEgoG1TN3r3s2yFTyf2n8J9wYoPDv",
+      "rulesFired": [
+        "V",
+        "R2",
+        "R3"
+      ],
+      "severity": "CRITICAL",
+      "slot": "2026-12-16T23:52",
+      "suppressedReason": "cooldown",
+      "txSig": "5YZ1hbFDcAuxNPfAYNyaFkQdhzwxU5g1nJdHH7nUM2LXV4BrWdVcG5dxnFEZuqiDRMUfUf1USiWUPGPZpuvkKnjF",
+      "type": "removal"
+    },
+    {
+      "alert": true,
+      "backfilled": false,
+      "caseId": "43b13c301cac5231",
+      "caseTransition": {
+        "from": null,
+        "to": "open"
+      },
+      "disputed": false,
+      "evidenceIds": [
+        "e12",
+        "e5",
+        "e13",
+        "e15",
+        "e6",
+        "e19",
+        "e20",
+        "e25",
+        "e26",
+        "e31",
+        "e22"
+      ],
+      "hits": [
+        {
+          "effect": "gate",
+          "evidenceIds": [
+            "e12",
+            "e5",
+            "e13",
+            "e15",
+            "e6",
+            "e19",
+            "e20",
+            "e25",
+            "e26"
+          ],
+          "inputs": {
+            "blockTimeDeltaSec": 0,
+            "checksPassed": 7,
+            "checksTotal": 7,
+            "passed": true,
+            "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+            "signer": "DqAFHmuZf7kkgrazYGVNKi9EZMRMuP4XBUzk1DgSPKPG",
+            "status": "VERIFIED"
+          },
+          "rule": "V"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e31",
+            "e22"
+          ],
+          "inputs": {
+            "minQuoteUsd": 5000,
+            "minSharePct": 25,
+            "quoteRemovedUsd": 13626.20805906906,
+            "severity": "NOTICE",
+            "sharePct": 49.9999999996
+          },
+          "rule": "R1"
+        }
+      ],
+      "id": "4jveHyu7Puk7H8mPmrdQSNrZhxWwa72W9gsLRdhKp2HsCJdw93b83A2h4t3KxHxCw8cpaT7Avkh5PkRqiykJEjCp",
+      "notEvaluated": [
+        {
+          "reason": "window still open until 2026-12-17T00:49:23.000Z",
+          "rule": "R4"
+        }
+      ],
+      "policyVersion": "v1",
+      "pool": "27G8Hucj1KLanUWyHvsUH6SsR2gfN3kpbxoCTRew89ox",
+      "remover": "DqAFHmuZf7kkgrazYGVNKi9EZMRMuP4XBUzk1DgSPKPG",
+      "rulesFired": [
+        "V",
+        "R1"
+      ],
+      "severity": "NOTICE",
+      "slot": "2026-12-16T23:52",
+      "suppressedReason": null,
+      "txSig": "4jveHyu7Puk7H8mPmrdQSNrZhxWwa72W9gsLRdhKp2HsCJdw93b83A2h4t3KxHxCw8cpaT7Avkh5PkRqiykJEjCp",
+      "type": "removal"
+    },
+    {
+      "alert": true,
+      "backfilled": false,
+      "caseId": "43b13c301cac5231",
+      "caseTransition": {
+        "from": "open",
+        "to": "escalated"
+      },
+      "computedEvidence": [
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e22",
+            "4jveHyu7Puk7H8mPmrdQSNrZhxWwa72W9gsLRdhKp2HsCJdw93b83A2h4t3KxHxCw8cpaT7Avkh5PkRqiykJEjCp#e22"
+          ],
+          "fetchedAt": null,
+          "formula": "100 * (1 - Π(1 - sharePct_i / 100)) over the window's removals",
+          "id": "d1",
+          "jsonPointer": null,
+          "key": "case.cumulativeSharePct",
+          "kind": "computed",
+          "label": "Compounded share removed by this address within the R2 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "pct",
+          "value": 99.99999999894999
+        },
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e5",
+            "4jveHyu7Puk7H8mPmrdQSNrZhxWwa72W9gsLRdhKp2HsCJdw93b83A2h4t3KxHxCw8cpaT7Avkh5PkRqiykJEjCp#e21"
+          ],
+          "fetchedAt": null,
+          "formula": "count of removals with at in [t - windowHours, t]",
+          "id": "d2",
+          "jsonPointer": null,
+          "key": "case.removalCount24h",
+          "kind": "computed",
+          "label": "Removals by this address from this pool within the R3 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "count",
+          "value": 2
+        },
+        {
+          "bodyRef": null,
+          "bodySha256": null,
+          "derivedFrom": [
+            "e31",
+            "4jveHyu7Puk7H8mPmrdQSNrZhxWwa72W9gsLRdhKp2HsCJdw93b83A2h4t3KxHxCw8cpaT7Avkh5PkRqiykJEjCp#e31"
+          ],
+          "fetchedAt": null,
+          "formula": "Σ quoteRemovedUsd_i over the window's removals",
+          "id": "d3",
+          "jsonPointer": null,
+          "key": "case.totalQuoteRemovedUsd24h",
+          "kind": "computed",
+          "label": "Quote side removed (USD) by this address within the R3 window",
+          "request": null,
+          "source": "tripwire",
+          "unit": "USD",
+          "value": 21486.1815653742
+        }
+      ],
+      "disputed": false,
+      "evidenceIds": [
+        "e12",
+        "e5",
+        "e13",
+        "e15",
+        "e6",
+        "e19",
+        "e20",
+        "e25",
+        "e26",
+        "e31",
+        "e22",
+        "d1",
+        "d2",
+        "d3"
+      ],
+      "hits": [
+        {
+          "effect": "gate",
+          "evidenceIds": [
+            "e12",
+            "e5",
+            "e13",
+            "e15",
+            "e6",
+            "e19",
+            "e20",
+            "e25",
+            "e26"
+          ],
+          "inputs": {
+            "blockTimeDeltaSec": 0,
+            "checksPassed": 7,
+            "checksTotal": 7,
+            "passed": true,
+            "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+            "signer": "DqAFHmuZf7kkgrazYGVNKi9EZMRMuP4XBUzk1DgSPKPG",
+            "status": "VERIFIED"
+          },
+          "rule": "V"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e31",
+            "e22"
+          ],
+          "inputs": {
+            "minQuoteUsd": 5000,
+            "minSharePct": 25,
+            "quoteRemovedUsd": 7859.973506305139,
+            "severity": "NOTICE",
+            "sharePct": 99.9999999979
+          },
+          "rule": "R1"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e22",
+            "d1"
+          ],
+          "inputs": {
+            "branch": "single-tx",
+            "cumulativeSharePct": 99.99999999894999,
+            "cumulativeSharePctMin": 75,
+            "removalsInWindow": 2,
+            "severity": "CRITICAL",
+            "sharePct": 99.9999999979,
+            "singleTxSharePct": 90,
+            "windowHours": 24
+          },
+          "rule": "R2"
+        },
+        {
+          "effect": "raise",
+          "evidenceIds": [
+            "d2",
+            "d3"
+          ],
+          "inputs": {
+            "appliedLevels": 1,
+            "minRemovals": 2,
+            "minTotalQuoteUsd": 10000,
+            "priorTxSigs": "4jveHyu7Puk7H8mPmrdQSNrZhxWwa72W9gsLRdhKp2HsCJdw93b83A2h4t3KxHxCw8cpaT7Avkh5PkRqiykJEjCp",
+            "raiseLevels": 1,
+            "removalsInWindow": 2,
+            "totalQuoteRemovedUsd": 21486.1815653742,
+            "usdUnknownRemovals": 0,
+            "windowHours": 24
+          },
+          "rule": "R3"
+        }
+      ],
+      "id": "46RZnhKU4PiZ4SbM4Hdou81qLwP5BHam13cV6B6na8V3k4CZwMQ6sb1nzCWyiCV124aTvpkyE2vvbz29J7QZsWHW",
+      "notEvaluated": [
+        {
+          "reason": "window still open until 2026-12-17T00:51:26.000Z",
+          "rule": "R4"
+        }
+      ],
+      "policyVersion": "v1",
+      "pool": "27G8Hucj1KLanUWyHvsUH6SsR2gfN3kpbxoCTRew89ox",
+      "remover": "DqAFHmuZf7kkgrazYGVNKi9EZMRMuP4XBUzk1DgSPKPG",
+      "rulesFired": [
+        "V",
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "severity": "CRITICAL",
+      "slot": "2026-12-16T23:52",
+      "suppressedReason": null,
+      "txSig": "46RZnhKU4PiZ4SbM4Hdou81qLwP5BHam13cV6B6na8V3k4CZwMQ6sb1nzCWyiCV124aTvpkyE2vvbz29J7QZsWHW",
+      "type": "removal"
+    },
+    {
+      "alert": true,
+      "backfilled": false,
+      "caseId": "d67becfcf0b40400",
+      "caseTransition": {
+        "from": null,
+        "to": "open"
+      },
+      "disputed": false,
+      "evidenceIds": [
+        "e12",
+        "e5",
+        "e13",
+        "e15",
+        "e6",
+        "e19",
+        "e20",
+        "e25",
+        "e26",
+        "e31",
+        "e22"
+      ],
+      "hits": [
+        {
+          "effect": "gate",
+          "evidenceIds": [
+            "e12",
+            "e5",
+            "e13",
+            "e15",
+            "e6",
+            "e19",
+            "e20",
+            "e25",
+            "e26"
+          ],
+          "inputs": {
+            "blockTimeDeltaSec": 0,
+            "checksPassed": 7,
+            "checksTotal": 7,
+            "passed": true,
+            "program": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+            "signer": "nCWyiPb2boW2aK7CALZHnxAjU93epCrxfe7cqMRkkyQ",
+            "status": "VERIFIED"
+          },
+          "rule": "V"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e31",
+            "e22"
+          ],
+          "inputs": {
+            "minQuoteUsd": 5000,
+            "minSharePct": 25,
+            "quoteRemovedUsd": 28249.201652227584,
+            "severity": "NOTICE",
+            "sharePct": 99.9999999992
+          },
+          "rule": "R1"
+        },
+        {
+          "effect": "trigger",
+          "evidenceIds": [
+            "e22"
+          ],
+          "inputs": {
+            "branch": "single-tx",
+            "cumulativeSharePct": null,
+            "cumulativeSharePctMin": 75,
+            "removalsInWindow": 1,
+            "severity": "CRITICAL",
+            "sharePct": 99.9999999992,
+            "singleTxSharePct": 90,
+            "windowHours": 24
+          },
+          "rule": "R2"
+        }
+      ],
+      "id": "ftciAaoAfAcFpVt7Da99uTmRNRCHFtmmaXhzeG5phUVPQJGX8Mz8YPnm9ZoTTPKnKofwcd6pHQmmiwnJes5ibaQ",
+      "notEvaluated": [
+        {
+          "reason": "window still open until 2026-12-17T00:51:47.000Z",
+          "rule": "R4"
+        }
+      ],
+      "policyVersion": "v1",
+      "pool": "931fhYRci9M8BiYFCXe2h1SQXaobBoyA31tikMWa5duu",
+      "remover": "nCWyiPb2boW2aK7CALZHnxAjU93epCrxfe7cqMRkkyQ",
+      "rulesFired": [
+        "V",
+        "R1",
+        "R2"
+      ],
+      "severity": "CRITICAL",
+      "slot": "2026-12-16T23:52",
+      "suppressedReason": null,
+      "txSig": "ftciAaoAfAcFpVt7Da99uTmRNRCHFtmmaXhzeG5phUVPQJGX8Mz8YPnm9ZoTTPKnKofwcd6pHQmmiwnJes5ibaQ",
+      "type": "removal"
+    }
+  ],
+  "finishedAt": "2026-12-16T23:54:32.093Z",
+  "hash": "3749daa386d30e08bbe335aa02705d4a35b8c30b4835d84303963f1ceb127634",
+  "inputs": {
+    "observationsRef": "runs/2026-12-16/2352.observations.json",
+    "observationsSha256": "90edf9267a136b2afe53f5ada01fa1c433045f0141503da2b19a7f8ba62bbe08",
+    "prevStateRef": "runs/2026-12-16/2352.prev-state.json",
+    "prevStateSha256": "fab738c76f722058eed38b88e4d383f86b1744a4f1e933871c7691f9c8e62b14"
+  },
+  "latency": [
+    {
+      "blockTimestamp": "2026-12-16T23:39:41Z",
+      "committedAt": "2026-12-16T23:54:26.767Z",
+      "seconds": 886,
+      "txSig": "2pfsZy135xqJ9t18HE5Ms7TZRkyqimTetvnyWL9qG9xHAfiserjSk3JcymVLvNzfpZ1yUam9kJ43KUYJn3wSSyzE"
+    },
+    {
+      "blockTimestamp": "2026-12-16T23:42:59Z",
+      "committedAt": "2026-12-16T23:54:27.757Z",
+      "seconds": 689,
+      "txSig": "313eANBB6ZFqG8XjK9E89Brdpzg3he3izpptSq34cK3KJX9iVxZFFnuvctkedKoT9UhnjDuB5vUCbR1Q3FatiAPK"
+    },
+    {
+      "blockTimestamp": "2026-12-16T23:46:15Z",
+      "committedAt": "2026-12-16T23:54:28.928Z",
+      "seconds": 494,
+      "txSig": "4drhT75ftdiGqgEa6xboyC68E11FkEdMhfoXVer7xNZGrfhQggcj7Hmg6HiYcM6kqvkb4usEhKANRSgKu21N168v"
+    },
+    {
+      "blockTimestamp": "2026-12-16T23:49:23Z",
+      "committedAt": "2026-12-16T23:54:30.136Z",
+      "seconds": 307,
+      "txSig": "4jveHyu7Puk7H8mPmrdQSNrZhxWwa72W9gsLRdhKp2HsCJdw93b83A2h4t3KxHxCw8cpaT7Avkh5PkRqiykJEjCp"
+    },
+    {
+      "blockTimestamp": "2026-12-16T23:51:26Z",
+      "committedAt": "2026-12-16T23:54:30.885Z",
+      "seconds": 185,
+      "txSig": "46RZnhKU4PiZ4SbM4Hdou81qLwP5BHam13cV6B6na8V3k4CZwMQ6sb1nzCWyiCV124aTvpkyE2vvbz29J7QZsWHW"
+    },
+    {
+      "blockTimestamp": "2026-12-16T23:51:47Z",
+      "committedAt": "2026-12-16T23:54:31.932Z",
+      "seconds": 165,
+      "txSig": "ftciAaoAfAcFpVt7Da99uTmRNRCHFtmmaXhzeG5phUVPQJGX8Mz8YPnm9ZoTTPKnKofwcd6pHQmmiwnJes5ibaQ"
+    }
+  ],
+  "memoSig": null,
+  "notes": [
+    "quiet gate: 485 kept-on-watch pools checked on Solana (10 RPC calls), 468 with both vaults unchanged since a confirmed reading (no CoinGecko call), 17 scanned or queued",
+    "quiet gate: 209 due rescans of unchanged pools left for a later run (spare budget only; always made by 24h)",
+    "adds: 531 active-case pools checked on Solana (6 RPC calls), 530 quote vaults did not grow or grew by dust only (35) (no CoinGecko call), 1 scanned"
+  ],
+  "pending": [],
+  "policyVersion": "v1",
+  "pools": {
+    "quiet": [
+      "1db86Qv59ZVRQ9YNWfFYKeZ6ZhURc7P7EWMhHH5wUVW",
+      "22oM6WrDYAWzLQ3MB3QDprUidtSgtdMWtmQyzHFpP5hZ",
+      "23b3KXM15ftABr5nsWZPc8yBEqgshDgWSLc664daiDCk",
+      "281raahnsAyMt6rRykpx7VZG2dKbGXEM8hBmUFd3tR7Z",
+      "29GXcG3HxpLykpTSRT9h4LhfSJ4LtikXR6CdHNwvdGxt",
+      "2ekgLrGPkPh7q92SfaFDLPZ1vB1TunMSV275Zb44fHVN",
+      "2Him93BnM5mMJ1ZDPRPK3CS8VYo8KUhmMFrXVVrnAqFK",
+      "2HN5wb5iiQQj7yyWKyJKzjdpux7cNFyXqKq6jS4GgLVu",
+      "2iDAEG9oZv5yQeKaB4pJZkjM7nG1ZPaL1hek4ttyPUvU",
+      "2LRPqG5sHj5kr3KADxhe1wm6odNnqQYh48dkQe3emWEn",
+      "2PB4YaUYkgRRq46KHRta9jr4LoD9arHhT62VSGdwyJsY",
+      "2PmSvCENjzuz59GWtranYdfwW91Geu8qrfTmGWic1W4s",
+      "2q7qKKci3HsL7NhnvgKDgxs7qH1Cg9amHwYbKxcimSVT",
+      "2qjRp2R1UDt1RAtKBW7WBQQhr6HgBg2M3CswG7Pkayrs",
+      "2qLNiSpJ8TU9BLHbkBB4vDxCjEXy77mewHs8zir7S4n1",
+      "2ra5tSKZ6q9Ct3FfL71jNFfacYP8uLp8Rk5RvLa8k3tg",
+      "2wg2BUZnacJNeH1DVMuGddwJFKV1Q92JM6FHMVe7KduM",
+      "2wqFb8jEjyQynXfjQAc6YSrfpPfnV9fF7EfVeijZaFBk",
+      "2XvTfeURwMzJn7zRsYbgnvb69rm3usWzxfB6iurUE8TR",
+      "2zgasoZ6qAcDTday4B6kH1CQCaCNxs98Wi1rDXLF87Ah",
+      "3A5YzPFqzGsZkmJxsRnHfK5RgDdKo6Ti1MxsZcHvWi6j",
+      "3goEKqrKVJas5HC728EvKu2Qe14SE3PGTtaEyLABLTbU",
+      "3hQFdHB9K793uCGN2zMbrj7jadckroy9gqGaD1Z7PPYz",
+      "3jHcrHYP37VF3fLs9UMmTYee6Cp6e6LvCiKuTGGewjBH",
+      "3jsS7oc1ExcJBJNYawWvRYvmusGEP7AeBQZGNtkeABFb",
+      "3mbWUkeWmfhc46JCShjicm4wbsW4iceNx675mdXPFJj5",
+      "3PTjK2h1SMjJhRZmuZf7c7cM2A5w1SSHZupaUW3CHZxZ",
+      "3q5HZyoupAf257zcVcjP2mEMrsaNYyCmgjgiz1dAzDho",
+      "3zChNovMgeX5hBowiQNuaAN6RAxB9EYUWHCcBsnNc9sn",
+      "3zw2mTVkFFz56kuGL6UAAa7ybjey25YGEcULNGu29ibh",
+      "46MwFBnkGfXdmoGaAAryihnEqnPZ11pbP22iA15UChvG",
+      "49cudeSzvppUXcjxmzCi3wfAk9jtuEZC4YRNgTE78CRM",
+      "4bgdHodwhbsBfnkMdGuxTzFQL5LwqEZJro9itLs6P8te",
+      "4e9bxjD7CD559Xcue7Fa94jyjowpnaGR42js4vV4kH2F",
+      "4EnD1sLSEA4RsCDQMGtsBrMkYTTVmWBtvvj3krcstBgh",
+      "4Fyr8se6uX5vzDbaU84FYuNGEm45jk8GorfGd57oiSzH",
+      "4GknfpggXuB9UBTt1g2qGM8nNxfiR9nHFzMJKVKcbfaP",
+      "4gTG9ahpJo7by2gJ47BLggsoen8vFAYMnTQu578dEJcF",
+      "4J8qW3JPPqLR45waEfdoLuZL1RMYKX9gy7ro9JzQxqjS",
+      "4MesJnktC8GQzeABpDQjJ2tSaE1qYGSgVBZXKyeyvx5s",
+      "4nbWBYBWidzcwDJa8q8JAcMALu1KtaBNLBMZReY8jbZn",
+      "4NsbHTYVBqyiEjwdaEjzp2eEh7N3T4V7y9XQGu9ERJdv",
+      "4nSvJb8o4Dafgxzih7kKte3WhKXpGStpmgzNdSCWroh3",
+      "4PNhz3EfrGbrRssyDaRye7WsSddHp4JcAn5dekyAbWnk",
+      "4teZuResrd8uACk3dgHXf9xLuwQy22BNNfBL3V9tq5Zm",
+      "4ugH9sr2yjpPqGMtWHUohUoq7BBe5G6p9dZAn5ANMadB",
+      "4uYgXn9TxCCjveBuaV67Lmo1jg1GrZCrb1JfCXtcwyt9",
+      "4XGQwWG9DpLn2R3NCMyyKf8ysRVWxXdjYqMAUKgTnqLt",
+      "4zbFTrMqVKJkHGJ3QhD6yfcx6WmgufJGJkyU56G8pYfg",
+      "4ZjVnEyX4uMQ285bd7rUCucxjStfvXLvph1cxgfaB1jn",
+      "513sdfFuVCvRsc81DNCJaY5gJDVCdKeYcHUpyRjNWwLk",
+      "55MKQ7VpYgFQ1ZACJTv9vitZmKEexgPU1fzAQsgCwhPQ",
+      "56TQbWdth8DqtkH3iVAqtSdPXRdE58UjK2cNJrqE953F",
+      "56ZrhsLWUjug85gBpS8ZZoC6a2pDenNnGe82XE7vSBMP",
+      "5a8G5aDZYtyyCLhPKmCna3TodiWuAweg9PZjivr7cPQv",
+      "5AyZRipMQEn1d9Aijkh8w96Jpte4fUExcYYZ7k2w6ma4",
+      "5cJBdKmtULSY486C46LQwXCZzJ6y4rioWZqzuzU8QCy3",
+      "5dNbWeCJThfgFHPJLy9eish8NSafoUzfQi4MhPFsgCrQ",
+      "5gqQpPX5Pk6PeVue68u56V2rsiwKNfVf5UayZAUhyiBh",
+      "5i3Y9Mk5o7tq4GdCvTGdtJDcKbfST1HaxFZAB42DU7wy",
+      "5kRGSyMQ5cjzoSnoJef3RSbJ3qof8vddSkm1b8mv2UM4",
+      "5KV7iJiTZL9JTgnPMNex19WP8yggbfbcbM3RX5h6N8DV",
+      "5Ld1ChLtkN4cpzJpnUw6j5nphxyWvL2VGBsCcqEqHSgQ",
+      "5NGrGHosinPt8RFMWSfmNAKbxFmsTbiRvLZx5291MPnx",
+      "5PA3ZchxZQw8KXEzodBRDaqmmATkWGTEoGSbK1vfCY3S",
+      "5SAjxt1yv8ThajQNeMK7tGt97fjxwCoj68ZYFtU2Jx3j",
+      "5T1sGvGHM8nAybVbRS7EXnx7km9xfJChupP98tbdJxZh",
+      "5tFs7tHCJhc3Z4BYH9BRWWEjkQV2ThTYosByhGckqEbD",
+      "5uS2JRbap4XucKsP72wmcjSjYrZDd57SHd6FWqu4rwSt",
+      "5V6VSsL7Qrq6VxJWSRzppdFNexnRb6FT9dQgEj4o3rms",
+      "5XgoysbPY9b4hkvRSWLbARMAAg1CznEJWtTJU1iobxSU",
+      "6a2cRBZkxCWxbYo7s1ihXUwa8vpWmo2CFJo4rRwGPTFR",
+      "6B9q3zQLJL4n3QqhtES9axLeGTccvdHaHuLh1EtroyX9",
+      "6BXQ2hAHxVK9cHUmygRCBwBXKD6DCme8BQCFqyrVqRMc",
+      "6d6bgtik6HwECzDmCzAEh7NCQuw1vUbaHXqG2Ar6dV3m",
+      "6deG7MmbSTYoi3KTzKp4nAP3Ei6ha4M5a4SBpqF2gErn",
+      "6HewVhLmgawEnSgq8qFksWYx7zbTCExsvUAWtiFPLiJU",
+      "6m3dQoPfAYRSm16TZNsszQQ7sAqTUwoNFLxyXeuXkhUs",
+      "6nuqMPFqxu1fmcJKJ8bo2ejQyCymL1UjTQfgZcWM1i1w",
+      "6puYXEeV66uf98LYXZ1bJWrtaRpqHqR8cqgnUXESPCpf",
+      "6qLShzLUUy4WKVC8aH6SorcxnXwA1ZkJzfc6YC4uviYo",
+      "6RfM9W411jDqbANjZRkrPR6zRabTcakPqrpFiHcBXt9g",
+      "6UPQxzht5WoJwFqwdk8pBMfZTHsEHvPnmoVyBNc1Dzbd",
+      "73SAqkHCmwQpww52MuZY6RiZBTigio8XnrLxd8z9aGto",
+      "78MT5pMqjpvwaTydCZNL1XbtkSJ9TNAhk6NN2h6Ust9j",
+      "7aQsKckvXhZUuNrgNbjyDPujiF12XqYCom3NMBZzJUUP",
+      "7Gt9wQyGEP1cLCrJtJs3rkbc1qV5qUVpWycQcswUMzJf",
+      "7Rdg4E7fCqqetaHGCt3A9jZ1caRjDxyNWwig9pdtFygd",
+      "7uiegeuQ4We6jH5WXMoyTZub2kGCqsLjbBhTxp1xrgEc",
+      "7vZurpbHtKRCjz8kZzMDN7RTiBnWPghxHFRmYdL5435j",
+      "7WgJ9UUf53VvzJczUKskkUVazx9ohPnwjzZcjFt2m2VQ",
+      "7WHKbZ9yD4UC3wggVXE21sfZUAno9RaGzF8cn6TCWXvP",
+      "83siTSc7NY2GenvTzCJTDxc9ni2oyGZZEZxSmSSajg64",
+      "86DfviGMpLYUVDLcoeLgqRNEMecxqrUfj3U9c1QfFzqN",
+      "8KssYg26MYr5S1xiFBWLo9z1LUVKeQNTMZWP3F4j79Xg",
+      "8neQgX5SrrcH1iMQJWehn7uo5mLZYCacvsy3JJoA9CN9",
+      "8PoxzkzfRvkWyXPwQfeSYhqaEJwe1sDiypq7DDxZVQYo",
+      "8Pxsei5QmFNdZyvhncWurbJX1iBTdhUvQgX3A6WsrabJ",
+      "8QF1fVgC9q1bSP7prHj1VkSun2jGbKSLdZUwt2h8E4FW",
+      "8RKw5bpLBoutv7S5AboPufgbJZoTB5Fas94xW2eyorXv",
+      "8We9eYufYZitpBXV5nAF4emKCUcbXpBVnUZEDxNLufhy",
+      "8yaRwDhjnEb46imNXBc4T96U5sRM4181xQyc7jdSwQGS",
+      "8YG4iPvNx1qjfxPaZhNbCqXiLeVSQ3iX771idaigDFq9",
+      "92EZZv2RM5gC5Z79B48b5zAnhbMaXi7VNP22buoo4Qm6",
+      "95938JYSfwh7ehTJc4DtrLDeAzp7GRresXUqZfGEQ46c",
+      "97ngmQV4wgyY8aRp5ZxAUrJuS7nzayhf6DjDNsz9iaVp",
+      "9b57FAJ9xgY2zSoPdiub21Z9i3WwLg7QkeMUNqLinXNv",
+      "9bUkY5QYKJJAujpX6zv9QH8iJPXua1qb7yEguGD5aAcj",
+      "9Cg9KoKqd4U9TdK1JY1xiK9b9hVpzo344XtaQgCTajKJ",
+      "9fHJq6mcoMzpE5JoE9hg69GqX3wEC75Yw7RBw6eMBWBu",
+      "9H1KUL5kDszXRV9TrD8KTKazkHak3pPRTbRafXrH9biG",
+      "9rbphHD5TVqojUQBfarVkcupgTfPj26spxUyyMy2mhvM",
+      "9RQ7jdianA1Unj8QiaRnukTibJKf1ZjNaS6rSHAkMiSj",
+      "9W3kmzvtm9RKMR87fDnH2TUQoWSGYeWWeSRJichZWpHH",
+      "9Wk6E1rADcFCVdEmSgLEDfYpT53S2VzeR6dHrCYPKij2",
+      "9YFuJ3DsMrDRyesCLHwibcQnHfS8D3UzaLtuvqGHH3fZ",
+      "A4LadJyqAXuiMT9vSWJTYofmfgKdzzsHsJXhwHAUup1o",
+      "A7kgqhXhL3kD9cd7Q3JzGn3meAXxHexcmxzyG33QZhqK",
+      "ABh6pAkCZc8biqpNCaK1cWYYzv4kFsFSFG2tQHbRYyke",
+      "AcQEcEv6z26xwpojB6nScUfLdgVRLTSnh1mpBMYfB5uK",
+      "ADAFbHWVr2Jyg3hwRva1KLXrXsxk6SX6xDhHdAWEdiF7",
+      "AdSSWvpHMxB3XwbU36cMjPvXCdathE13gDiuyrxTdvmk",
+      "AdWq86rHeCrnfGvMRmsrhmgDr339St2oNEpRiP1qSmgL",
+      "AeXTsqKxzPmeSWJbqyGcB84Dxat3siE4RtCMiGoGHMij",
+      "AfYQ9BUJV5pYMgqQNXk8cWvEwQRsrtJLVcgLQjuu7PbU",
+      "AJobo1BZpDAgaNvE5NorDZM4eu6uBR2PF4mVNyjmm9fJ",
+      "AkwsVEvZCf9G5izUBiyMgQ5HtCX8jV8mFMmDr9Jdz5oD",
+      "AN7eFfGrN9YdcmtCR6U26EnG7LwEuVSaPFxhTMQ5zPCa",
+      "AT4a36AVXwCs8jbbfnVHrjFPhSVBPvjMyQVqjriYS2mp",
+      "AusQSm7qADC13PnMMZkHicnd5sZowPZMgKqkmxCdCwoT",
+      "AvmqcZ8vq8asEDY3ixdpaXJ33Nucxz39C7UraKCKLv9y",
+      "Awf4QFaR6GAEPbdK8EZeaLynPesxRbfYk8SieuGCLkYk",
+      "AwPVEHhACjxCuZZtk9sF4skXrFBk8PA5JfhGEKtXKmzm",
+      "AwVGRGqFrHAMrgNBrgMF19p8r2dKgfPX5axYSSvi7Qk6",
+      "Ayeq2gDYSbQ2wHEpuVrA4bs2BcbJaA6zEfQ58zoDHo5p",
+      "AyzHGK6UKAQUVF5S3NGRKxwXKCjQ85hL5uipvg5iWFT4",
+      "Bb6qQpG4pnPq8SuCzodTE6L4D7UH2QA5ApmM2wx1pTUW",
+      "BBCFxejoeUBnnmYxnsqAEw6BSavPPPu3tbwBAdhrK31K",
+      "BbQDVh2kYW2phpPJczM2QkTfTevgrVE4ZKnpjiZDErK5",
+      "BCqTinRqbFqwr1ii8mSC7zCwtJqQMHGozhEk52fEaSkZ",
+      "BGdecFP8CLShdst7TUWBNx95qfnnihJ5LegeY7TfTigx",
+      "BgkfAUTRV7B7YsAefnvqzruX27VnuHQiaHZ8us1E4xzf",
+      "BhHDvQk3VaYh4hMucq2Hn6M2mmthjc56ezKjxRQ7E2C9",
+      "BkjMs7v8xJmUswf2tpFk7q9fVjjfzWgk5zgMCLbp3DCq",
+      "BQb364vppnsy6ZWiu5KnwP5V3zSNta9M7yo3LGZjQm6R",
+      "BsTk6CCL9HoMV2cAzxwi41TzYT4a6potWyNGeM3u3Dxd",
+      "BTZJR6NcR4vzEjLeHPN87eEUNw8W7RCdjmUGTjoWZ6v2",
+      "BwLWLmAq5L4fRgvghHcjYV3fhzu6UGMDeziN7JqiTfAA",
+      "bz5Shx8zDLkptsv43VaQq71VuL1tbuh6MYFDsxm1Fkt",
+      "C6H1H9FnNiWb9ELn36qUCqPGJwA6eakUvtuec9f7MDdC",
+      "C7RKGk7hWDUK8DaSEvmgDxZzcaBRrVi7HvAG5WNo8EkW",
+      "CEEmDGtHppvro7snf5SrTLAGfLFsSN8xoBcoK8egDJrc",
+      "CgER8XPTCFdCRQiAfcQsY6qFHBi5kH1AsrzYeoefzXUE",
+      "CgiUNgnDVPYa7dMfnNkXvqHQTmP2qNEqveCX1QLAzGyF",
+      "CGybbLRk3NCQLrc8EW1zV7VqMUakADRabkFD6nzwTdDx",
+      "CkZfoip3V7kLyuDvwu9rWZkDzwcCsHnEEVRFKhGPAyYV",
+      "Cm2JPhTtMTqUBj5UYocLuYJDb3md3PaqB3HAAFJrRPYD",
+      "CRy5q5VjHXmpZKkNPwnDJ7W4mKnsr2Tmg81iGNGsEXzh",
+      "CsE2HoZqbRsrHNQUSucettQFmNpAzbraYe2drFXtrSVi",
+      "CTUXRkR5jComeziVJvvUBwviZT25h3EahgPphpq88hF1",
+      "CUreMivbM4FYxKW2Lddo6WPH9AN9zNXdno5PUngkfKgv",
+      "CutGEkXK77ZYxye68fb7sHBHB4pkHWbkoCdrpx1FVokD",
+      "Cuxj6ktWPPSF8SqfyGpwckTnM1XMHgUhG7ePbMucU5ST",
+      "CybshJpLu6MGeYXHejbGCjR18FdEaMHr89YtoKRdbUBc",
+      "CYdpntwHy3MSWwUGAmio7w9qELM4wQQSrAZsMKCb2Z3z",
+      "Cz5vV4wwTXKsdMM3wSauMdqAwQGvSrFbAccVRv7PZmPA",
+      "CZM3hnFSB2rSqU8LkmieAWMJETKvmJRJk1m2e2WKyz16",
+      "CzY1sKT9NLRdxejMadNCMqqKHP8yiSsWc813n8gFvn3n",
+      "D16jnB17aG5Yc9aeDUwcLtFtG8xD28jTFu1gtKPSE7V8",
+      "D2X2vtkymdqZFdNqXU14wofvbqVu2Yndy6Qz8e5yB2Pv",
+      "D34HXLH9YKpQhUiKmzP5dzcHUpFBtFhmZLHXdxNBhAVn",
+      "D3ieeLAxunQUxqzC5DkMpWBNT7gA9Mcj6SeAAzKG5qxg",
+      "Da1cGyidBcKQYTnRtXYAVDbDRMSKaavCvLZ8AfaAHDCp",
+      "DBjwyDUtZYwegiT53sAvfXkhUKLFnkLZQKepp2fot8GG",
+      "DBMRNq4uRNgugtzrkWpBBn6m7bifAgs5CH6AvwsKCdUM",
+      "DCovY1soNYvrrtPEt9Um2A9q6QLuPJukcrHnPu6fhSBd",
+      "Df38Pd5WyQgxDB9YkSG86SjEYa7bqn2HUodhsNRfLu7s",
+      "DHfUAC8bdVQmvQtkBpwVhgQesNQG7Ty3GNAaNungVL3k",
+      "DiAxKyWdUUCz9DWt4xvXHjcgvKjV42KzeDDssUuRFBkA",
+      "DiT4WkK7TfjQT3BMg65hXSt2fUgzuBXjkqQkbQKHfuEk",
+      "DnB5pHALs954QVC25QJrfrEc8HMsV5ErrMnUsBQ2fV9H",
+      "DNP7828dJvEHa1GQmm4XyP3BmrMExfYJJkmBNQGg2aV4",
+      "Doigbh21SnxsrqtUap6RMogVvcJo3w6AEgFsNLNRjwBy",
+      "DpLYkPQQenR4KmibqkKEUB82vQ2W3Auh8ug7qfZnzg9S",
+      "DUWioRLPzcc3iFdHsohszYUrAkP6LCqvfSy2vCB11GmZ",
+      "Dv2iZG8WqbH6hkhTfskorSrLvPYktio6y23vAFff6HEG",
+      "DxBGdZbVbswy5RBdPwyhaNyE1zZ96Lstjj72pw4higug",
+      "DZgT7U7Jx9Lsp9k2xmmKhUeMKULju7LdLRqYuw7LW8T6",
+      "E18KhVnmf3D7fm4HZJiwiXn1BeZ31bgdHzodDqypZUEx",
+      "EfETh3qoFaLDaFdH9FGfkhJp64Tg34SBHnh2iUBjfpNg",
+      "EMdACYyb8912QQJaH7u8giYKEmUKkzBg5QNViDZ8HLFP",
+      "EmjwQvYMEAroVpFZfeNSd2Ef5HU37FSfuLpDDa9jXCbm",
+      "EN7ECg924y49JHWJj5Po2vLyNE5kCvsTohydTUaQj3n2",
+      "ENFLAce2CJ3Mey4HqtGfdoTcMrzDBxydqriiJMT8fQJm",
+      "ENUbgeU7Cz8ADiWWhFmyAhnzEnRQbdF3kfGQttJM2Cd",
+      "EPFvkK6gaik9Myb7Z4cK25hzAqXhYYjxC7fpk76WzkkQ",
+      "Er78Bk5fJe6zSRmhPZMWotkLKXi9ZXQKDmU2Fv59B8iY",
+      "ERSMZAHnb5qtFqiZkbYU6oNMQkmMJRaDPafmu6hb8Cx1",
+      "ES2TsCesy4kR2ZT3ycHqwrCiZjuGKPpFLwfTNwM3FCgA",
+      "ESgnkJqDcmgYAeaLwPviqr1ssBSrozq65pPUiCMWw5H1",
+      "EVX6mVztbBSCV58DFAtGdAiwzyL8SDUN6jmD5tyBnaBQ",
+      "EyCpcSZJrkGnwMLkcfkgWv9ec6hxnU8q3zZTZkrp65WP",
+      "EyeTmFFygkAU2N4D6NFc2cA3Whcpep2DTMuq84RNYhd2",
+      "F28pKRJTXTYWKTbzXrqsnt6b5xE7r22Y4m6HPsZgZz3b",
+      "F5gFZAZdbXEVgqpxJbpHUzviwSU3UBWYv1fEy8R1JxBc",
+      "F7P5ypjjSN4epe7WYSeoLAHF8kHH1G2qX8jc6Emu9SRw",
+      "FatHcFQH8CR8JbJ177Q2TkBNzWt8bF3UaGEE1miqRHwJ",
+      "FEQr6ZXYCuMbBZEacRGAYRNAadQ99XZEGEHTs7WcpLWZ",
+      "FKs28NuRCizMmN9wg13AbSK9Bdb38fhjKNkpBhDkpoRB",
+      "FLR1Z3xvP77wXx6bbbLuhjdG2oqxdn3NS53vbRW5EZFt",
+      "FoihAjSNRnJHvnb5BqFMdXMGRxDK7mphri2Wb1QX3xDs",
+      "FS9a1WfbbE6AGwyVKsfEUj26NCuWyoo9k9HqWudo7jk2",
+      "FTBv2jxyu7kTvXkYw3SA9ns3qXtHr8wJiPJc5NnPTaNh",
+      "Fty9NsxBgxrRi8LrZhkdGy4RtiVLNLEkrxk39cpePjp4",
+      "FUN3DbaLiTyWJpCfY1MjYsRNjXxxBCLrvCumtuX6rLVe",
+      "FUWk7gYMHJ5umef1cLcv38kmraFprK7PBtG8iqm3kqF6",
+      "FWa2ae5EXWNcQoxTVXnGgmrQS3sm5dnDnp6ocsjZehs2",
+      "FY2Gkv1eE8AHA3dqkgmy1zrcNJt3QmxaFmNme4RBtt4m",
+      "FZwsn3EbuAdy5pfSzLJQB5d8YXRRdPNRTNoayfetkHWc",
+      "G1Zcqiqtx7UPHaUtYqnSLKu7gBR68yvcwN6TzBYmYgEd",
+      "G6JZKoioRUU6333fxjgJNJgNCCTGXRdwtr9FD2pKtsjU",
+      "GDtNSnmG3YNs6ddbXUjbtGUoeEeTi5TDxiQKuiGrS4hc",
+      "GFSeqvYEw9wbA79ajbnycMJiBpRXLitKmD4edJkD3PBT",
+      "GMWFbqhQ1nnP8qrBjEeWvrmt3U8ts6tCGynEHBn6jRsP",
+      "GmXToHo7ai6kXira2o4kvxTkn3ukTXhe9e3CcjvGPrVP",
+      "GnMFmdZPVBj8gpUxCD6V8j6NsaADiNLpmXyh6671FGNU",
+      "GQPYgTq2VtxvVVjecGCnMZ4whUX9xofRcaGcDHN8LEnq",
+      "GrhKaxbTNmitSq8H4WcCNwjHHuwpZLirr8KgK6Fx8Ah6",
+      "GV3vHX7paFxHaXQNc1cGyqtjkuEkYMqbcQ7WofU3AptL",
+      "Gw3KkXGcJCmtztuU74KFijmnrP9tbrFgAyoiyRLXSGP9",
+      "GwTBxRVDiojwXfRDkQtMcZXJh7yfmfqUptA3o67yaq3R",
+      "GYLQ9FFS3pRWxjNKJGHMA7e4CaSPWcJ9Se93McDpFW5Q",
+      "H2YBMHXEnDb3ZcLVm34eobgdgmwAciDiLzf8b7pSyG8w",
+      "H7xpmA1NXE5hCvDi3WpSx4eTPAQfdFUdZtG313GeJGvF",
+      "HbhDVoTpdYSG5n8VPscbYWicFzhQtdM1SbW18Huqzjf1",
+      "HboNpzL7SFiyLPvzvmSpb9cxvhj84BxbsobxmQqTGAQ4",
+      "HBxGhX4ybKs7NRTYdQKuMdKLNp3jnDQzLHLXtdJC7SbG",
+      "Hc1BpJc4E6pnqod1QK2vL34wZ1E8QvAPf3Byx3KWKvHu",
+      "HEJSFk2jbUX4aLZ3tYHSqmSrMvtHb2TomdYN6gAKTud2",
+      "HFDuNBdRvtkfBcbRo8t5QQqVxkgonShwMziuwQbGyBj1",
+      "HFJjahvojmohECETJgoboWq81epZbnMwXXBfQyQerPLs",
+      "HkJvWmfiQKR92RTwCixB9Dig4rfp9ijvo6pHvFdSujLu",
+      "Hnyh6VuNNFBfm9Tgtf5rGY95aoQhjgtuQmy7ukxrucMV",
+      "Hp7RNYK7RkZMTAawdNXYpwrvSYMRW9eAPfKPT2ToK8JZ",
+      "HX4mwmDnDi92ofKfuEA8P5kbS6eAHwpzemELsrhRxgeo",
+      "HyMum3k6sAjxsy7FnodHGJYPysLo2akNMV6jJPxiHTsf",
+      "HZHF4oaqC4AW1bYDX3t6jbDbdue2yQLGBJRQTzqREyTs",
+      "ignN3WUi7baKeFM6rE5jjNkgo9QbYnHvmapKjEZzH4W",
+      "J7vrk5m6XtrnBdSdpqv5z682TqLezXg16ZNzYYXMjbfa",
+      "J9ibcfqc7bXNTnUfYwhGy18D4H7siT1qwvcytJuGW4vL",
+      "kafy3NRz5d6gwix8cRhNKgutrg5evtZnces2DEscapK",
+      "NGZU7d2qkvgwhPrfGRW5osvTHtEjcFLyjrHHmgyZ6qt",
+      "pLRBhZ2QWaK13qPbuoLnNBaqJJUnAu9CFp8YiZWTwp8",
+      "sgaTUBedJzv95m61ydzNJ1QnQvnFPXkyjH2eDiCjJmL",
+      "SpE7s29GdXoYSRyLa2CX2An2ZmEYUgiByf8B3USzKxe",
+      "W3GN8d9vRdEwTYhoZe5cDK7iU9qaq194pXKjBz6mvsG",
+      "yPpV1MvNhZW8ATcsSo8bbzCpsoTeeSQwL7YK3bAVYBe",
+      "zBtYBp9o3sAAGZmsahFWcqAMjCZvUQfk3qrZxVk2Vxb",
+      "ZCP77H7URtdhdbV8a2LKVrD9WkCTc4ittBfe8bAAfN2",
+      "Na7rVjPSaBmT6cYCBEkRrPq8jY6X4rSVsWJDqz3bZJb",
+      "3pK8MNJoZFVjvqgqdRGG7wDmrnpYW81EnvX9aGVQYZnj",
+      "7ocGWpafunnNYznYjyoVYDc6FcJGZgXd6FpeBRUqtbf2",
+      "2Dd1jN6KyMjMSAQi7tLbEfBnQmQuBkCZFaU8LFCnqN2d",
+      "2xZ65hzbiAMaQXmUKR5YBbYkXmyQYXvkDJRQJwu1DQTT",
+      "2Z7o4fN4Jfp5wgpsLDGwEjxh5KaD7WSEruwziRyZhErB",
+      "3LavZpyuP4yY8f9PeyRH4dz8tRPoU6sm1Bf9KPGF9Qwa",
+      "5mcGms3J5AsAXxQf9XELwTZMbRmSGs9iFJMMmBUkhSyC",
+      "6daTjNxsTCXySmSRxzx3UowXKCLyWMAUJtoTPjo6pnRU",
+      "6DZgyP7bQifkAvtd4nZqsCqDf6QNKfy6B1a6G3doFZTN",
+      "6mg2bioQevgMJyKvfBGdCswzmSvXWHs7f6ZvfMf5yXqY",
+      "6PEkCu7RVjfjgZABgdjRDQzB6pUNEyk8gNFjsBLVGff1",
+      "GAQ42QafvmjubHaSVghBoXE4mCLqW7qyhqa3pLxS4TyT",
+      "HRAAu4mPN2BBYKFrY2UqJMvjmPSUi6Bgp19N8M4KGrXz",
+      "3671zQF16i49crngAn5ugMkFHdogwueVMtDEKvdZAfGq",
+      "5Bnv58JsHYsxGTyaWtiBL5dVVxum9VTdDSE4Degp2Hj8",
+      "7186i1tXRRbPCQqXHizWz9vh7nBEQDEF1qpyDZQvzTGG",
+      "7TugrCSAsYhECwPupHEkchEz8LhVjP22FqMxZBpKuYH5",
+      "8C3Tg4P7F9KjA4zLZgRpVhWwhfnkegykQfiK4K4FQgj3",
+      "8jKXgkfKpmy4dp6GdtWTqKitz3RxDV6GoU8d3m3Znrm1",
+      "9k6E8HYjDvUSNWKpkLAHw47KTGyLhqzzrkNTeHLGtkGs",
+      "9QctMEZykj66A83wQFLJaYzB12NrsZYwyFnT1NW92cvE",
+      "9YWjZQJSDN8VDAYip77JPmdKz5FFMdLo9iX1SbJEsTnU",
+      "AfR1BPKMarEt8YQuvzG3YRVqXscD16G34MaDFiNCQobz",
+      "DhJHyHwLCv9EeUPGMvmXZgSnLM9sqfVU1LU2Pfdp438t",
+      "F4gg6Pv8qb8pq6btnFoJAbNsJtUYsaDagwk2DaYrJHPF",
+      "2ts5NQ38G15vxgBVptgYqZbJeKxHWLYRPELEsYEJYn24",
+      "3wDCLew5wNrQVnVoGBrYhySnEtZzN5SewDDXg5S47uJd",
+      "4aGwA7aspcjEudmtvwBeUcDbLsEwaZgaiP17wAaFdxnU",
+      "4XXabkNZFUKKmSuRdhyULoRaMXDvwNk66rVksgehLChX",
+      "52ksSMHVPSSLAyWn2cFHCbrN8rdw5zzqio3BFsb8XQ4n",
+      "6jWm4nZ8D4JUZii5pjGMBp8Tvk2Ba9LNMNb3t9KWSPPe",
+      "CUDSgQM11hXDWeCfEBB6jYCCj5srxqDZJ2V3b4i86inb",
+      "eLSNq3t5wqUk83FFEs6PLV22mggUsbDAdygrBnd9ZQ8",
+      "H1fgL8gyLJWyk2d9afoj4R66jgb6Bt1xSn8uez9ZHy66",
+      "J9RfELZ1q2ptkM7gEVBWUkgnGBgjMY8YxB3Eu6Wwr25q",
+      "rWVPKxH97K1wwreJz1fXUPiUgNsUC6qnUBCmhy6G37A",
+      "WXqtQPu8APEE8tTEnzkXY7YncKkwBCmEbJJw3PpRkJV",
+      "6DQBKuXRpGKZqxZr2cNWqZ8Xr9AeY8pGPjwjCjgnr54G",
+      "6zgxoDykUrhmbkXARgHvt6jP8nhssps9FaMUpadUd6LL",
+      "71wRbYYiqnn5ymT55yBcbkRyryGJ7ZNct6VLyZqhAW6y",
+      "74ZfRzM6k34ZQZmJSZ63bJQf25P2X9q8MWKHn8jrsXFy",
+      "7Jh6LEmEMAUAkgNSZME4Vggjq3TenuNbaiseJuRR4qLj",
+      "B1wJiSQyjqZceQsvqv8wxMyB1Ue2XTve62TUqupF6JUy",
+      "CMnmBgtQmUEPGseT2zRL2uRcJvDTin1qLkePk7PCiByS",
+      "3UXTe3NP9iZfSXTvP5t3D1B4RjTGZi5qMN1i7FW4N1fD",
+      "3W2gjYoriA4Yt5CoDYLx9rZF9q8bJ8UKmh1iYGiU5s5a",
+      "6Vj47YxaHURL2p6khEV7yrteQhZA3LHvoPyw2qWVFLKE",
+      "7RTo3bEmnDG8gtr4fXEHZu4HxHXGWsQi9Q7B81nhhE8K",
+      "7VYsgd7kkAfYcGQdwkEs4SLcM3f9RCVLPAv8miCdSqBg",
+      "9bM5Zcxguzja4efz3UsPdEoPmFWdzw3JRkscGbx1qUny",
+      "B1qzxFjMXhMJtzaB1N5tQJ3tFGKnxWXLqeuVJRbyth8x",
+      "BWbAaG2rLH5NXyKbXAVYxjgHVq8Xny4xDad2sZqnsdbK",
+      "CLY3u1LS8J2ff7bHz7EjBZgK4HhT9aQgyKT5cFUncVoW",
+      "EvEGcBPzjg9Yy7aHCee2dRy6LBcZGtUvBFoxKQzpZrpV",
+      "F3xAgGQ2vjhoJDjWtG6tzotpCQfLVCBujY1LGxWUAbnS",
+      "GWgE9k96EVwVbJLygtcrhrfkoCDxWUkNHBThi3xVqthD",
+      "Hntwfpm9YuheXVRCH8zhxuehS84vo5vmq2WM5HBSMb4J",
+      "21VgAkXuLP8yhGT1eXQqEordWG6stwP9mmdTcDYt745m",
+      "5N8cW7jMYmWukUajVhNmQ9evLS7dtesAMV2kmKa8Cnu7",
+      "ASN9h36gAXiuCPb3unTDjrxSUJ23k14q1U6636FSUJjC",
+      "BKvnWRMCnXEieeCjUDt4BBsw7WVShfvcCv98TTZXNjQ1",
+      "BonqxGTyQ8pnWGtug1dNxJafsEigDBKzikBwF56V3LHE",
+      "BVNRmwHaTYS95KyyqeHWkquKuX5aKuUc1LXimzQU7gzv",
+      "HxEwDWCHbKNp29tPpeBF5uBKa4cn6mN2A9sqPDHFf5UM",
+      "LyaFWSsxDHYnGYHtpryHDAkQU1xFoXhHKYbm8TNk6Wo",
+      "245FDNHwVPm5BWuXVFqDPhBd1joMSp6gLT2chhESHWF5",
+      "3pq7PMRAcXaJAy9Sbj1xGVy1paXP4wPnqarpWE6aXcWJ",
+      "3rveWaXreJt6GgUXC9E8w4mAThzeVFfaLevaKtPzybWE",
+      "6QfzGk8y747zLDpwsrNMboTcvPoy87umY1Q6KJtwdKyN",
+      "6XMLMqyVqHTxQBcpji3JkZxmHPaHMnNv2hhAkM8yT8SF",
+      "8fhVVmW6nDaFELdL9BaS8R1k8LZQersTQh7dhNtDkQfh",
+      "BHt1MxzphQPY4yjtHKSjHN7Kt4atcRxWXhqZxFEXzN4g",
+      "CnaDeummnv5BPfReQXV3QcdXNfJBR2iSB9NfwmgRgSKq",
+      "CNYS5kJsctgu6ZDmtzQpeGwfZP4V1dNMucxQBLq1bPYp",
+      "CygQNwecaEbM6gHwwpZvFRLtUYQpfxe7pHCuWePH3XVk",
+      "DBu4g8PuFyznqQQ2S39QxFxSjiqeEPvVnkrokwCYaPid",
+      "HW62n9Aog6P8C56PkQjtd8FgesAGcx73jV7S5q59FJWt",
+      "CzeuxvGAwP9Sw3yn6PMAiQs5hJ2PRzHSgqNVTnELtwiJ",
+      "2T8jiH2roUsEiUv2eWpPkTn8rtYv6Wny1AWqsNRXwcud",
+      "4p52piNSm93WXYMCk5iaqzG9PvJrhHYPQ1tGpJGtmS7g",
+      "5v4Hmo99xCiABcCubECB47vCVKkQVV3UqvyxivoeRvDW",
+      "7MqDGKk9SscqzeL69tGdjF6rnXPMAm7brK81pY8QkN6F",
+      "8eXxmWnNz9szu87Z7XyAThERU1Hp29nYqjNyMK5f3rBg",
+      "A1sFPDWUeTGWEmVMfiux9qjX2Tv4tERnjDe9QmM8ca5X",
+      "ARUFMahBo2SSPaeNCwBD4eZtHbVJPQH4BPdmVxfSf5GH",
+      "CfQFpYJh9ePAiLsVtK1jPLHvDapAnKpSuwuJE9aCBhwe",
+      "CJpeWnkTLxpxiGdvfipxK1dV9unxooYGpejvPxE42Fi6",
+      "DvHopJV22bfGWQe7XZu4FyohagUYkZTd7Xv5ueRRRG1H",
+      "GmxaEJfiEKSW4vWGaH8yaw2cURh7Ljcwxfv6PnJXAPRE",
+      "H9p84Yh1Jd2WGXR8ayEHSUZfXBTgZnZwYYKEPhDWp5dw",
+      "69HWmK5SfXo7YtVGPdoYs8q6RxzZZbPSLXTMrY2qFh6d",
+      "6wcWfAGiqATJmyKXAufTDSHBF6k1erSpr5KKFGfJjniQ",
+      "74QjDdnGaZcqEZ3KGeLQN4wf1egRqtpS4QYkD5gq97vR",
+      "7soAyyx5CY5JMYgEUY8XgxtACaY79rRtNmkRyiiF579M",
+      "7SWiyJ2Xpy6vrHEaAXPX4ZcHCXtLfE2CHUn3oJ2LUuc1",
+      "9X79afTDuoR6JCwwyuALg4wDtGQ2LpTE434yEkeoX4yB",
+      "BzJMWbHFhqMacHkdsZawq5bqsvbLyrTjgMrqHkyDaHQn",
+      "CKRQrQMqjYiqBvi2wvnPW1co3at4cA4JURUhPoRY8e5",
+      "CSFC6sZbvv3X8jFLowiWeqG7yUmyJoXcvh87SPWHyuTS",
+      "EGXV4ftanhTnANe2rmnA1irmU1pYQmbfPcBojiDG7X42",
+      "GxrPTBoEX7RpEGvQABE7foebVtbdcTrSTYcJT3yYt31j",
+      "HU6Kn92biHRSmfkCXBp8LqdsYqYPQ95dNd7DgEgLL1Ae",
+      "Hw2Rxk5XSPSKVnuMjeMqoqERtxwHBTVaCJRSTeCKRub7",
+      "3fCpkzhyR1PDyrwd3KPMNhUnGuRBBS54ArY4VgpojfLu",
+      "4jTfD8uCq3unhaJmDZJ1SRAVLzcwb9RdCRXURwdwakfv",
+      "4uP5fRfix8iyRL9UJPPahPfSfj24Z3xU5N2qaYPNaqfZ",
+      "5Dhxf3WFMJS9npfD2SFaPeD8wFyUoEqgbLpkKSp248sv",
+      "6kTh2YYE1uaeyKUDyzG4T5a9RJjNFaUkeBnxyD8HRKVg",
+      "7nqhBmPcwwb6N8Axk4xhGuvmJgYgnbHKgfWqCoBskCnF",
+      "8AC126iLfSsqrnpaoFSFCTU4Hn1my6q4YbCTRMLPheFL",
+      "8dhRUZpHZ12z7NwRcbxp85rk7F2KFwpgoipASi9EcKi7",
+      "8Q86zKdV89HySheJe115q4VaaySuyMGsr7qBEV83FPFZ",
+      "9bKWwRsG882rFvDKuFZfgjwQSvjqCV5UbmY2oj1jbtRe",
+      "9g4QTbjyXiwZ6NVjn9SdRxJ237KGERF2tFz84dGz9sih",
+      "AyvY1C61nwdG6HxiYZg3aybSkWCcGUXvEPFzWXAsbFFF",
+      "B4QWixFwjKKS8YDhfmrXFXaTzcKBeHbf1q2BvKB2mF7i",
+      "BrC5sSa8TKwC5uACccDTZWWiDKhpfzZvaaJmyWcjWY3u",
+      "Ccwut9Zh3xSHDJKdqkFSLsfmGEUxr1VTZA6d3bYsDroc",
+      "FrRQpv7voH8UAYYzr9D8gVJF3ydwbWXWjg8bUdTwqSBS",
+      "2AbSHqogf3sDuNGNs2H49G87SGfhnNj5RWAjg6SRbwwm",
+      "5wtuin9YfHvbjxSYmHbF3CqAczemKTdCdVMzZBgQR4jc",
+      "84yapAoL2DbRuPiHfVJkDtihA62T4Z9PaajbNUFJ86wi",
+      "8SCN3C4uD2vY4ZFVB9QunXWWDxLxa4PQjLDuuVySSw9h",
+      "98NJmviAso3c7Xpm5PWfwWqspL42zBGnGvUX3rP6VVM3",
+      "9dpGmLsuasAMm9dwEuQZh5GUDXoQFGsUx6PY7Y8cuDWd",
+      "Az2X2yF6mreuwArAf1h7DNb5TgWPiFwWMZ4G8vBGnhAn",
+      "B5WwNRfSVLWJQBcPGhNE2WWiVcVp5Ndjj92vPFuo3KhE",
+      "B7YJPkMepk2CkNYoEn9ZAC1af96agTkXYJhp8XDHcWo9",
+      "BssgKafdysu6y4hji166W1cCJzFuJbnF1HrWgkb824kq",
+      "Bz9CvKm7GvbfuMmFiYQEz9kgA985U6red47ZVhPLKWwo",
+      "D6hwfkXjcnLAbDKDL4GWYXVosRuDAWhAEMmjvNyiBmCc",
+      "DTWQh2X1444PTZ1kBvxWy5F4i6gunCUgREMHa8N8mydF",
+      "FBCA2JUZVRY7dtHAonckSQ6F7fNqKA5qrgAQGggQm5kP",
+      "A5q2NefJYgncp3YHsG6sN47Jk1FJkTtpaVSKAAW5aYQ4",
+      "3u5t4pHXHdoMwgv737cX797jpvmXvD7YSbXMspvMCVty",
+      "56e11wmsrX3EYPb1LDf8VhcP8GBCjZYt8mrh3yDYANVe",
+      "5L9i4PzApH6TYNtRmum8KpaGon7BVmMg8LFqs8u3Yq8m",
+      "6fAJ73rqYeWx8TDVB2e6vu9Y6ST4udRfNfGFYReRyEPF",
+      "6myFtpXgzS2fKN2nLxKKVdqCyYDWVWZnd6D7ykfEkPXR",
+      "6NGSafcUjEn6uzNLkMS2LH3zjJCyYDXT9wpVW1R8PhpC",
+      "6nSNfsPAeeJK8J57fMyFvLVB2AxcWPECgYdzoQFEoBdv",
+      "9LRN1bdXXSQjJFe4o5vDmk9vnZdKJcspZvPVt8f55BCi",
+      "9nb2Ek3Yr4Dp3tpYPC7imYa7wHUSaeBMJvYhbJSiF3Vb",
+      "A8EHDsSE81ZnQaCbGAfHHf1o45MP8EiZT3McFGZpDxsH",
+      "AowAWmy9hhDA3qDpyR85GikaJUyYcYskcUhh5DPLkcHk",
+      "E2yZsRaWf8cXV5BKyVbh4z7czLaJXETEzjdQhVXGa2X",
+      "28v5aVon29QTyySDtuYeJyCdqCH4y8J3P2AkNXef7kod",
+      "2KxTJ4QgegZyDHqien3u3etvdMkfAQa6CgSVZqejUXkT",
+      "6sPZec6QpUstmF2j2xeErDCrmTAsp1vFacHkY2jhzNQH",
+      "7XZJfsDky7sYTBVd2azCzMWdSxdhHNxsionrdQgFsmrp",
+      "9tFnFUAc5Tpy14Bko82xkFC2nxTTPqCbnsUJavV9FNQd",
+      "AcAWhx7HttAQGpG12Rsk5etUmSZ3ybTL4qVRn8rB8dRN",
+      "Af29nuEHTtfy6qMYydJvpLV8Jf95MdQfjjn9t5v4UFUM",
+      "C8G5CPvv5AyCVgoSn1f4VqWjSd9ghN87tuxAxpGH6zU4",
+      "CXrJ8XJXapD4czBMvMTpmUa7DyTNNemZBhagmMEWuBqR",
+      "E7JcECaB8UziBkU6gCQkbvBC4Tc8SRrHKVg1LDvtDsmo",
+      "Epc1z5yRWavG5g7MSB1coxZidrLFzCBpR3hfaPxxjh9E",
+      "ExVktHKbiBYuzb3Dq4aihBR2xHeN3yS5anDNDru5qg9y",
+      "Frnhcgje4ciXox7mHBqco8n3mbHUL4vnBfkJ5DbtnphP",
+      "HFm51cKFF1QoixSLadi7de97K5n3JyLUjMwVHjjPCzUY",
+      "4Tg1xUfytBe83KPeWyWSVzTtfTxuPtW57vdvkEKSymoD",
+      "5MAZK6LFR3ZhmVSSsCeJSztHbjqEkvucLm162BXdFoxZ",
+      "77DjT8RRDMcbhfx5L8kEH5pvJ6q9bGb1ZJhTjNmrsG6p",
+      "8ZaHpWn9z6uPuncKdKMKx6fVkPnUHQoaXFx1139KPkGP",
+      "Bb142zGnLzzSHRSUrvabDa2yfTotTjqWBnZyvwKw8Vdy",
+      "BMcMMtT1hWLgaCxxbhgZFTcPM3AiZwDCkrSKyuzprsQ7",
+      "BuURySBgpwavZGAZbQjtcFqxpNeMwUfus2M9kVkVyUtd",
+      "CxSwbiHZXhenDyXU8A3PQkXJ8U8cXK1yoyitzSEtDAHb",
+      "FdHPtqbtrpDP1yWTx54n8HfcYd3ra29XeCk7QT7WoQ7c",
+      "FF7EeY4mDoYSuns1abE9zKuDD7xWNd6u4W13TDRqLmsT",
+      "FkFoUnUb89qC8XRnaak7Fni6xPBGpVGw1PgomEDMRd5k",
+      "GrcijH2rBz85rzdWesbSxgupCh1UoDxZYP7NALawMXMW",
+      "HRsbMTHJQx4VUVuWmEcYpTZqXy6KrGbScML2RTtM5oXL",
+      "6zJsKsRU3hbxpXMFZP5gDxfQSmxfC3sdCN9izwvvpQCy",
+      "14KMwn4L2WWHw66wZh5AUzcw9eDfJTkkbWncznUAZcKG",
+      "2a8nV9VXq3ahKfWdSGQuvGQxksteifs7KgnSwzWCN1Lg",
+      "3EFWDJHrjjfJ9Fth5ctaBstAb9vjbXzonSqeT6i4faVz",
+      "3tv7Z72d1SD23cSkpLbbPgNNhc2KdPBoPT2YHDVgLf4g",
+      "4LBBCbXuqTc77bcEMfxHPLrnhsTp76Cyqkb9ANE7r2r5",
+      "6upRNSLu4MJxKf1FjXwUFZBUdqYyEHapNY1Zip55Eg5a",
+      "EVbBpfnNEHNXatsdiC6RNi85XPdURoP3KmeEXhWzHR6t",
+      "FXXT6pg3i2AiKZB861yoihAFcUo8PRtG8joQqJENYDqe",
+      "GoPBTL9HFQZytNQxdT5uM9oGhbs2quLbAZC55yp1MDZo",
+      "HajvCbw1SPEAcZ8EmjBpCkDbyuNMFU2SYXwjJTaJSKUQ",
+      "3pUsFwKfeWSoT1tsGA6VMzfYyDSjzNMFRC3eAMr3K8kr",
+      "6CxEtiLbKQYc4p8CGBAbnK7apyh1daMCSjUg1AnFWrMx",
+      "6JmvAT6hmC8Ao4kMub1GKrXteF81ftetUT5NESX12PjJ",
+      "7VVtmwPMEe9mSFhH6EAXmEQ1MiefnVu7eJUpSyixMeHN",
+      "83XukfwQx2eheEXzz8S9PeABWLc1J2Ynzu41wXCfctim",
+      "9NYsspB7qGowQKpSEWY6T8yPGJBSfA7ST4RUouQowz6S",
+      "A5Kc5onBySw8ZK5SwaaFLoC22jVuNaiXVLXUMC68vuhk",
+      "FnfmbB2az9TQeyj3jMWxMcXwe6kARLNZH7x6oY5ZubN",
+      "FQe1kM19u4ttAq8NRKMHFjX9joXs5Dad7AGs4tPYkCBr",
+      "GhNQR9ZqrMeCN1Hw6oKTWMuG5wLnxprEwZWx9S38UVKM",
+      "3gB2pCEYL2pzN7gzLEbTMe6AhK8rGAZhCZQkBPdrnxj9",
+      "3J4gEbbxNo85ZDM1T2PAtuYK4iNzKTpEPn2LmpFic5yi",
+      "3pQcpyUymquXL9vSthVqoHuy19qAycVroqwk6jQqkLAz",
+      "5dFBgbnrmhhUBfcmG7GUfuEBJHEHz1XoRpRZp9umxRD9",
+      "5Ymjhz8cbR2AiTNxUNRCLHU33TxpLTretbCjHpXkJSrh",
+      "7p8KHbEUPYSMpE8rWQAy291M7kPL6BgiCZXz5vcLbvyA",
+      "AB12isW6Z1tXM8HFiEESeaHFMYiTPw9cF83yxaTe1MrB",
+      "AhjEZgi92XKVpcYSJjc92ehH3CmUvXrjjvYf4frTnUCi",
+      "BEpfUwCCHtve5uizHDtbTpg6XFV9RdoQrXEA7w7JdgeQ",
+      "CAFNQF8RFBVdkxwvJUqNNsSm7bYB56fyGgFd1S5had2B",
+      "CSzAR7vTGw7vyXAQ1Jr4WUWzJ2SGMNgxEWoiNScxWDwR",
+      "f2N1zYrdkWG1zfenucrk7jRpuLJVvvdpnRKgBJqqaiJ",
+      "GYeokP2bDxS6mDMZPuCGcfV48w567i3bSRoVAnBwPHTZ",
+      "JCQ9XniNUKa8RvBWpsqhX2cTvFApUAV2XmGUgHPz9CBx"
+    ],
+    "rollover": [],
+    "scanned": 110,
+    "skipped": [],
+    "universeSize": 578
+  },
+  "prevHash": "420b88eddb7a3ef3879c4ea5d69952e3ca686371c37a5df113ba07e640497988",
+  "scheduledAt": "2026-12-16T23:52:00.000Z",
+  "schema": "tripwire.run.v1",
+  "slot": "2026-12-16T23:52",
+  "startedAt": "2026-12-16T23:53:42.496Z",
+  "stats": {
+    "addGateChecked": 531,
+    "addGateSkipped": 530,
+    "addScans": 1,
+    "addScansDeferred": 0,
+    "addsSeen": 2,
+    "alerts": 6,
+    "alertsNew": 6,
+    "alreadyKnown": 0,
+    "findings": 7,
+    "findingsBySeverity": {
+      "CRITICAL": 6,
+      "NOTICE": 1,
+      "WARNING": 0,
+      "none": 0
+    },
+    "narrated": 6,
+    "outboxEnqueued": 6,
+    "pending": 0,
+    "pendingRetried": 0,
+    "removalEventsSeen": 7,
+    "removalTxs": 7,
+    "unverified": 0,
+    "verified": 7
+  },
+  "status": "OK",
+  "statusReasons": [],
+  "trigger": "schedule",
+  "unverified": []
+}
