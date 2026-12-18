@@ -118,7 +118,7 @@ function CheckForm({ value }: { value: string }) {
 
 async function Examples() {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   let items: Awaited<ReturnType<typeof recentAlertedMints>> = [];
   try {
     items = await recentAlertedMints(4);
@@ -181,7 +181,7 @@ async function AnswerFromParams({ searchParams }: { searchParams: Search }) {
           <h2 id="answer-title" className="face text-title font-semibold text-fault">
             The records could not be read
           </h2>
-          <p className="mt-1 text-small">The data branch did not answer. Nothing is shown rather than something stale; try again in a minute.</p>
+          <p className="mt-1 text-small">The data branch did not answer. Nothing is shown rather than something stale; try again in a few minutes.</p>
         </div>
       </section>
     );

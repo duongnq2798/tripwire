@@ -207,14 +207,14 @@ function groupKey(row: EvidenceRow, poolAddr: string): string {
   return `CoinGecko API · ${(row.request.path ?? "").split(poolAddr).join("{pool}")}`;
 }
 
-// Navigations into this page wait for the server. Its cached render has a 60 s stale time, which Next keeps
+// Navigations into this page wait for the server. Its cached render has a 5 min stale time, which Next keeps
 // out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
 export const instant = false;
 
 export default async function SourcesPage() {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load();
   const v = d?.alert ? alertView(d.alert) : null;
 
@@ -323,7 +323,7 @@ export default async function SourcesPage() {
           <div className="mt-6 rounded-md border border-dashed border-line-strong p-6">
             <h3 className="face font-semibold">{d ? "No alert recorded yet" : "The run log could not be read"}</h3>
             <p className="mt-1 text-small text-muted">
-              {d ? "When the agent posts its first alert, it is taken apart here, row by row." : "The data branch did not answer. Nothing is shown rather than something stale; this page retries within a minute."}
+              {d ? "When the agent posts its first alert, it is taken apart here, row by row." : "The data branch did not answer. Nothing is shown rather than something stale; this page retries within five minutes."}
             </p>
           </div>
         )}

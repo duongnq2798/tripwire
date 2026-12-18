@@ -24,7 +24,7 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
     >
       <p>
         Something failed while reading the data branch or rendering the record. Nothing is shown rather than something
-        partial. Try again; the page re-reads its files, which refresh about once a minute.
+        partial. Try again; the page re-reads its files, which refresh about every 15 minutes.
       </p>
     </DeadEnd>
   );

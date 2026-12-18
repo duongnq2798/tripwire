@@ -194,7 +194,7 @@ async function load(sig: string): Promise<Loaded> {
 
 async function AlertContent({ sig }: { sig: string }) {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load(sig);
   if (d.kind === "error") return <Unreachable error={d.error} />;
   if (d.kind === "missing") return <Missing d={d} />;
@@ -812,7 +812,7 @@ function Unreachable({ error }: { error: string }) {
   return (
     <section className="mt-10 rounded-md border border-fault bg-surface p-6" role="alert">
       <h1 className="face text-title font-semibold text-fault">This alert could not be read</h1>
-      <p className="mt-1 text-small">The data branch did not answer. Nothing is shown rather than something partial; this page retries within a minute.</p>
+      <p className="mt-1 text-small">The data branch did not answer. Nothing is shown rather than something partial; this page retries within five minutes.</p>
       <p className="ledger mt-3 text-caption text-muted [overflow-wrap:anywhere]">{error}</p>
     </section>
   );

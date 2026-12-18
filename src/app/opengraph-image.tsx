@@ -20,7 +20,7 @@ export const contentType = "image/png";
 const C = { bg: "#111214", ink: "#ECEAE4", muted: "#A3A6AB", signal: "#FF8B50" };
 const HOST = new URL(CANONICAL_SITE_URL).host;
 
-/** Alerts on record, read at most once an hour; a failed read is retried after a minute. */
+/** Alerts on record, read at most once an hour; a failed read is retried after five minutes. */
 async function homeCardInput(): Promise<HomeCardInput | null> {
   "use cache";
   try {
@@ -28,7 +28,7 @@ async function homeCardInput(): Promise<HomeCardInput | null> {
     cacheLife({ stale: 3600, revalidate: 3600, expire: 86_400 });
     return { alerts: r.items.length, source: r.source, readAtMs: Date.now() };
   } catch {
-    cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+    cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
     return null;
   }
 }

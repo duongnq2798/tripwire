@@ -88,7 +88,7 @@ async function load(slot: string): Promise<Loaded> {
 
 async function RunView({ slot }: { slot: string }) {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load(slot);
   if (d.kind === "error") return <Unreachable slot={slot} error={d.error} />;
   if (d.kind === "none") return <NoRun slot={slot} index={d.index} nowMs={d.nowMs} />;
@@ -889,7 +889,7 @@ function Unreachable({ slot, error }: { slot: string; error: string }) {
   return (
     <section className="mt-8 rounded-md border border-fault bg-surface p-6" role="alert">
       <h1 className="face text-title font-semibold text-fault">The run record for {utcDateTime(slotMs(slot))} could not be read</h1>
-      <p className="mt-1 text-small">The data branch did not answer. Nothing is shown rather than something stale; this page retries within a minute.</p>
+      <p className="mt-1 text-small">The data branch did not answer. Nothing is shown rather than something stale; this page retries within five minutes.</p>
       <p className="ledger mt-3 text-caption text-muted [overflow-wrap:anywhere]">{error}</p>
     </section>
   );

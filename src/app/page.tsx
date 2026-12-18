@@ -141,7 +141,7 @@ async function load(): Promise<Loaded> {
   }
 }
 
-// Navigations into this page wait for the server. Its cached render has a 60 s stale time, which Next keeps
+// Navigations into this page wait for the server. Its cached render has a 5 min stale time, which Next keeps
 // out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
 export const instant = false;
@@ -150,7 +150,7 @@ const num = (r: Receipt | null | undefined): number | null => (r && typeof r.val
 
 export default async function Home() {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load();
   const dataBase = publicDataBase();
 
@@ -1100,7 +1100,7 @@ function Unreachable({ error }: { error: string }) {
   return (
     <section className="mt-6 rounded-md border border-fault bg-surface p-6" role="alert">
       <h2 className="face text-title font-semibold text-fault">The records could not be read</h2>
-      <p className="mt-1 text-small">The data branch did not answer. Nothing is shown rather than something stale; this page retries within a minute.</p>
+      <p className="mt-1 text-small">The data branch did not answer. Nothing is shown rather than something stale; this page retries within five minutes.</p>
       <p className="ledger mt-3 text-caption text-muted [overflow-wrap:anywhere]">{error}</p>
     </section>
   );

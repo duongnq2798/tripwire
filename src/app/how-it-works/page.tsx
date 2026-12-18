@@ -70,7 +70,7 @@ async function loadUniverse(): Promise<{ busiest: Receipt; kept: Receipt | null 
   }
 }
 
-// Navigations into this page wait for the server (its cached render has a 60 s stale time, like /policy).
+// Navigations into this page wait for the server (its cached render has a 5 min stale time, like /policy).
 export const instant = false;
 
 const quietRescan = computed({ id: "quiet-rescan-hours", label: "Hours after which a kept-on-watch pot whose balances did not change is read from CoinGecko again when the run has calls to spare", value: QUIET_RESCAN_HOURS, unit: "count", formula: "QUIET_RESCAN_HOURS in agent/remove-gate.ts", inputs: [] });
@@ -78,7 +78,7 @@ const quietRescanMax = computed({ id: "quiet-rescan-max-hours", label: "Hours af
 
 export default async function HowItWorksPage() {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const [ex, universe] = await Promise.all([loadExample(), loadUniverse()]);
 
   return (

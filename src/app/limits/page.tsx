@@ -63,7 +63,7 @@ async function load(): Promise<Loaded | null> {
   }
 }
 
-// Navigations into this page wait for the server. Its cached render has a 60 s stale time, which Next keeps
+// Navigations into this page wait for the server. Its cached render has a 5 min stale time, which Next keeps
 // out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
 export const instant = false;
@@ -74,7 +74,7 @@ const indexLag = computed({ id: "index-lag-minutes", label: "Minutes a later Coi
 
 export default async function LimitsPage() {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load();
 
   const rec = (pointer: string, label: string, value: number | string | null, unit: "count" | "text") =>
@@ -209,7 +209,7 @@ export default async function LimitsPage() {
         </Limit>
 
         <Limit n="10" title="This site reads files, not the market">
-          The site never calls CoinGecko or Solana and holds no key. It reads the agent&rsquo;s committed files from GitHub and refreshes them at most once a minute. Some alert texts are phrased by a language model under a number lock: every number in them is filled in by code from an evidence row, and no decision depends on the model.
+          The site never calls CoinGecko or Solana and holds no key. It reads the agent&rsquo;s committed files from GitHub and refreshes them at most every 15 minutes, the agent's own cadence. Some alert texts are phrased by a language model under a number lock: every number in them is filled in by code from an evidence row, and no decision depends on the model.
         </Limit>
 
         <Limit n="11" title="Addresses are not people">

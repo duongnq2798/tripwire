@@ -8,9 +8,9 @@
  *
  * Caching (Cache Components, `use cache`):
  *  - live files (state/, chain/head.json, index/, feed.json, runs/*.json that can be re-run or get an anchor):
- *    revalidated every 60 s;
+ *    revalidated every 15 min (the agent's own cadence);
  *  - write-once files (alerts/, evidence/, aftermath/, archived attempts runs/*.rN.json): cached for good once
- *    found; a 404 is cached for 60 s only (aftermath appears later).
+ *    found; a 404 is cached for 5 min only (aftermath appears later).
  *
  * Listing: raw.githubusercontent has no directory listing, so runs and alerts are discovered from
  * index/runs.json and index/alerts.json (written by agent/act/index.ts in the publish phase). When an index is
@@ -130,18 +130,18 @@ export async function fetchText(ref: string, timeoutMs: number = FETCH_TIMEOUT_M
 /** Upper bound for one data-branch read (request and body). */
 export const FETCH_TIMEOUT_MS = 8_000;
 
-/** Raw text of a live file (revalidated every 60 s). */
+/** Raw text of a live file (revalidated every 15 min). */
 export async function readLiveText(ref: string): Promise<string | null> {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   return fetchText(ref);
 }
 
-/** Raw text of a write-once file (cached for good once found; a 404 is retried after 60 s). */
+/** Raw text of a write-once file (cached for good once found; a 404 is retried after 5 min). */
 export async function readImmutableText(ref: string): Promise<string | null> {
   "use cache";
   const text = await fetchText(ref);
-  if (text === null) cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  if (text === null) cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
   else cacheLife("max");
   return text;
 }
@@ -240,13 +240,13 @@ export async function storedBodyRawKind(ref: string): Promise<"text" | "gzip" | 
   try {
     const sb = await getStoredBody(ref);
     if (!sb) {
-      cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+      cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
       return null;
     }
     cacheLife("max");
     return typeof sb.bodyText === "string" ? "text" : typeof sb.bodyTextGzipBase64 === "string" ? "gzip" : "none";
   } catch {
-    cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+    cacheLife({ stale: 60, revalidate: 300, expire: 300 });
     return null;
   }
 }
@@ -290,7 +290,7 @@ export async function listRuns(): Promise<IndexResult<RunIndexEntry>> {
 
 async function listRunsWithoutIndex(head: ChainHead | null): Promise<IndexResult<RunIndexEntry>> {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const src = dataSource();
   if (src.kind === "local") {
     const runsDir = path.join(/*turbopackIgnore: true*/ src.dir, "runs");
@@ -341,7 +341,7 @@ export async function listAlerts(): Promise<IndexResult<AlertIndexEntry>> {
 
 async function listAlertsWithoutIndex(): Promise<IndexResult<AlertIndexEntry>> {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 60, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const src = dataSource();
   const ids: string[] = [];
   let source: IndexResult<AlertIndexEntry>["source"] = "empty";
