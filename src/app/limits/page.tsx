@@ -205,7 +205,7 @@ export default async function LimitsPage() {
         </Limit>
 
         <Limit n="10" title="This site reads files, not the market">
-          The site never calls CoinGecko or Solana and holds no key. It reads the agent&rsquo;s committed files from GitHub and refreshes them at most every 15 minutes, the agent's own cadence. Some alert texts are phrased by a language model under a number lock: every number in them is filled in by code from an evidence row, and no decision depends on the model.
+          The site never calls CoinGecko or Solana and holds no key. Since 19 December 2026 it is static: every page was built once from the agent&rsquo;s committed files on GitHub and does not change. Some alert texts are phrased by a language model under a number lock: every number in them is filled in by code from an evidence row, and no decision depends on the model.
         </Limit>
 
         <Limit n="11" title="Addresses are not people">

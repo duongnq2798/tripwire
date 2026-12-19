@@ -6,7 +6,7 @@
  * It says nothing about the coin after the archive time.
  */
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Severity } from "../../agent/types";
 import { SeverityGlyph } from "@/components/severity-badge";
 import { githubBlobUrl } from "@/lib/site";
@@ -18,19 +18,20 @@ const MINT_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const DEX: Record<string, string> = { pumpswap: "PumpSwap", "meteora-damm-v2": "Meteora DAMM v2" };
 const SEVERITY: Record<Severity, string> = { NOTICE: "Notice", WARNING: "Warning", CRITICAL: "Critical" };
 
+const noSubscribe = () => () => {};
+const mintInUrl = () => new URLSearchParams(window.location.search).get("mint")?.trim() ?? "";
+
 const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 
 export function ArchiveCheck() {
-  const [value, setValue] = useState("");
-  const [mint, setMint] = useState("");
+  // The ?mint= of the address (empty on the server, so hydration matches the static HTML).
+  const fromUrl = useSyncExternalStore(noSubscribe, mintInUrl, () => "");
+  const [typed, setTyped] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState<string | null>(null);
+  const value = typed ?? fromUrl;
+  const mint = submitted ?? fromUrl;
   const [data, setData] = useState<Archive | null>(null);
   const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const m = new URLSearchParams(window.location.search).get("mint")?.trim() ?? "";
-    setValue(m);
-    setMint(m);
-  }, []);
 
   useEffect(() => {
     if (!mint || data) return;
@@ -43,7 +44,7 @@ export function ArchiveCheck() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const m = value.trim();
-    setMint(m);
+    setSubmitted(m);
     const url = new URL(window.location.href);
     url.searchParams.set("mint", m);
     url.hash = "answer";
@@ -62,7 +63,7 @@ export function ArchiveCheck() {
           id="check-mint"
           name="mint"
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => setTyped(e.target.value)}
           required
           placeholder="Paste the coin's ID"
           spellCheck={false}
