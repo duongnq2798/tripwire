@@ -8,6 +8,8 @@ cpSync("out", ".vercel/output/static", { recursive: true });
 
 // Detail pages (alert, pool, run) are ~2 MB of HTML each; their client-navigation payloads (.txt and __next.*)
 // would double that. Without them a link to such a page simply loads the HTML.
+// The demo video (16 MB) is served from the repository on GitHub instead of being uploaded again.
+rmSync(".vercel/output/static/demo.mp4", { force: true });
 let dropped = 0;
 for (const dir of ["alert", "pool", "run"]) {
   const base = `.vercel/output/static/${dir}`;
@@ -25,6 +27,7 @@ writeFileSync(
       version: 3,
       routes: [
         { src: "^/(opengraph-image|twitter-image)$", headers: { "content-type": "image/png" }, continue: true },
+        { src: "^/demo\\.mp4$", status: 302, headers: { location: "https://raw.githubusercontent.com/duongnq2798/tripwire/main/public/demo.mp4" } },
         { handle: "filesystem" },
         { src: "^/(.+?)/?$", dest: "/$1.html", check: true },
         { handle: "error" },

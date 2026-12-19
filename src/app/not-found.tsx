@@ -9,7 +9,7 @@ export default function NotFound() {
     <DeadEnd eyebrow="Not found · 404" title="Nothing is recorded at this address.">
       <p>
         Tripwire stopped checking on 19 December 2026 and this site is now an archive. It keeps the pages of the newest
-        100 alerts, the pools they name and the last day of runs; older alerts, runs and pools are not pages here.
+        30 alerts, the pools they name and the last six hours of runs; older alerts, runs and pools are not pages here.
       </p>
       <p>
         Every record is still public, unchanged, in the{" "}

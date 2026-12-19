@@ -7,8 +7,8 @@
 import "server-only";
 import { listAlerts, listRuns } from "./data";
 
-export const KEEP_NEWEST_ALERTS = 100;
-export const KEEP_NEWEST_RUNS = 96;
+export const KEEP_NEWEST_ALERTS = 30;
+export const KEEP_NEWEST_RUNS = 24;
 
 /** Pages linked from outside (README, articles, submission): kept whatever their age. */
 const PINNED_ALERTS = [
