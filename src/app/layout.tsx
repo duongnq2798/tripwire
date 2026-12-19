@@ -3,7 +3,7 @@ import { Archivo, Martian_Mono, Source_Serif_4 } from "next/font/google";
 import { ReceiptFocusGuard } from "@/components/receipt-focus";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { publicOrigin } from "@/lib/site";
+import { ARCHIVE_NOTE, publicOrigin } from "@/lib/site";
 import "./globals.css";
 
 /*
@@ -55,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="skip-link">
           Skip to content
         </a>
+        <p className="face border-b border-line bg-surface-2 px-4 py-1.5 text-center text-caption text-muted sm:px-6">{ARCHIVE_NOTE}</p>
         <SiteHeader />
         {/* At least one viewport tall: the footer starts below the fold, so content streaming into a Suspense
             fallback never pushes a visible footer (CLS 0). */}

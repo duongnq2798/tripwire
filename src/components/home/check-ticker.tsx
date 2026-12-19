@@ -188,6 +188,7 @@ const subscribeClock = (tick: () => void) => {
 };
 const clientNow = () => Math.floor(Date.now() / 1000) * 1000;
 const serverNow = () => null;
+const noClock = () => () => {};
 
 const word = (r: StripRun) => STATE[r.status === "OK" ? "ok" : r.status === "DEGRADED" ? "degraded" : "failed"].word;
 const stateMap = (tiles: CheckTile[]) => new Map(tiles.map((t) => [t.slot, t.state]));
@@ -201,7 +202,10 @@ export function CheckTicker({
   renderedAtMs,
   count = 6,
   className = "",
+  archivedAtMs,
 }: {
+  /** Set on the static archive: the clock stays at this moment, nothing is fetched and no countdown is shown. */
+  archivedAtMs?: number;
   dataBase: string;
   runs: StripRun[];
   since: SlotId | null;
@@ -212,7 +216,11 @@ export function CheckTicker({
   const [runs, setRuns] = useState(initialRuns);
   const [dataAsOf, setDataAsOf] = useState(renderedAtMs);
   const [news, setNews] = useState("");
-  const now = useSyncExternalStore(subscribeClock, clientNow, serverNow);
+  const now = useSyncExternalStore(
+    archivedAtMs ? noClock : subscribeClock,
+    archivedAtMs ? () => archivedAtMs : clientNow,
+    archivedAtMs ? () => archivedAtMs : serverNow,
+  );
   // Until the first look has settled, the strip is exactly what the server drew (hydration, and a stale copy).
   const [settled, setSettled] = useState(false);
   // The tiles the reader has already seen: only tiles that differ from these move (entrance, state change).
@@ -319,9 +327,9 @@ export function CheckTicker({
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 bg-surface-2 px-3 py-2 sm:px-4 sm:py-2.5 lg:w-[15.5rem] lg:shrink-0 lg:flex-col lg:justify-center lg:gap-y-1">
           <p className="face text-caption text-muted">
             <span className="font-semibold uppercase tracking-[0.08em]">Scheduled checks</span> (UTC)
-            <span className="sm:hidden">, every 15&nbsp;min, not real-time.</span>
+            <span className="sm:hidden">{archivedAtMs ? ", every 15\u00a0min until 19\u00a0Dec." : ", every 15\u00a0min, not real-time."}</span>
           </p>
-          <p className="face text-caption text-muted max-sm:hidden">Every 15&nbsp;minutes, not real-time.</p>
+          <p className="face text-caption text-muted max-sm:hidden">{archivedAtMs ? "Every 15\u00a0minutes, until 19\u00a0Dec." : "Every 15\u00a0minutes, not real-time."}</p>
           {/* Phones: the two newest checks in one line (the full tiles from 640 px). */}
           <ul className="flex gap-x-3 sm:hidden" aria-label="Latest checks">
             {tiles.slice(0, 2).map((t) => {
@@ -336,12 +344,18 @@ export function CheckTicker({
             })}
           </ul>
           {/* Server HTML (and no-JS) shows "--:--" in the countdown's place: same width in the mono face, nothing shifts. */}
-          <p className="face text-small">
-            <span className="max-sm:hidden">Next scheduled</span>
-            <span className="sm:hidden">Next</span> <span className="ledger font-medium">{next.slot.slice(11)}</span>
-            <span className="lg:hidden"> · </span>
-            <span className="ledger text-muted lg:block">in {now === null ? "--:--" : countdown(next.atMs - now)}</span>
-          </p>
+          {archivedAtMs ? (
+            <p className="face text-small">
+              <span className="font-medium">Stopped.</span> <span className="text-muted">No checks after 07:52, 19&nbsp;Dec.</span>
+            </p>
+          ) : (
+            <p className="face text-small">
+              <span className="max-sm:hidden">Next scheduled</span>
+              <span className="sm:hidden">Next</span> <span className="ledger font-medium">{next.slot.slice(11)}</span>
+              <span className="lg:hidden"> · </span>
+              <span className="ledger text-muted lg:block">in {now === null ? "--:--" : countdown(next.atMs - now)}</span>
+            </p>
+          )}
         </div>
         <ol className="grid flex-1 grid-cols-6 gap-px border-line max-sm:hidden sm:border-t lg:border-t-0 lg:border-l">
           {tiles.map((t) => {

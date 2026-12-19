@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { keptRunSlots } from "@/lib/archive";
 import Link from "next/link";
-import { cacheLife } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import type { AlertFile, Finding, RunFile } from "../../../../agent/types";
@@ -22,7 +22,7 @@ import { getAlert, getRun, listRuns, publicDataBase, publicDataUrl, type RunInde
 import { LATE_AFTER_MIN, MISSED_AFTER_MIN, quantiles } from "@/lib/heartbeat";
 import { computed, fromRecord, type Receipt } from "@/lib/receipts";
 import { parseSlotParam, pointer, runHref, runRefOf, slotParam } from "@/lib/run-slot";
-import { AGENT_WALLET, githubBlobUrl, REPO_URL } from "@/lib/site";
+import { AGENT_WALLET, githubBlobUrl, REPO_URL, ARCHIVED_AT_MS } from "@/lib/site";
 import { slotMs, utcDateTime, utcDay, utcTime } from "@/lib/time";
 import { AnchorSentence } from "@/components/anchor-sentence";
 
@@ -32,9 +32,10 @@ const CHAIN_MAX = 96;
 
 export async function generateStaticParams() {
   const runs = await listRuns().catch(() => null);
-  const slots = (runs?.items ?? []).slice(-24).map((r) => ({ slot: slotParam(r.slot) }));
+  const kept = runs ? await keptRunSlots() : new Set<string>();
+  const slots = (runs?.items ?? []).filter((r) => kept.has(r.slot)).map((r) => ({ slot: slotParam(r.slot) }));
   // Cache Components needs at least one param; with no run yet, prerender the current slot ("due"/"missed" page).
-  return slots.length ? slots : [{ slot: slotParam(scheduledSlot(new Date()).slot) }];
+  return slots.length ? slots : [{ slot: slotParam(scheduledSlot(new Date(ARCHIVED_AT_MS)).slot) }];
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -74,7 +75,7 @@ type Loaded =
   | { kind: "error"; error: string };
 
 async function load(slot: string): Promise<Loaded> {
-  const nowMs = Date.now();
+  const nowMs = ARCHIVED_AT_MS;
   try {
     const [run, runs] = await Promise.all([getRun(slot), listRuns()]);
     if (!run) return { kind: "none", nowMs, index: runs.items };
@@ -87,8 +88,6 @@ async function load(slot: string): Promise<Loaded> {
 }
 
 async function RunView({ slot }: { slot: string }) {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load(slot);
   if (d.kind === "error") return <Unreachable slot={slot} error={d.error} />;
   if (d.kind === "none") return <NoRun slot={slot} index={d.index} nowMs={d.nowMs} />;

@@ -9,6 +9,13 @@ proof of wrongdoing; Tripwire reports what happened and how it checked it.
 
 AI Agents track, Long Tail (CoinGecko API x Superteam). Built from 3 Dec 2026. Data by CoinGecko API.
 
+> **Archived 19 Dec 2026.** The 15-minute schedule is off (`ticker.yml` and `watchdog.yml` disabled); the last
+> run was 07:52 UTC on 19 Dec. The site is now static files built once from the `data` branch (`output: "export"`,
+> no server, no cache that refreshes), so it costs nothing to keep online. To rebuild it: check out the `data`
+> branch into a folder, then `DATA_DIR=<folder> PUBLIC_DATA_BASE=https://raw.githubusercontent.com/duongnq2798/tripwire/data SITE_URL=https://tripwire-sol.vercel.app npx next build`,
+> wrap `out/` as `.vercel/output/static` (see `scripts/archive-output.mjs`) and run `npx vercel deploy --prebuilt --prod`.
+> The coin check (`/check`) now looks a coin up in the archive in the browser; the JSON API and the Blink are gone.
+
 ## Live
 
 | What | Link |

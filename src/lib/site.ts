@@ -29,6 +29,16 @@ export function publicOrigin(env: Record<string, string | undefined> = process.e
   const prod = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
   return prod ? `https://${prod.replace(/^https?:\/\//, "").replace(/\/+$/, "")}` : null;
 }
+/**
+ * The archive. The agent's last scheduled run was 07:52 UTC on 19 Dec 2026; that day the 15-minute schedule was
+ * switched off (the owner's decision, to end the hosting bill) and the site became static files built once from
+ * the data branch: no server, no cache that refreshes. Every page reads "now" as ARCHIVED_AT_MS, so no slot after
+ * the stop is counted as missed and nothing is drawn as live.
+ */
+export const ARCHIVED_AT_MS = Date.parse("2026-12-19T08:00:00Z");
+export const LAST_RUN_SLOT = "2026-12-19T07:52";
+export const ARCHIVE_NOTE = "Tripwire stopped checking after its 07:52 UTC run on 19 December 2026. This is its record up to then.";
+
 /** The data branch the agent commits to. */
 export const DATA_BRANCH = "data";
 

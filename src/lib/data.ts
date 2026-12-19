@@ -22,7 +22,6 @@
 import "server-only";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { cacheLife } from "next/cache";
 import type { AlertIndexEntry, AlertsIndex, RunIndexEntry, RunsIndex } from "../../agent/act/index";
 import { alertIndexEntry, runIndexEntry } from "../../agent/act/index";
 import type {
@@ -63,12 +62,14 @@ export function dataSource(): DataSource {
  */
 export function publicDataUrl(ref: string): string {
   assertRef(ref);
-  const src = dataSource();
-  return src.kind === "remote" ? `${src.base}/${ref}` : `/data/${ref}`;
+  return `${publicDataBase()}/${ref}`;
 }
 
 /** Base for client components that build data URLs themselves (Verify). */
 export function publicDataBase(): string {
+  // The static archive reads a local copy of the data branch but links to the public one (PUBLIC_DATA_BASE).
+  const pub = process.env.PUBLIC_DATA_BASE?.trim();
+  if (pub) return pub.replace(/\/+$/, "");
   const src = dataSource();
   return src.kind === "remote" ? src.base : "/data";
 }
@@ -132,18 +133,24 @@ export const FETCH_TIMEOUT_MS = 8_000;
 
 /** Raw text of a live file (revalidated every 15 min). */
 export async function readLiveText(ref: string): Promise<string | null> {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
-  return fetchText(ref);
+  return memo(ref);
+}
+
+/** The archive is built once: each live file (state, index, head) is read once per build worker and kept in memory. */
+const MEMO = new Map<string, Promise<string | null>>();
+function memo(ref: string): Promise<string | null> {
+  let p = MEMO.get(ref);
+  if (!p) {
+    p = fetchText(ref);
+    MEMO.set(ref, p);
+    p.catch(() => MEMO.delete(ref));
+  }
+  return p;
 }
 
 /** Raw text of a write-once file (cached for good once found; a 404 is retried after 5 min). */
 export async function readImmutableText(ref: string): Promise<string | null> {
-  "use cache";
-  const text = await fetchText(ref);
-  if (text === null) cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
-  else cacheLife("max");
-  return text;
+  return fetchText(ref);
 }
 
 function parse<T>(ref: string, text: string | null): T | null {
@@ -236,17 +243,13 @@ export async function getStoredBody(ref: string): Promise<StoredBody | null> {
  * file). null when the body is missing or unreadable. Cached as a small value so receipts can say it cheaply.
  */
 export async function storedBodyRawKind(ref: string): Promise<"text" | "gzip" | "none" | null> {
-  "use cache";
   try {
     const sb = await getStoredBody(ref);
     if (!sb) {
-      cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
       return null;
     }
-    cacheLife("max");
     return typeof sb.bodyText === "string" ? "text" : typeof sb.bodyTextGzipBase64 === "string" ? "gzip" : "none";
   } catch {
-    cacheLife({ stale: 60, revalidate: 300, expire: 300 });
     return null;
   }
 }
@@ -289,8 +292,6 @@ export async function listRuns(): Promise<IndexResult<RunIndexEntry>> {
 }
 
 async function listRunsWithoutIndex(head: ChainHead | null): Promise<IndexResult<RunIndexEntry>> {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const src = dataSource();
   if (src.kind === "local") {
     const runsDir = path.join(/*turbopackIgnore: true*/ src.dir, "runs");
@@ -340,8 +341,6 @@ export async function listAlerts(): Promise<IndexResult<AlertIndexEntry>> {
 }
 
 async function listAlertsWithoutIndex(): Promise<IndexResult<AlertIndexEntry>> {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const src = dataSource();
   const ids: string[] = [];
   let source: IndexResult<AlertIndexEntry>["source"] = "empty";

@@ -93,7 +93,7 @@ export function PoolTimeline({
       </div>
       <figcaption className="ledger mt-1.5 flex justify-between gap-3 text-[0.6875rem] text-muted" aria-hidden="true">
         <span>{utcDateTime(w.fromMs)}</span>
-        <span>{endsNow ? `now, ${utcTime(nowMs)}` : utcDateTime(w.toMs)}</span>
+        <span>{endsNow ? `stopped, ${utcTime(nowMs)}` : utcDateTime(w.toMs)}</span>
       </figcaption>
     </figure>
   );

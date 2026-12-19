@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { keptPools } from "@/lib/archive";
+import { ARCHIVED_AT_MS } from "@/lib/site";
 import Link from "next/link";
-import { cacheLife } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 import type { AftermathFile, AlertFile, Case, PendingVerification, Pool, PoolCursor, SeenTx, Severity } from "../../../../agent/types";
 import { Address, Sig } from "@/components/address";
@@ -35,8 +36,7 @@ const ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 /** Prerender pools with alerts; any other address renders on first visit and is then cached. */
 export async function generateStaticParams(): Promise<Array<{ address: string }>> {
   try {
-    const { items } = await listAlerts();
-    const pools = [...new Set(items.map((a) => a.pool))].slice(0, 24);
+    const pools = [...(await keptPools())];
     if (pools.length) return pools.map((address) => ({ address }));
   } catch {
     /* unreachable at build */
@@ -125,7 +125,7 @@ type Loaded =
   | { kind: "error"; nowMs: number; error: string };
 
 async function load(address: string): Promise<Loaded> {
-  const nowMs = Date.now();
+  const nowMs = ARCHIVED_AT_MS;
   if (!ADDR_RE.test(address)) return { kind: "invalid", nowMs };
   try {
     const [universe, index, allCases, cursors, seenAll, pendingAll] = await Promise.all([getUniverse(), listAlerts(), getCases(), getCursors(), getSeen(), getPending()]);
@@ -185,8 +185,6 @@ async function load(address: string): Promise<Loaded> {
 }
 
 async function PoolContent({ address }: { address: string }) {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load(address);
   if (d.kind === "invalid") return <Invalid />;
   if (d.kind === "unknown") return <NeverWatched address={d.address} />;
@@ -524,13 +522,13 @@ function PoolRecord({ d }: { d: Extract<Loaded, { kind: "pool" }> }) {
                     put back since
                   </>
                 ) : (
-                  <span className="text-muted">now, {utcTime(d.nowMs)}</span>
+                  <span className="text-muted">stopped, {utcTime(d.nowMs)}</span>
                 )
               }
               note={
                 <>
                   {s.folded ? <>the break in the line skips a long stretch with nothing recorded · </> : null}
-                  right edge: now, {utcTime(d.nowMs)}
+                  right edge: the stop, {utcTime(d.nowMs)} 19 Dec
                 </>
               }
             />

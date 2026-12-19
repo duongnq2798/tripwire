@@ -1,9 +1,8 @@
 import { ImageResponse } from "next/og";
-import { cacheLife } from "next/cache";
 import { listAlerts } from "@/lib/data";
 import { ogFonts } from "@/lib/og-fonts";
 import { CARD_DATA_TIMEOUT_MS, homeCardModel, withTimeout, type HomeCardInput } from "@/lib/share-card";
-import { ATTRIBUTION, CANONICAL_SITE_URL } from "@/lib/site";
+import { ATTRIBUTION, CANONICAL_SITE_URL, ARCHIVED_AT_MS } from "@/lib/site";
 
 /*
  * Share card for the site (every page without its own card inherits it; /alert/[sig] keeps its own).
@@ -15,6 +14,8 @@ export const alt =
   "Tripwire share card: a dashed line steps down where money is pulled from a new Solana coin, an orange flag planted where it drops, the headline “Money leaves a coin. The line trips.”, and the count of withdrawals on record with the date it was read (without data: “New Solana coins, checked every 15 min.”).";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+/** Static archive: the card is drawn once, at build time. */
+export const dynamic = "force-static";
 
 /** Dark tokens (globals.css, prefers-color-scheme: dark). Contrast on bg (WCAG): ink 15.6, muted 7.7, signal 8.1. */
 const C = { bg: "#111214", ink: "#ECEAE4", muted: "#A3A6AB", signal: "#FF8B50" };
@@ -22,13 +23,10 @@ const HOST = new URL(CANONICAL_SITE_URL).host;
 
 /** Alerts on record, read at most once an hour; a failed read is retried after five minutes. */
 async function homeCardInput(): Promise<HomeCardInput | null> {
-  "use cache";
   try {
     const r = await withTimeout(listAlerts(), CARD_DATA_TIMEOUT_MS);
-    cacheLife({ stale: 3600, revalidate: 3600, expire: 86_400 });
-    return { alerts: r.items.length, source: r.source, readAtMs: Date.now() };
+    return { alerts: r.items.length, source: r.source, readAtMs: ARCHIVED_AT_MS };
   } catch {
-    cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
     return null;
   }
 }

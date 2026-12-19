@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import type { ReactNode } from "react";
 import type { RuleId, Severity } from "../../../agent/types";
 import { Address, Hash } from "@/components/address";
@@ -46,11 +45,8 @@ async function ruleCounts(): Promise<{ total: Receipt; byRule: Record<RuleId, Re
 // Navigations into this page wait for the server. Its cached render has a 5 min stale time, which Next keeps
 // out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
-export const instant = false;
 
 export default async function PolicyPage() {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const counts = await ruleCounts();
   const P = policy;
 

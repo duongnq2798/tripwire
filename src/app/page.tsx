@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cacheLife } from "next/cache";
+import { ARCHIVED_AT_MS } from "@/lib/site";
 import type { ReactNode } from "react";
 import policy from "../../agent/policy/policy.v1.json";
 import type { AlertFile, RunFile } from "../../agent/types";
@@ -76,7 +76,7 @@ type Loaded =
   | { ok: false; nowMs: number; error: string };
 
 async function load(): Promise<Loaded> {
-  const nowMs = Date.now();
+  const nowMs = ARCHIVED_AT_MS;
   try {
     const [runs, alerts, universe] = await Promise.all([listRuns(), listAlerts(), getUniverse()]);
     const hb = buildHeartbeat(runs.items, nowMs);
@@ -144,13 +144,10 @@ async function load(): Promise<Loaded> {
 // Navigations into this page wait for the server. Its cached render has a 5 min stale time, which Next keeps
 // out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
-export const instant = false;
 
 const num = (r: Receipt | null | undefined): number | null => (r && typeof r.value === "number" && Number.isFinite(r.value) ? r.value : null);
 
 export default async function Home() {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load();
   const dataBase = publicDataBase();
 
@@ -331,7 +328,7 @@ function LatestTrip({ hero, nowMs, dataBase, emptiedLabel }: { hero: Extract<Loa
               ) : (
                 <span aria-hidden="true">{utcTime(w.fromMs)}</span>
               )}
-              <span aria-hidden="true">now, {utcTime(nowMs)}</span>
+              <span aria-hidden="true">stopped, {utcTime(nowMs)}</span>
             </div>
           }
         />
@@ -369,7 +366,7 @@ function LatestTrip({ hero, nowMs, dataBase, emptiedLabel }: { hero: Extract<Loa
  */
 function Checks({ d, dataBase }: { d: Extract<Loaded, { ok: true }>; dataBase: string }) {
   const since = d.hb.scheduleStart ?? d.hb.firstSlot;
-  return <CheckTicker dataBase={dataBase} runs={runsForStrip(d.runs.map(stripRun), d.nowMs)} since={since} renderedAtMs={d.nowMs} className="pt-4 sm:pt-6" />;
+  return <CheckTicker archivedAtMs={ARCHIVED_AT_MS} dataBase={dataBase} runs={runsForStrip(d.runs.map(stripRun), d.nowMs)} since={since} renderedAtMs={d.nowMs} className="pt-4 sm:pt-6" />;
 }
 
 /** "Is my coin in here?": a plain form to /check (works without JS). */
@@ -589,7 +586,7 @@ function HowCommon({ d }: { d: Extract<Loaded, { ok: true }> }) {
         <figcaption className="mt-2">
           <span className="ledger flex justify-between text-[0.6875rem] text-muted" aria-hidden="true">
             <span>24 h ago, {utcDateTime(w.fromMs)}</span>
-            <span>now, {utcTime(d.nowMs)}</span>
+            <span>stopped, {utcTime(d.nowMs)}</span>
           </span>
           <span className="face mt-3 block max-w-measure text-small text-muted">
             {armedIn ? (

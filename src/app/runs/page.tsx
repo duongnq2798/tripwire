@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cacheLife } from "next/cache";
 import type { ReactNode } from "react";
 import type { RunFile } from "../../../agent/types";
 import { DEGRADED_STREAK_LIMIT, isHealthyRun, STALE_AFTER_MIN } from "../../../agent/watchdog";
@@ -16,7 +15,7 @@ import { getRun, listRuns, type IndexResult, type RunIndexEntry } from "@/lib/da
 import { buildHeartbeat, LATE_AFTER_MIN, MISSED_AFTER_MIN, quantiles, type Heartbeat } from "@/lib/heartbeat";
 import { computed, fromRecord, type Receipt } from "@/lib/receipts";
 import { pointer, runHref } from "@/lib/run-slot";
-import { AGENT_WALLET, REPO_URL, SCHEDULE_LABEL } from "@/lib/site";
+import { AGENT_WALLET, REPO_URL, SCHEDULE_LABEL, ARCHIVED_AT_MS } from "@/lib/site";
 import { ago, slotMs, utcDateTime, utcDay, utcTime } from "@/lib/time";
 import { countOf, plural } from "@/lib/text";
 import { AnchorSentence } from "@/components/anchor-sentence";
@@ -37,7 +36,7 @@ type Loaded =
   | { ok: false; error: string };
 
 async function load(): Promise<Loaded> {
-  const nowMs = Date.now();
+  const nowMs = ARCHIVED_AT_MS;
   try {
     const runs = await listRuns();
     const hb = buildHeartbeat(runs.items, nowMs);
@@ -54,11 +53,8 @@ async function load(): Promise<Loaded> {
 // Navigations into this page wait for the server. Its cached render has a 5 min stale time, which Next keeps
 // out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
-export const instant = false;
 
 export default async function RunsPage() {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load();
   return (
     <main className="mx-auto w-full max-w-frame px-4 pb-16 sm:px-6">

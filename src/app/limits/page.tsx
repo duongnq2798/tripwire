@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cacheLife } from "next/cache";
 import type { ReactNode } from "react";
 import type { RunFile } from "../../../agent/types";
 import { Address } from "@/components/address";
@@ -14,7 +13,7 @@ import { getChainHead, getRun, listRuns, type RunIndexEntry } from "@/lib/data";
 import { buildHeartbeat, quantiles } from "@/lib/heartbeat";
 import { pv } from "@/lib/policy-receipt";
 import { computed, fromRecord, type Receipt } from "@/lib/receipts";
-import { AGENT_WALLET, SCHEDULE_LABEL } from "@/lib/site";
+import { AGENT_WALLET, SCHEDULE_LABEL, ARCHIVED_AT_MS } from "@/lib/site";
 import { utcDateTime } from "@/lib/time";
 import { countOf, plural } from "@/lib/text";
 import { AnchorSentence } from "@/components/anchor-sentence";
@@ -35,7 +34,7 @@ interface Loaded {
 }
 
 async function load(): Promise<Loaded | null> {
-  const nowMs = Date.now();
+  const nowMs = ARCHIVED_AT_MS;
   try {
     const [runs, head] = await Promise.all([listRuns(), getChainHead()]);
     const hb = buildHeartbeat(runs.items, nowMs);
@@ -66,15 +65,12 @@ async function load(): Promise<Loaded | null> {
 // Navigations into this page wait for the server. Its cached render has a 5 min stale time, which Next keeps
 // out of the shared App Shell (only 5 min or more qualifies), so instant-navigation validation would flag it
 // in dev. Blocking is the intended behaviour: the page is a summary of fresh data.
-export const instant = false;
 
 const quietRescan = computed({ id: "quiet-rescan-hours", label: "Hours after which a kept-on-watch pot whose balances did not change is read from CoinGecko again when the run has calls to spare", value: QUIET_RESCAN_HOURS, unit: "count", formula: "QUIET_RESCAN_HOURS in agent/remove-gate.ts", inputs: [] });
 const quietRescanMax = computed({ id: "quiet-rescan-max-hours", label: "Hours after which a kept-on-watch pot is read from CoinGecko in any case, even when its balances did not change", value: QUIET_RESCAN_MAX_HOURS, unit: "count", formula: "QUIET_RESCAN_MAX_HOURS in agent/remove-gate.ts", inputs: [] });
 const indexLag = computed({ id: "index-lag-minutes", label: "Minutes a later CoinGecko read must follow a balance reading before that reading can be trusted (indexing delay)", value: INDEX_LAG_MINUTES, unit: "count", formula: "INDEX_LAG_MINUTES in agent/remove-gate.ts", inputs: [] });
 
 export default async function LimitsPage() {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load();
 
   const rec = (pointer: string, label: string, value: number | string | null, unit: "count" | "text") =>

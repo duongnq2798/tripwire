@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { keptAlerts } from "@/lib/archive";
+import { ARCHIVED_AT_MS } from "@/lib/site";
 import Link from "next/link";
-import { cacheLife } from "next/cache";
 import { Suspense, useId, type ReactNode } from "react";
 import type { AftermathFile, AlertFile, Case, PendingVerification, SeenTx } from "../../../../agent/types";
 import { Address, Hash, Sig } from "@/components/address";
@@ -47,8 +48,8 @@ type Props = { params: Promise<{ sig: string }> };
 /** Prerender the newest alerts; any other signature renders on first visit and is then cached. */
 export async function generateStaticParams(): Promise<Array<{ sig: string }>> {
   try {
-    const { items } = await listAlerts();
-    if (items.length) return items.slice(0, 24).map((a) => ({ sig: a.id }));
+    const kept = await keptAlerts();
+    if (kept.size) return [...kept].map((sig) => ({ sig }));
   } catch {
     /* data source unreachable at build: fall through to the shell-only param */
   }
@@ -146,7 +147,7 @@ function poolEvents(a: AlertFile, v: AlertView, cases: Case[], alerted: Map<stri
 }
 
 async function load(sig: string): Promise<Loaded> {
-  const nowMs = Date.now();
+  const nowMs = ARCHIVED_AT_MS;
   if (!isSig(sig)) return { kind: "missing", nowMs, sig: sig.slice(0, 100), valid: false, seen: null, pending: null };
   try {
     const a = await getAlert(sig);
@@ -193,8 +194,6 @@ async function load(sig: string): Promise<Loaded> {
 }
 
 async function AlertContent({ sig }: { sig: string }) {
-  "use cache";
-  cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
   const d = await load(sig);
   if (d.kind === "error") return <Unreachable error={d.error} />;
   if (d.kind === "missing") return <Missing d={d} />;
@@ -637,7 +636,7 @@ function CliffCard({ d, dataBase }: { d: Extract<Loaded, { kind: "alert" }>; dat
               note={
                 <>
                   {s.folded ? <>the break in the line skips a long stretch with nothing recorded · </> : null}
-                  right edge: now, {utcTime(nowMs)}
+                  right edge: the stop, {utcTime(nowMs)} 19 Dec
                 </>
               }
             />
